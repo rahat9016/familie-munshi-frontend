@@ -3,17 +3,20 @@ import StatusBadge from "@/src/components/shared/Status/Status";
 import { ColumnDef } from "@/src/components/ui/data-table";
 import { StatusType } from "@/src/types/common/common";
 import { IRole } from "@/src/types/role";
-import { Eye, KeyRound } from "lucide-react";
+import { Building2, Eye, KeyRound } from "lucide-react";
 
 export interface RoleRowActions {
   onView?: (item: IRole) => void;
   /** Omit to hide (no ROLE_PERMISSION_MANAGE). */
   onAssignPermissions?: (item: IRole) => void;
+  /** Omit to hide (no ROLE_PERMISSION_MANAGE). */
+  onManageDepartments?: (item: IRole) => void;
 }
 
 export const GetRoleColumns = ({
   onView,
   onAssignPermissions,
+  onManageDepartments,
 }: RoleRowActions = {}): ColumnDef<IRole>[] => [
   {
     header: "Name",
@@ -87,6 +90,13 @@ export const GetRoleColumns = ({
               icon: KeyRound,
               onSelect: () => onAssignPermissions?.(row),
               hidden: !onAssignPermissions,
+            },
+            {
+              key: "departments",
+              label: "Departments",
+              icon: Building2,
+              onSelect: () => onManageDepartments?.(row),
+              hidden: !onManageDepartments,
             },
           ]}
         />

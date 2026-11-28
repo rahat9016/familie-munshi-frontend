@@ -26,5 +26,21 @@ export interface IRolePermissionsPayload {
   permissionCodes: string[];
 }
 
+/**
+ * PUT /system/roles/{id}/departments body. Replaces the whole list.
+ * `departmentIds` required + non-empty when `allDepartments` is false.
+ */
+export interface IRoleDepartmentsPayload {
+  allDepartments: boolean;
+  departmentIds?: string[];
+}
+
+/** GET/PUT /system/roles/{id}/departments response. `departments` is [] when allDepartments. */
+export interface IRoleDepartments {
+  roleId: string;
+  allDepartments: boolean;
+  departments: { id: string; name: string }[];
+}
+
 /** Branch roles require a branchId when assigned to a new user. */
 export const isBranchRole = (role?: IRole | null) => role?.scope === "BRANCH";

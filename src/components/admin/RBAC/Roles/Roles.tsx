@@ -14,6 +14,7 @@ import { ChangeEvent, useEffect, useMemo, useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import { toast } from "react-toastify";
 import RoleFormModal from "./RoleFormModal";
+import RoleDepartments from "./RoleDepartments/RoleDepartments";
 import RolePermissions from "./RolePermissions/RolePermissions";
 import RolesTable from "./RolesTable";
 import RoleViewModal from "./RoleViewModal";
@@ -31,6 +32,7 @@ export default function RolesPage() {
   const [formState, setFormState] = useState<RoleFormState>({ open: false });
   const [viewId, setViewId] = useState<string>();
   const [permissionsRole, setPermissionsRole] = useState<IRole>();
+  const [departmentsRole, setDepartmentsRole] = useState<IRole>();
 
   const canCreate = useAppSelector(selectHasPermission(PERMISSION.ROLE_CREATE));
   const canManagePermissions = useAppSelector(
@@ -113,6 +115,9 @@ export default function RolesPage() {
         onAssignPermissions: canManagePermissions
           ? setPermissionsRole
           : undefined,
+        onManageDepartments: canManagePermissions
+          ? setDepartmentsRole
+          : undefined,
       }),
     [canManagePermissions]
   );
@@ -151,6 +156,11 @@ export default function RolesPage() {
       <RolePermissions
         role={permissionsRole}
         onClose={() => setPermissionsRole(undefined)}
+      />
+
+      <RoleDepartments
+        role={departmentsRole}
+        onClose={() => setDepartmentsRole(undefined)}
       />
     </div>
   );

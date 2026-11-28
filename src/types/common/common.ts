@@ -75,6 +75,8 @@ export interface ITableProps<T> {
   isShowStatus?: boolean;
   /** Extra controls in the table toolbar (filters etc.). */
   rightComponents?: React.ReactNode;
+  /** Display names for id segments in the breadcrumb (`{ [id]: name }`). */
+  breadcrumbLabels?: Record<string, string | undefined>;
 }
 export interface ISelectOption {
   label: string;

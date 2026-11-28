@@ -1,9 +1,7 @@
-import DepartmentsTable from "@/src/components/admin/Styles/components/DepartmentsTable";
+import Departments from "@/src/components/admin/Departments/Departments";
 
 interface PageProps {
-  params: Promise<{
-    seasonId: string;
-  }>;
+  params: Promise<{ seasonId: string }>;
 }
 
 export default async function SeasonDepartmentsPage({ params }: PageProps) {
@@ -11,7 +9,7 @@ export default async function SeasonDepartmentsPage({ params }: PageProps) {
 
   return (
     <div className="w-full p-4 sm:p-0">
-      <DepartmentsTable seasonId={seasonId} />
+      <Departments seasonId={seasonId} />
     </div>
   );
 }

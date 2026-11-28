@@ -16,10 +16,14 @@ interface DynamicBreadcrumbProps {
   /** Overrides the label of the last segment — detail routes carry an internal
    *  id in the URL that means nothing to the reader. */
   currentLabel?: string;
+  /** Display names for URL segments (e.g. `{ [seasonId]: "AW26" }`) —
+   *  drill-down routes carry ids at any depth, not just the last one. */
+  segmentLabels?: Record<string, string | undefined>;
 }
 
 export default function DynamicBreadcrumb({
   currentLabel,
+  segmentLabels,
 }: DynamicBreadcrumbProps = {}) {
   const pathname = usePathname();
   const segments = pathname.split("/").filter(Boolean);
@@ -45,7 +49,9 @@ export default function DynamicBreadcrumb({
           const isAdminSegment = segment === "admin";
 
           const label =
-            isLast && currentLabel ? currentLabel : decodeURIComponent(segment);
+            isLast && currentLabel
+              ? currentLabel
+              : segmentLabels?.[segment] ?? decodeURIComponent(segment);
 
           const className = `capitalize ${
             isAdminSegment ? "text-primary font-semibold" : ""

@@ -1,20 +1,3 @@
-export interface IDepartmentItem {
-  id: string;
-  department: string;
-  numberOfStyles: number;
-  numberOfColorways: number;
-  categories: string[];
-}
-
-export interface ICategoryStyleItem {
-  id: string;
-  category: string;
-  numberOfStyles: number;
-  numberOfColorways: number;
-  season: string;
-  department: string;
-}
-
 export interface IArticleItem {
   style: string;
   fit: string;
@@ -44,81 +27,6 @@ export interface IArticleItem {
   colorIds?: string[];
   sizeIds?: string[];
 }
-
-export const mockDepartmentsList: IDepartmentItem[] = [
-  {
-    id: "women",
-    department: "Women",
-    numberOfStyles: 150,
-    numberOfColorways: 600,
-    categories: [
-      "Blouses", "Shirts", "T-Shirts", "Polo Shirts", "Sweatshirts", "Sweatshirt Jacke",
-      "Indoor jackets", "Indoor Blazer", "Indoor-Sakko", "Indoor-Weste", "Outdoor jackets",
-      "Outdoor-Coat", "Outdoor-Weste", "Outdoor-Poncho", "Outdoor-Umhang", "Knitwear",
-      "Knitted sweater", "Knitted Vest", "Knitted Cardigan", "Knitted twinset", "Pants",
-      "Jeans pants", "Skirts", "One-pieces/Dresses", "Underwear", "Swimwear", "Accessories",
-      "Socks/Hosiery", "Daywear", "Hats", "Baggage"
-    ],
-  },
-  {
-    id: "men",
-    department: "Men",
-    numberOfStyles: 120,
-    numberOfColorways: 370,
-    categories: [
-      "Shirts", "T-Shirts", "Polo Shirts", "Sweatshirts", "Sweatshirt Jacke", "Indoor jackets",
-      "Indoor Blazer", "Indoor-Sakko", "Indoor-Weste", "Outdoor jackets", "Outdoor-Coat",
-      "Outdoor-Weste", "Outdoor-Poncho", "Outdoor-Umhang", "Knitwear", "Knitted sweater",
-      "Knitted Vest", "Knitted Cardigan", "Knitted twinset", "Pants", "Jeans pants",
-      "One-pieces/Dresses", "Underwear", "Swimwear", "Accessories", "Socks/Hosiery",
-      "Daywear", "Hats", "Baggage"
-    ],
-  },
-  {
-    id: "kids",
-    department: "Kids",
-    numberOfStyles: 80,
-    numberOfColorways: 150,
-    categories: [
-      "Blouses", "Shirts", "T-Shirts", "Polo Shirts", "Sweatshirts", "Sweatshirt Jacke",
-      "Indoor jackets", "Indoor", "Outdoor", "jackets", "Knitwear", "Sweater", "Pants",
-      "Jeans pants", "Skirts", "One-pieces/Dresses", "Underwear", "Swimwear", "Accessories",
-      "Socks/Hosiery", "Daywear", "Hats", "School Bag"
-    ],
-  },
-  {
-    id: "home",
-    department: "Home",
-    numberOfStyles: 15,
-    numberOfColorways: 40,
-    categories: ["Curtains", "Home Cloths", "Back Pack"],
-  },
-  {
-    id: "specials",
-    department: "Specials",
-    numberOfStyles: 15,
-    numberOfColorways: 15,
-    categories: ["Fine Jewelry", "Fashion Jewelry", "Fragrances", "Flags"],
-  },
-  {
-    id: "gifts",
-    department: "Gifts",
-    numberOfStyles: 15,
-    numberOfColorways: 15,
-    categories: ["Gift Cards", "Pens", "Mugs", "Water Bottle", "Key ring"],
-  },
-];
-
-export const mockCategoryStylesList: ICategoryStyleItem[] = [
-  { id: "blouses", category: "Blouses", numberOfStyles: 10, numberOfColorways: 15, season: "2027 Main Collection", department: "Women" },
-  { id: "shirts", category: "Shirts", numberOfStyles: 10, numberOfColorways: 15, season: "2027 Main Collection", department: "Men" },
-  { id: "t-shirts", category: "T-Shirts", numberOfStyles: 10, numberOfColorways: 15, season: "2027 Main Collection", department: "Men" },
-  { id: "polo-shirts", category: "Polo Shirts", numberOfStyles: 10, numberOfColorways: 15, season: "2027 Main Collection", department: "Men" },
-  { id: "sweatshirts", category: "Sweatshirts", numberOfStyles: 10, numberOfColorways: 15, season: "2027 Main Collection", department: "Men" },
-  { id: "sweatshirt-jacke", category: "Sweatshirts Jacke", numberOfStyles: 10, numberOfColorways: 15, season: "2027 Main Collection", department: "Men" },
-  { id: "indoor-jackets", category: "Indoor Jackets", numberOfStyles: 10, numberOfColorways: 15, season: "2027 Main Collection", department: "Men" },
-  { id: "indoor-blazer", category: "Indoor Blazer", numberOfStyles: 10, numberOfColorways: 15, season: "2027 Main Collection", department: "Men" },
-];
 
 export const mockArticlesListGrouped: { month: string; count: number; items: IArticleItem[] }[] = [
   {

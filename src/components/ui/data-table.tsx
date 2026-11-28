@@ -93,6 +93,8 @@ export interface DataTableProps<T> {
   statusOptions?: { label: string; value: string }[];
   /** Render an extra header row with each column's `filterLabel` (default variant only). */
   showColumnFilters?: boolean;
+  /** Display names for id segments in the breadcrumb (`{ [id]: name }`). */
+  breadcrumbLabels?: Record<string, string | undefined>;
 }
 
 export function DataTable<T>({
@@ -123,6 +125,7 @@ export function DataTable<T>({
   statusOptions,
   isShowStatus = true,
   showColumnFilters = false,
+  breadcrumbLabels,
 }: DataTableProps<T>) {
   const dispatch = useAppDispatch();
   const router = useRouter();
@@ -196,7 +199,11 @@ export function DataTable<T>({
     <>
       {!isPlain && (title || icon || IsCreate) && (
         <div className="flex flex-col lg:flex-row lg:items-center gap-3 mb-3 bg-white border border-light-dark rounded-lg px-5 py-4">
-          <TableTopBarHeader title={title} icon={icon} />
+          <TableTopBarHeader
+            title={title}
+            icon={icon}
+            segmentLabels={breadcrumbLabels}
+          />
 
           {IsCreate && (
             <Button

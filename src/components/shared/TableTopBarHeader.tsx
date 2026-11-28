@@ -7,6 +7,8 @@ interface TableHeaderProps {
   icon?: ReactNode;
   /** Label for the last breadcrumb segment — see DynamicBreadcrumb. */
   currentLabel?: string;
+  /** Display names for id segments — see DynamicBreadcrumb. */
+  segmentLabels?: Record<string, string | undefined>;
   /** Rendered on the right of the bar, e.g. a status badge. */
   action?: ReactNode;
 }
@@ -15,6 +17,7 @@ export default function TableTopBarHeader({
   title,
   icon,
   currentLabel,
+  segmentLabels,
   action,
 }: TableHeaderProps) {
   return (
@@ -29,7 +32,10 @@ export default function TableTopBarHeader({
           <h1 className="text-xl md:text-2xl text-secondary-dark font-bold tracking-tight">
             {title}
           </h1>
-          <DynamicBreadcrumb currentLabel={currentLabel} />
+          <DynamicBreadcrumb
+            currentLabel={currentLabel}
+            segmentLabels={segmentLabels}
+          />
         </div>
       </div>
 

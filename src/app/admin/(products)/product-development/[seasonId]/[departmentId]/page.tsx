@@ -1,10 +1,7 @@
-import StyleCategoriesTable from "@/src/components/admin/Styles/components/StyleCategoriesTable";
+import StyleCategories from "@/src/components/admin/StyleCategories/StyleCategories";
 
 interface PageProps {
-  params: Promise<{
-    seasonId: string;
-    departmentId: string;
-  }>;
+  params: Promise<{ seasonId: string; departmentId: string }>;
 }
 
 export default async function DepartmentCategoriesPage({ params }: PageProps) {
@@ -12,7 +9,7 @@ export default async function DepartmentCategoriesPage({ params }: PageProps) {
 
   return (
     <div className="w-full p-4 sm:p-0">
-      <StyleCategoriesTable seasonId={seasonId} departmentId={departmentId} />
+      <StyleCategories seasonId={seasonId} departmentId={departmentId} />
     </div>
   );
 }

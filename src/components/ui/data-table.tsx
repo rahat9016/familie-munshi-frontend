@@ -35,6 +35,12 @@ export interface ColumnDef<T> {
   wrap?: boolean;
   /** Content shown in the optional per-column filter row (see `showColumnFilters`). Omit for a blank cell. */
   filterLabel?: ReactNode;
+  /**
+   * Group label shown in an extra header row above this column. Adjacent
+   * columns with the same label share one spanning cell (e.g. "Size Type"
+   * over D / US / UK); ungrouped columns span both header rows.
+   */
+  headerGroup?: string;
   /** Strip cell padding so content (e.g. an image) can fill the full width/height of the column. */
   noPadding?: boolean;
   cell?: (value: T[keyof T], row: T) => React.ReactNode;
@@ -146,6 +152,33 @@ export function DataTable<T>({
       return next;
     });
   };
+
+  const headRowClass = isPlain
+    ? "bg-light/70 h-11 hover:bg-light/70 border-b border-light-dark"
+    : "bg-[#5098D5] h-15 border border-light-dark border-b-[3px] border-b-[#5098D5]";
+
+  const headCellClass = (index: number) =>
+    isPlain
+      ? "font-semibold text-[11px] uppercase tracking-wide text-secondary-gary px-4 whitespace-nowrap"
+      : `font-medium text-sm text-white px-5 py-2 whitespace-nowrap leading-tight align-middle ${
+          index < columns.length - 1 ? "border-r border-white/30" : ""
+        }`;
+
+  // Top header row when columns carry `headerGroup`: one cell per run of
+  // same-group columns, one rowSpan=2 cell per ungrouped column.
+  const hasHeaderGroups = columns.some((c) => c.headerGroup);
+  const headerGroupCells: { group?: string; start: number; span: number }[] =
+    [];
+  columns.forEach((column, index) => {
+    const last = headerGroupCells[headerGroupCells.length - 1];
+    if (column.headerGroup && last?.group === column.headerGroup) last.span++;
+    else
+      headerGroupCells.push({
+        group: column.headerGroup,
+        start: index,
+        span: 1,
+      });
+  });
 
   const renderRow = (row: T, rowKey: string) => (
     <TableRow
@@ -298,32 +331,64 @@ export function DataTable<T>({
 
           <Table className="min-w-full border-collapse">
             <TableHeader>
-              <TableRow
-                className={
-                  isPlain
-                    ? "bg-light/70 h-11 hover:bg-light/70 border-b border-light-dark"
-                    : "bg-[#5098D5] h-15 border border-light-dark border-b-[3px] border-b-[#5098D5]"
-                }
-              >
-                {columns.map((column, index) => {
-                  return (
+              {hasHeaderGroups ? (
+                <>
+                  <TableRow className={cn(headRowClass, "h-10 border-b-0")}>
+                    {headerGroupCells.map((cell) =>
+                      cell.group ? (
+                        <TableHead
+                          key={cell.start}
+                          colSpan={cell.span}
+                          className={cn(
+                            headCellClass(cell.start + cell.span - 1),
+                            "text-center border-b border-white/30"
+                          )}
+                        >
+                          {cell.group}
+                        </TableHead>
+                      ) : (
+                        <TableHead
+                          key={cell.start}
+                          rowSpan={2}
+                          className={cn(
+                            headCellClass(cell.start),
+                            alignClass(columns[cell.start])
+                          )}
+                        >
+                          {columns[cell.start].header}
+                        </TableHead>
+                      )
+                    )}
+                  </TableRow>
+                  <TableRow className={cn(headRowClass, "h-10")}>
+                    {columns.map((column, index) =>
+                      column.headerGroup ? (
+                        <TableHead
+                          key={index}
+                          className={cn(
+                            headCellClass(index),
+                            "px-2",
+                            alignClass(column)
+                          )}
+                        >
+                          {column.header}
+                        </TableHead>
+                      ) : null
+                    )}
+                  </TableRow>
+                </>
+              ) : (
+                <TableRow className={headRowClass}>
+                  {columns.map((column, index) => (
                     <TableHead
                       key={index}
-                      className={`${
-                        isPlain
-                          ? "font-semibold text-[11px] uppercase tracking-wide text-secondary-gary px-4 whitespace-nowrap"
-                          : `font-medium text-sm text-white px-5 py-2 whitespace-nowrap leading-tight align-middle ${
-                              index < columns.length - 1
-                                ? "border-r border-white/30"
-                                : ""
-                            }`
-                      } ${alignClass(column)}`}
+                      className={cn(headCellClass(index), alignClass(column))}
                     >
                       {column.header}
                     </TableHead>
-                  );
-                })}
-              </TableRow>
+                  ))}
+                </TableRow>
+              )}
 
               {!isPlain && showColumnFilters && (
                 <TableRow className="bg-primary/5 h-auto hover:bg-primary/5 border-b border-light-dark">

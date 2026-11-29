@@ -1,13 +1,5 @@
-import { Card, CardContent } from "@/src/components/ui/card";
+import SizeChartTemplates from "@/src/components/admin/SizeChart/Templates/SizeChartTemplates";
 
-export default function StyleSizeChartTemplatePage() {
-  return (
-    <Card>
-      <CardContent className="pt-6">
-        <p className="text-muted-foreground text-center">
-          Size Chart Template content coming soon.
-        </p>
-      </CardContent>
-    </Card>
-  );
+export default function page() {
+  return <SizeChartTemplates />;
 }

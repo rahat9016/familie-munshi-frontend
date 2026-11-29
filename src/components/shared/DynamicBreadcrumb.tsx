@@ -51,7 +51,8 @@ export default function DynamicBreadcrumb({
           const label =
             isLast && currentLabel
               ? currentLabel
-              : segmentLabels?.[segment] ?? decodeURIComponent(segment);
+              : (segmentLabels?.[segment] ??
+                decodeURIComponent(segment).replace(/-+/g, " "));
 
           const className = `capitalize ${
             isAdminSegment ? "text-primary font-semibold" : ""

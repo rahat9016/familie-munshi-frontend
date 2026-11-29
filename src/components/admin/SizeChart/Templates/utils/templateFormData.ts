@@ -1,0 +1,98 @@
+import {
+  DIVISIONS,
+  ISizeChartTemplate,
+  ISizeRange,
+  ITemplateInfo,
+  TEMPLATE_STATUSES,
+  TemplateStatus,
+} from "@/src/types/sizeChart";
+import { rangeSizesLabel } from "../../utils/sizeChartUtils";
+import { TemplateFormType } from "../Schema";
+import { TemplateRow } from "../types";
+
+export const DIVISION_OPTIONS = DIVISIONS.map((d) => ({ label: d, value: d }));
+export const STATUS_OPTIONS = TEMPLATE_STATUSES.map((s) => ({
+  label: s,
+  value: s,
+}));
+export const UNIT_OPTIONS = [
+  { label: "Centimeter (CM)", value: "CM" },
+  { label: "Inch", value: "INCH" },
+];
+
+export const STATUS_BADGE: Record<TemplateStatus, string> = {
+  Draft: "bg-light text-secondary-gary",
+  "In Review": "bg-amber-50 text-amber-700",
+  Approved: "bg-emerald-50 text-emerald-700",
+};
+
+export const EMPTY_INFO: ITemplateInfo = {
+  pattern: "",
+  patternCode: "",
+  style: "",
+  styleName: "",
+  timescheduleTheme: "",
+  branch: "",
+  productSuppliers: "",
+  description: "",
+  designer: "",
+  technician: "",
+  merchandiser: "",
+  patternMaker: "",
+  gradeRuleTemplate: "",
+  patternOption: "",
+  patternComment: "",
+  revisionComment: "",
+  comments: "",
+};
+
+export const toFormValues = (item?: ISizeChartTemplate): TemplateFormType => ({
+  name: item?.name ?? "",
+  category: item?.category ?? "",
+  fit: item?.fit ?? "",
+  division: (item?.division as TemplateFormType["division"]) ?? "Men",
+  sizeRangeId: item?.sizeRangeId ?? "",
+  status: item?.status ?? "Draft",
+  unit: item?.unit ?? "CM",
+  gprDescription: item?.gprDescription ?? "",
+  gprHistory: item?.gprHistory ?? "",
+  image: item?.image ?? "",
+});
+
+const toFields = (data: TemplateFormType) => ({
+  name: data.name.trim(),
+  category: data.category.trim(),
+  fit: data.fit.trim(),
+  division: data.division,
+  sizeRangeId: data.sizeRangeId,
+  status: data.status as TemplateStatus,
+  unit: data.unit as ISizeChartTemplate["unit"],
+  gprDescription: data.gprDescription.trim(),
+  gprHistory: data.gprHistory.trim(),
+  image: data.image || undefined,
+});
+
+export const toNewTemplate = (
+  data: TemplateFormType
+): Omit<ISizeChartTemplate, "id" | "createdAt"> => ({
+  ...toFields(data),
+  info: { ...EMPTY_INFO, description: `${data.category} - ${data.fit}` },
+  rows: [],
+  documents: [],
+});
+
+export const toTemplatePatch = (data: TemplateFormType) => toFields(data);
+
+export const toTemplateRows = (
+  templates: ISizeChartTemplate[],
+  ranges: ISizeRange[]
+): TemplateRow[] =>
+  templates.map((t) => {
+    const range = ranges.find((r) => r.id === t.sizeRangeId);
+    return {
+      ...t,
+      sizeRangeName: range?.name ?? "",
+      selectedSizes: rangeSizesLabel(range),
+      defaultSize: range?.defaultSize ?? "",
+    };
+  });

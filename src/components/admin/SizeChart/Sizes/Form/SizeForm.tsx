@@ -40,10 +40,6 @@ export default function SizeForm({
           placeholder="Select dimension type"
           className="bg-light"
         />
-        <p className="mt-1 text-xs text-secondary-gary">
-          Size = main size header · Length / Depth / Angle = extra dimensions
-          for 2D / 3D ranges.
-        </p>
       </div>
 
       <div>

@@ -126,7 +126,7 @@ export const SEED_SIZE_RANGES: ISizeRange[] = [
     grading: true,
     dimensional: 1,
     aiPlug: true,
-    selection: { Size: LETTER_RANGE, Length: [], Depth: [], Angle: [] },
+    selection: { Size: LETTER_RANGE, Length: [] },
     enabledCells: LETTER_RANGE,
     approvedSizes: LETTER_RANGE,
     approvedAt: SEED_DATE,
@@ -143,8 +143,6 @@ export const SEED_SIZE_RANGES: ISizeRange[] = [
     selection: {
       Size: ["XS", "S", "M", "L", "XL"],
       Length: [],
-      Depth: [],
-      Angle: [],
     },
     enabledCells: ["XS", "S", "M", "L", "XL"],
     approvedSizes: ["XS", "S", "M", "L", "XL"],
@@ -162,8 +160,6 @@ export const SEED_SIZE_RANGES: ISizeRange[] = [
     selection: {
       Size: ["30", "31", "32", "33", "34", "35", "36", "38"],
       Length: ["30", "32", "34", "36"],
-      Depth: [],
-      Angle: [],
     },
     enabledCells: ["30", "31", "32", "33", "34", "35", "36", "38"].flatMap(
       (s) => ["30", "32", "34", "36"].map((l) => `${s} / ${l}`)
@@ -179,7 +175,7 @@ export const SEED_SIZE_RANGES: ISizeRange[] = [
     grading: false,
     dimensional: null,
     aiPlug: false,
-    selection: { Size: [], Length: [], Depth: [], Angle: [] },
+    selection: { Size: [], Length: [] },
     enabledCells: [],
     approvedSizes: [],
     rows: [],

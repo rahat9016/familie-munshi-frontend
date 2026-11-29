@@ -21,14 +21,12 @@ export const newId = (prefix: string) =>
 
 export const nowIso = () => new Date().toISOString();
 
-/** Length / Depth / Angle — the dimensions that add rows to a range. */
-export const EXTRA_DIMENSIONS: DimensionType[] = ["Length", "Depth", "Angle"];
+/** Length — the dimension that adds rows to a range. */
+export const EXTRA_DIMENSIONS: DimensionType[] = ["Length"];
 
 export const emptySelection = (): Record<DimensionType, string[]> => ({
   Size: [],
   Length: [],
-  Depth: [],
-  Angle: [],
 });
 
 const cartesian = (lists: string[][]): string[][] =>

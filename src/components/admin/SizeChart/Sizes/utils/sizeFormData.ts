@@ -14,8 +14,6 @@ export const DIMENSION_TYPE_OPTIONS = DIMENSION_TYPES.map((d) => ({
 export const DIMENSION_BADGE: Record<ISize["dimensionType"], string> = {
   Size: "bg-primary/10 text-primary",
   Length: "bg-sky-50 text-sky-700",
-  Depth: "bg-violet-50 text-violet-700",
-  Angle: "bg-amber-50 text-amber-700",
 };
 
 export const toFormValues = (item?: ISize): SizeFormType => ({

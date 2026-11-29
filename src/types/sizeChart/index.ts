@@ -7,7 +7,7 @@
 
 // ── Sizes ──────────────────────────────────────────────────────────────
 
-export const DIMENSION_TYPES = ["Size", "Length", "Depth", "Angle"] as const;
+export const DIMENSION_TYPES = ["Size", "Length"] as const;
 export type DimensionType = (typeof DIMENSION_TYPES)[number];
 
 /** Regional size labels shown on the website when filled in. */

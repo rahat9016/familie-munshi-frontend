@@ -158,8 +158,8 @@ export default function SizeRangeDetailPage({ rangeId }: { rangeId: string }) {
             Dimensions
           </h2>
           <p className="mb-4 text-xs text-secondary-gary">
-            Text before “/” becomes the size header; Length / Depth / Angle add
-            rows next to each size.
+            Text before “/” becomes the size header; Length adds rows next to
+            each size.
           </p>
           <DimensionFields selection={range.selection} onPick={setPicking} />
 

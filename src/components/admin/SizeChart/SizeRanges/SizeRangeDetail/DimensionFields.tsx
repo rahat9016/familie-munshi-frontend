@@ -7,11 +7,9 @@ import { DimensionFieldsProps } from "./types";
 const HINT: Record<(typeof DIMENSION_TYPES)[number], string> = {
   Size: "Size header — e.g. S, M, L or 30, 31, 32",
   Length: "Optional — adds a row per length (2D)",
-  Depth: "Optional — 3D ranges",
-  Angle: "Optional — 3D ranges",
 };
 
-/** Size / Length / Depth / Angle boxes — click opens the size picker. */
+/** Size / Length boxes — click opens the size picker. */
 export default function DimensionFields({
   selection,
   onPick,

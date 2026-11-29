@@ -42,9 +42,10 @@ export const GetSizeColumns = ({
   {
     header: "Dimension Type",
     accessorKey: "dimensionType",
+    align: "center",
     cell: (value) => (
       <span
-        className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
+        className={`inline-flex h-8 min-w-24 items-center justify-center rounded-full px-4 text-sm font-medium ${
           DIMENSION_BADGE[value as ISize["dimensionType"]]
         }`}
       >
@@ -55,7 +56,7 @@ export const GetSizeColumns = ({
   {
     header: "Action",
     accessorKey: "id",
-    align: "center",
+    align: "right",
     cell: (_v, row) => (
       <RowActionsMenu
         label={`Actions for size ${row.name}`}

@@ -11,7 +11,7 @@ import {
 import { SizesOverviewProps } from "./types";
 
 /**
- * Size × (Length / Depth / Angle) matrix. Click a cell to drop / restore a
+ * Size × Length matrix. Click a cell to drop / restore a
  * combination, click a row / column header to toggle the whole line.
  * Default size column is shaded darker.
  */

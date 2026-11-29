@@ -14,6 +14,13 @@ export interface RolePermissionsFormProps {
   onCancel: () => void;
   groups: IPermissionTreeGroup[];
   isGroupsLoading?: boolean;
+  /** Codes already on the role — shown checked + locked. */
+  assignedCodes?: Set<string>;
   error?: ErrorType | null;
   isPending?: boolean;
+}
+
+export interface RolePermissionsFormModalProps extends RolePermissionsFormProps {
+  isOpen: boolean;
+  roleName?: string;
 }

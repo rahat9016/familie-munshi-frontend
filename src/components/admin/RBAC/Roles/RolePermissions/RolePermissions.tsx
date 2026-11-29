@@ -1,32 +1,34 @@
 "use client";
 
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/src/components/ui/dialog";
 import { useGet } from "@/src/hooks/useGet";
 import { usePost } from "@/src/hooks/usePost";
+import { usePut } from "@/src/hooks/usePut";
 import { IPermissionTreeGroup } from "@/src/types/permission";
 import { yupResolver } from "@hookform/resolvers/yup";
-import { useEffect } from "react";
+import { IRolePermissions } from "@/src/types/role";
+import { useEffect, useMemo } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import { toast } from "react-toastify";
 import { ROLES_QUERY_KEY } from "../utils/roleFormData";
-import RolePermissionsForm from "./Form/RolePermissionsForm";
+import RolePermissionsFormModal from "./RolePermissionsFormModal";
 import { RolePermissionsFormType, rolePermissionsSchema } from "./Schema";
 import { RolePermissionsProps } from "./types";
 import {
   PERMISSION_TREE_ENDPOINT,
   PERMISSION_TREE_QUERY_KEY,
   rolePermissionsEndpoint,
+  MAX_CODES_PER_REQUEST,
+  rolePermissionsQueryKey,
+  toAssignedCodes,
   toFormValues,
-  toPayload,
+  toPermissionDiff,
 } from "./utils/rolePermissionsData";
 
-/** Assign permissions to a role (POST /system/roles/{id}/permissions). */
+/**
+ * Edit a role's permissions. Loads the current set (GET) and saves the diff:
+ * only additions → POST (additive); any removal → PUT with the full set.
+ * NOTE: PUT /system/roles/{id}/permissions must exist on the backend.
+ */
 export default function RolePermissionsPage({
   role,
   onClose,
@@ -47,33 +49,79 @@ export default function RolePermissionsPage({
   );
   const groups = Array.isArray(data?.data) ? data.data : [];
 
-  const {
-    mutateAsync: assignPermissions,
-    isPending,
-    error,
-    reset,
-  } = usePost(undefined, undefined, [[ROLES_QUERY_KEY]]);
+  // GET /system/roles/{id}/permissions — already-assigned codes (locked)
+  const roleId = role?.id ?? "";
+  const { data: current, isLoading: isCurrentLoading } =
+    useGet<IRolePermissions>(
+      rolePermissionsEndpoint(roleId),
+      rolePermissionsQueryKey(roleId),
+      undefined,
+      { enabled: isOpen }
+    );
+  const assignedCodes = useMemo(
+    () => toAssignedCodes(current?.data),
+    [current]
+  );
+
+  const invalidate = [[ROLES_QUERY_KEY], rolePermissionsQueryKey(roleId)];
+  // POST — additive (used when nothing is unticked)
+  const add = usePost(undefined, undefined, invalidate);
+  // PUT — replaces the full set (needed to remove)
+  const replace = usePut(undefined, invalidate);
+  const isPending = add.isPending || replace.isPending;
+  const error = add.error ?? replace.error;
 
   useEffect(() => {
     if (isOpen) {
-      methods.reset(toFormValues());
-      reset();
+      add.reset();
+      replace.reset();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, role?.id]);
+  }, [isOpen, roleId]);
+
+  // Start the form from the role's current permissions.
+  useEffect(() => {
+    if (isOpen) methods.reset(toFormValues(current?.data));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, current?.data]);
 
   const onSubmit = (formData: RolePermissionsFormType) => {
     if (!role) return;
-    const payload = toPayload(formData);
-    assignPermissions({
-      endpoint: rolePermissionsEndpoint(role.id),
-      data: { ...payload },
-    })
+    const { next, added, removed } = toPermissionDiff(formData, assignedCodes);
+
+    if (added.length === 0 && removed.length === 0) {
+      methods.setError("permissionCodes", { message: "No changes to save" });
+      return;
+    }
+
+    let request: Promise<unknown>;
+    if (removed.length === 0) {
+      if (added.length > MAX_CODES_PER_REQUEST) {
+        methods.setError("permissionCodes", {
+          message: `You can add at most ${MAX_CODES_PER_REQUEST} permissions at once`,
+        });
+        return;
+      }
+      request = add.mutateAsync({
+        endpoint: rolePermissionsEndpoint(role.id),
+        data: { permissionCodes: added },
+      });
+    } else {
+      request = replace.mutateAsync({
+        url: rolePermissionsEndpoint(role.id),
+        data: { permissionCodes: next },
+      });
+    }
+
+    request
       .then(() => {
+        const parts = [
+          added.length && `${added.length} added`,
+          removed.length && `${removed.length} removed`,
+        ].filter(Boolean);
         toast.success(
-          `${payload.permissionCodes.length} permission(s) assigned to "${role.name}"`
+          `"${role.name}" permissions updated (${parts.join(", ")})`
         );
-        methods.reset();
         onClose();
       })
       .catch(() => {
@@ -82,31 +130,18 @@ export default function RolePermissionsPage({
   };
 
   return (
-    <Dialog
-      open={isOpen}
-      onOpenChange={(open) => !open && !isPending && onClose()}
-    >
-      <DialogContent className="bg-white sm:max-w-2xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle className="text-secondary text-xl font-semibold">
-            Assign permissions
-          </DialogTitle>
-          <DialogDescription>
-            Role{" "}
-            <span className="font-medium text-secondary">{role?.name}</span>
-          </DialogDescription>
-        </DialogHeader>
-        <FormProvider {...methods}>
-          <RolePermissionsForm
-            onSubmit={onSubmit}
-            onCancel={onClose}
-            groups={groups}
-            isGroupsLoading={isLoading}
-            error={error}
-            isPending={isPending}
-          />
-        </FormProvider>
-      </DialogContent>
-    </Dialog>
+    <FormProvider {...methods}>
+      <RolePermissionsFormModal
+        isOpen={isOpen}
+        roleName={role?.name}
+        onSubmit={onSubmit}
+        onCancel={onClose}
+        groups={groups}
+        isGroupsLoading={isLoading || isCurrentLoading}
+        assignedCodes={assignedCodes}
+        error={error}
+        isPending={isPending}
+      />
+    </FormProvider>
   );
 }

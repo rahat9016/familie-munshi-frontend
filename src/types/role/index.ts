@@ -1,3 +1,5 @@
+import { IPermissionTreeGroup } from "@/src/types/permission";
+
 export type RoleScope = "PLATFORM" | "BRANCH" | string;
 
 /** Role as returned by /api/v1/system/roles (list + detail). */
@@ -21,9 +23,18 @@ export interface IRolePayload {
   description?: string;
 }
 
-/** POST /system/roles/{id}/permissions body (1–100 codes). */
+/** POST (add, 1–100 codes) / PUT (replace full set) /system/roles/{id}/permissions body. */
 export interface IRolePermissionsPayload {
   permissionCodes: string[];
+}
+
+/**
+ * GET/POST /system/roles/{id}/permissions response — role's FULL tree.
+ * POST is additive; no endpoint removes a permission yet.
+ */
+export interface IRolePermissions {
+  roleId: string;
+  permissions: IPermissionTreeGroup[];
 }
 
 /**

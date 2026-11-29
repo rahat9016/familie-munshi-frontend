@@ -1,10 +1,8 @@
 import * as Yup from "yup";
 
+/** Full desired permission set for the role (may be empty to clear it). */
 export const rolePermissionsSchema = Yup.object({
-  permissionCodes: Yup.array(Yup.string().required())
-    .required()
-    .min(1, "Select at least one permission")
-    .max(100, "You can assign at most 100 permissions at once"),
+  permissionCodes: Yup.array(Yup.string().required()).required(),
 });
 
 export type RolePermissionsFormType = Yup.InferType<

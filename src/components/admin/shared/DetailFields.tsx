@@ -34,8 +34,11 @@ interface FieldProps<T, TText extends string, TFlag extends string> {
   row: DetailRow<TText, TFlag>;
   record: T;
   /** Return `false` to reject the edit and restore the shown value. */
-  onText: (field: TText, value: string) => boolean | void | Promise<boolean | void>;
-  onFlag: (field: TFlag, value: boolean) => void;
+  onText?: (
+    field: TText,
+    value: string
+  ) => boolean | void | Promise<boolean | void>;
+  onFlag?: (field: TFlag, value: boolean) => void;
 }
 
 function FieldRow<T, TText extends string, TFlag extends string>({
@@ -45,7 +48,8 @@ function FieldRow<T, TText extends string, TFlag extends string>({
   onFlag,
 }: FieldProps<T, TText, TFlag>) {
   const read = (field: string) => (record as Record<string, unknown>)[field];
-  const value = row.kind === "readonly" ? row.value : String(read(row.field) ?? "");
+  const value =
+    row.kind === "readonly" ? row.value : String(read(row.field) ?? "");
 
   return (
     <div className="grid grid-cols-[minmax(7.5rem,45%)_1fr] items-start gap-2 border-b border-light-dark bg-white px-3 py-2 last:border-b-0">
@@ -76,7 +80,7 @@ function FieldRow<T, TText extends string, TFlag extends string>({
             onBlur={(e) => {
               const input = e.currentTarget;
               if (input.value === value) return;
-              Promise.resolve(onText(row.field, input.value)).then((ok) => {
+              Promise.resolve(onText?.(row.field, input.value)).then((ok) => {
                 if (ok === false) input.value = value;
               });
             }}
@@ -91,7 +95,7 @@ function FieldRow<T, TText extends string, TFlag extends string>({
             onBlur={(e) => {
               const input = e.currentTarget;
               if (input.value === value) return;
-              Promise.resolve(onText(row.field, input.value)).then((ok) => {
+              Promise.resolve(onText?.(row.field, input.value)).then((ok) => {
                 if (ok === false) input.value = value;
               });
             }}
@@ -109,7 +113,7 @@ function FieldRow<T, TText extends string, TFlag extends string>({
         <select
           value={value}
           disabled={row.disabled}
-          onChange={(e) => onText(row.field, e.target.value)}
+          onChange={(e) => onText?.(row.field, e.target.value)}
           className={cn(
             inputClass,
             "cursor-pointer disabled:cursor-not-allowed disabled:text-secondary-gary/70"
@@ -127,14 +131,18 @@ function FieldRow<T, TText extends string, TFlag extends string>({
       {row.kind === "flag" && (
         <Checkbox
           checked={Boolean(read(row.field))}
-          onCheckedChange={(checked) => onFlag(row.field, checked === true)}
+          onCheckedChange={(checked) => onFlag?.(row.field, checked === true)}
         />
       )}
     </div>
   );
 }
 
-export function DetailFieldColumn<T, TText extends string, TFlag extends string>({
+export function DetailFieldColumn<
+  T,
+  TText extends string,
+  TFlag extends string,
+>({
   rows,
   record,
   onText,

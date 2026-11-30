@@ -33,6 +33,7 @@ const ColorwaysTable = <T,>({
       setItemsPerPage={setItemsPerPage}
       icon={<Palette />}
       title="Color Way"
+      dense
       showSearch={showSearch}
       searchValue={search}
       onSearchChange={handleSearchChange}

@@ -1,209 +1,118 @@
 import RowActionsMenu from "@/src/components/shared/RowActionsMenu/RowActionsMenu";
 import { Checkbox } from "@/src/components/ui/checkbox";
 import { ColumnDef } from "@/src/components/ui/data-table";
-import { useImageDrop } from "@/src/hooks/useImageDrop";
 import { cn } from "@/src/lib/utils";
 import {
-  COLORWAY_IMAGE_TYPES,
-  COLORWAY_STANDARDS,
   ColorwayFlag,
-  ColorwayTextField,
   getColorwayCover,
   IColorway,
 } from "@/src/types/colorway";
-import { Eye, Trash2, Upload } from "lucide-react";
+import { Eye, Pencil, Trash2, ZoomIn } from "lucide-react";
 import Link from "next/link";
-import { useId } from "react";
 import { colorwayRoute } from "../utils/colorwayFormData";
 
+/** Omitted callback = action hidden (permission driven). */
 export interface ColorwayRowActions {
   onView?: (item: IColorway) => void;
-  /** Omit to make cells read-only (no COLORWAY_UPDATE). */
-  /** Return `false` to reject the edit and restore the cell. */
-  onFieldChange?: (
-    item: IColorway,
-    field: ColorwayTextField,
-    value: string
-  ) => boolean | void | Promise<boolean | void>;
-  onFlagChange?: (item: IColorway, field: ColorwayFlag, value: boolean) => void;
-  /** New image becomes the cover. */
-  onImageUpload?: (item: IColorway, file: File) => void | Promise<void>;
-  /** Omit to hide (no COLORWAY_DELETE). */
+  onEdit?: (item: IColorway) => void;
   onDelete?: (item: IColorway) => void;
+  /** Image cell click → full-size preview. */
+  onPreview?: (item: IColorway) => void;
 }
-
-const editableCellClass =
-  "w-full bg-transparent border border-transparent rounded px-1 py-0.5 -mx-1 focus:outline-none";
 
 function TextCell({
-  row,
-  field,
-  placeholder,
+  value,
   className,
-  onCommit,
 }: {
-  row: IColorway;
-  field: ColorwayTextField;
-  placeholder?: string;
+  value?: string | null;
   className?: string;
-  onCommit?: ColorwayRowActions["onFieldChange"];
 }) {
-  const value = row[field] ?? "";
-  if (!onCommit)
-    return (
-      <span className={cn("text-sm", className)}>{value || "—"}</span>
-    );
-
   return (
-    <input
-      // Remount when the stored value changes.
-      key={`${row.id}-${value}`}
-      defaultValue={value}
-      placeholder={placeholder}
-      onBlur={(e) => {
-        const input = e.currentTarget;
-        if (input.value === value) return;
-        Promise.resolve(onCommit(row, field, input.value)).then((ok) => {
-          if (ok === false) input.value = value;
-        });
-      }}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") e.currentTarget.blur();
-      }}
-      className={cn(editableCellClass, className)}
-    />
-  );
-}
-
-function StandardCell({
-  row,
-  onCommit,
-}: {
-  row: IColorway;
-  onCommit?: ColorwayRowActions["onFieldChange"];
-}) {
-  const value = row.colorStandard ?? "";
-  if (!onCommit) return <span className="text-sm">{value || "—"}</span>;
-
-  return (
-    <select
-      value={value}
-      onChange={(e) => onCommit(row, "colorStandard", e.target.value)}
-      className={cn(editableCellClass, "text-sm")}
+    <span
+      className={cn("block whitespace-pre-line break-words text-sm", className)}
     >
-      {/* Keep an unknown stored value selectable. */}
-      {value && !(COLORWAY_STANDARDS as readonly string[]).includes(value) && (
-        <option value={value}>{value}</option>
-      )}
-      {COLORWAY_STANDARDS.map((opt) => (
-        <option key={opt} value={opt}>
-          {opt}
-        </option>
-      ))}
-    </select>
+      {value || "—"}
+    </span>
   );
 }
 
+/** Fills the whole cell (no padding); the spacer sets the column width. */
 function ImageCell({
   row,
-  onUpload,
+  onPreview,
 }: {
   row: IColorway;
-  onUpload?: ColorwayRowActions["onImageUpload"];
+  onPreview?: ColorwayRowActions["onPreview"];
 }) {
-  // A <label> opens the picker natively — see the note in MaterialColumns.
-  const inputId = useId();
   const cover = getColorwayCover(row);
+  const spacer = <span aria-hidden className="block w-24" />;
 
-  const handleFiles = async (files: File[]) => {
-    if (files[0]) await onUpload?.(row, files[0]);
-  };
-  const { isDragging, dropHandlers } = useImageDrop(handleFiles);
-
-  const swatch = (
-    <>
-      {cover && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={cover}
-          alt={row.marketingName}
-          className="w-full h-full object-cover"
+  // No image → hex swatch, nothing to preview.
+  if (!cover)
+    return (
+      <>
+        {spacer}
+        <span
+          className="absolute inset-0"
+          style={{ backgroundColor: row.hexCode || "#ffffff" }}
+          title={row.hexCode ?? "No image"}
         />
+      </>
+    );
+
+  const image = (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={cover}
+      alt={row.marketingName}
+      className="size-full object-cover transition-transform duration-200 group-hover:scale-105"
+    />
+  );
+
+  return (
+    <>
+      {spacer}
+      {onPreview ? (
+        <button
+          type="button"
+          onClick={() => onPreview(row)}
+          title="Click to preview"
+          aria-label={`Preview images of ${row.code}`}
+          className="group absolute inset-0 cursor-zoom-in overflow-hidden"
+        >
+          {image}
+          <span className="absolute inset-0 flex items-center justify-center bg-black/0 opacity-0 transition-all group-hover:bg-black/30 group-hover:opacity-100">
+            <ZoomIn className="size-5 text-white" />
+          </span>
+          {row.images.length > 1 && (
+            <span className="absolute bottom-1 right-1 rounded bg-black/60 px-1.5 text-[10px] font-semibold text-white">
+              {row.images.length}
+            </span>
+          )}
+        </button>
+      ) : (
+        <span className="absolute inset-0 overflow-hidden">{image}</span>
       )}
     </>
   );
-  const style = !cover
-    ? { backgroundColor: row.hexCode || "#ffffff" }
-    : undefined;
-
-  if (!onUpload)
-    return (
-      <span className="absolute inset-0 overflow-hidden" style={style}>
-        {swatch}
-      </span>
-    );
-
-  return (
-    <label
-      htmlFor={inputId}
-      {...dropHandlers}
-      className={cn(
-        "group absolute inset-0 overflow-hidden cursor-pointer",
-        isDragging && "ring-2 ring-inset ring-primary"
-      )}
-      style={style}
-      title="Upload cover image — or drop one here"
-    >
-      {swatch}
-      <span
-        className={cn(
-          "absolute inset-0 flex items-center justify-center transition-colors group-hover:bg-black/40 group-hover:opacity-100",
-          isDragging ? "bg-black/40 opacity-100" : "bg-black/0 opacity-0"
-        )}
-      >
-        <Upload className="size-3.5 text-white" />
-      </span>
-      <input
-        id={inputId}
-        type="file"
-        accept={COLORWAY_IMAGE_TYPES.join(",")}
-        className="sr-only"
-        // Clearing `value` drops the FileList, so it waits for the upload.
-        onChange={async (e) => {
-          const input = e.currentTarget;
-          await handleFiles(Array.from(input.files ?? []));
-          input.value = "";
-        }}
-      />
-    </label>
-  );
 }
 
-function FlagCell({
-  row,
-  field,
-  onToggle,
-}: {
-  row: IColorway;
-  field: ColorwayFlag;
-  onToggle?: ColorwayRowActions["onFlagChange"];
-}) {
+function FlagCell({ row, field }: { row: IColorway; field: ColorwayFlag }) {
   return (
     <Checkbox
       checked={row[field]}
-      disabled={!onToggle}
-      onCheckedChange={(checked) => onToggle?.(row, field, checked === true)}
-      className="mx-auto"
+      disabled
+      aria-readonly
+      className="mx-auto disabled:cursor-default disabled:opacity-100"
     />
   );
 }
 
 export const GetColorwayColumns = ({
   onView,
-  onFieldChange,
-  onFlagChange,
-  onImageUpload,
+  onEdit,
   onDelete,
+  onPreview,
 }: ColorwayRowActions = {}): ColumnDef<IColorway>[] => [
   {
     header: "Code",
@@ -227,25 +136,19 @@ export const GetColorwayColumns = ({
       </>
     ),
     accessorKey: "marketingName",
+    wrap: true,
     cell: (_value, row) => (
-      <TextCell
-        row={row}
-        field="marketingName"
-        placeholder="e.g. Midnight Navy"
-        onCommit={onFieldChange}
-      />
+      <TextCell value={row.marketingName} className="max-w-48" />
     ),
   },
   {
     header: "Colorway",
     accessorKey: "name",
+    wrap: true,
     cell: (_value, row) => (
       <TextCell
-        row={row}
-        field="name"
-        placeholder="e.g. Navy/White"
-        className="text-primary font-medium"
-        onCommit={onFieldChange}
+        value={row.name}
+        className="max-w-48 text-primary font-medium"
       />
     ),
   },
@@ -258,25 +161,17 @@ export const GetColorwayColumns = ({
       </>
     ),
     accessorKey: "colorSpecification",
+    wrap: true,
     cell: (_value, row) => (
-      <TextCell
-        row={row}
-        field="colorSpecification"
-        placeholder="e.g. Solid dyed"
-        onCommit={onFieldChange}
-      />
+      <TextCell value={row.colorSpecification} className="max-w-48" />
     ),
   },
   {
     header: "Description",
     accessorKey: "description",
+    wrap: true,
     cell: (_value, row) => (
-      <TextCell
-        row={row}
-        field="description"
-        placeholder="Description"
-        onCommit={onFieldChange}
-      />
+      <TextCell value={row.description} className="min-w-48 max-w-80" />
     ),
   },
   {
@@ -288,9 +183,7 @@ export const GetColorwayColumns = ({
       </>
     ),
     accessorKey: "colorStandard",
-    cell: (_value, row) => (
-      <StandardCell row={row} onCommit={onFieldChange} />
-    ),
+    cell: (_value, row) => <TextCell value={row.colorStandard} />,
   },
   {
     header: (
@@ -301,13 +194,9 @@ export const GetColorwayColumns = ({
       </>
     ),
     accessorKey: "colorReference",
+    wrap: true,
     cell: (_value, row) => (
-      <TextCell
-        row={row}
-        field="colorReference"
-        placeholder="e.g. 19-4052 TCX"
-        onCommit={onFieldChange}
-      />
+      <TextCell value={row.colorReference} className="max-w-40" />
     ),
   },
   {
@@ -315,15 +204,13 @@ export const GetColorwayColumns = ({
     accessorKey: "images",
     align: "center",
     noPadding: true,
-    cell: (_value, row) => <ImageCell row={row} onUpload={onImageUpload} />,
+    cell: (_value, row) => <ImageCell row={row} onPreview={onPreview} />,
   },
   {
     header: "Active",
     accessorKey: "active",
     align: "center",
-    cell: (_value, row) => (
-      <FlagCell row={row} field="active" onToggle={onFlagChange} />
-    ),
+    cell: (_value, row) => <FlagCell row={row} field="active" />,
   },
   {
     header: (
@@ -335,9 +222,7 @@ export const GetColorwayColumns = ({
     ),
     accessorKey: "inTheme",
     align: "center",
-    cell: (_value, row) => (
-      <FlagCell row={row} field="inTheme" onToggle={onFlagChange} />
-    ),
+    cell: (_value, row) => <FlagCell row={row} field="inTheme" />,
   },
   {
     header: "Action",
@@ -353,6 +238,13 @@ export const GetColorwayColumns = ({
             icon: Eye,
             onSelect: () => onView?.(row),
             hidden: !onView,
+          },
+          {
+            key: "edit",
+            label: "Edit",
+            icon: Pencil,
+            onSelect: () => onEdit?.(row),
+            hidden: !onEdit,
           },
           {
             key: "delete",

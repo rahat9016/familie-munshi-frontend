@@ -6,7 +6,4 @@ export interface ColorwayDetailProps {
   colorwayId: string;
 }
 
-export const COLORWAY_DETAIL_TABS = ["Details", "Articles"] as const;
-export type ColorwayDetailTab = (typeof COLORWAY_DETAIL_TABS)[number];
-
 export type ColorwayDetailRow = DetailRow<ColorwayTextField, ColorwayFlag>;

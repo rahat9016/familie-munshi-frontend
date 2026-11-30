@@ -8,6 +8,7 @@ import { siteConfig } from "../config/siteConfig";
 import GoogleAuthClientProvider from "../lib/google-auth/GoogleAuthClientProvider";
 import QueryProvider from "../lib/react-query/QueryProvider";
 import StoreProvider from "../lib/redux/provider/StoreProvider";
+import { LogoutHandler } from "./LogoutHandler";
 import { UserFetcher } from "./UserFetcher";
 
 const poppins = Poppins({
@@ -46,6 +47,7 @@ export default function RootLayout({
             <GoogleAuthClientProvider>
               <ToastProvider>
                 <UserFetcher />
+                <LogoutHandler />
                 <main>{children}</main>
                 <LoginModal />
               </ToastProvider>

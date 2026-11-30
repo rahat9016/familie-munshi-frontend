@@ -25,8 +25,8 @@ const authSlice = createSlice({
   name: "auth",
   initialState,
   reducers: {
-    logoutUser: (state) => {
-      logout();
+    // Pure reset — called by LogoutHandler once the session is cleared.
+    clearAuth: (state) => {
       state.userInformation = initialState.userInformation;
       state.isLoginModalOpen = false;
     },
@@ -58,9 +58,17 @@ export const {
   setLoading,
   setUserInformation,
   setData,
-  logoutUser,
+  clearAuth,
   setUserId,
   openLoginModal,
   closeLoginModal,
 } = authSlice.actions;
+
+/**
+ * Thunk (side effects don't belong in a reducer): revoke + clear the session.
+ * LogoutHandler then navigates and resets state — no page reload.
+ */
+export const logoutUser = () => () => {
+  void logout();
+};
 export default authSlice.reducer;

@@ -11,9 +11,11 @@ interface ImageGalleryPanelProps {
   images: IGalleryImage[];
   /** Alt text stem — the index is appended per thumbnail. */
   alt: string;
-  onAdd: (files: File[]) => void | Promise<void>;
-  onRemove: (index: number) => void;
-  onSetPrimary: (index: number) => void;
+  className?: string;
+  /** Omit all three handlers for a read-only gallery (browse only). */
+  onAdd?: (files: File[]) => void | Promise<void>;
+  onRemove?: (index: number) => void;
+  onSetPrimary?: (index: number) => void;
 }
 
 /**
@@ -27,6 +29,7 @@ export default function ImageGalleryPanel({
   onAdd,
   onRemove,
   onSetPrimary,
+  className,
 }: ImageGalleryPanelProps) {
   // A <label> opens the picker natively, and `sr-only` keeps the input
   // rendered — WebKit ignores clicks aimed at a `display: none` input.
@@ -53,40 +56,61 @@ export default function ImageGalleryPanel({
     };
   }, [imageIds]);
 
-  const { isDragging, dropHandlers } = useImageDrop(onAdd, { multiple: true });
+  const readOnly = !onAdd;
+  const { isDragging, dropHandlers } = useImageDrop(
+    (files) => void onAdd?.(files),
+    { multiple: true, disabled: readOnly }
+  );
 
   // Removing an image can leave the selection past the end of the list.
   const activeIndex = Math.min(selected, Math.max(0, images.length - 1));
   const active = images[activeIndex];
-  const preview = active ? previews[active.id] ?? active.thumbnail : "";
+  const preview = active ? (previews[active.id] ?? active.thumbnail) : "";
 
   return (
     <div
       {...dropHandlers}
       className={cn(
-        "space-y-3 rounded-lg border border-dashed bg-white p-3 transition-colors",
-        isDragging ? "border-primary bg-primary/5" : "border-light-dark"
+        "space-y-3 rounded-lg border bg-white p-3 transition-colors",
+        !readOnly && "border-dashed",
+        isDragging ? "border-primary bg-primary/5" : "border-light-dark",
+        className
       )}
     >
       <label
-        htmlFor={inputId}
-        className="group relative flex h-64 cursor-pointer items-center justify-center overflow-hidden rounded-md bg-light"
+        htmlFor={readOnly ? undefined : inputId}
+        className={cn(
+          "group relative flex h-64 items-center justify-center overflow-hidden rounded-md bg-light",
+          !readOnly && "cursor-pointer"
+        )}
       >
         {preview ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={preview} alt={alt} className="h-full w-full object-contain" />
+          <img
+            src={preview}
+            alt={alt}
+            className="h-full w-full object-contain"
+          />
         ) : (
           <span className="flex flex-col items-center gap-2 px-4 text-center text-sm text-secondary-gary">
             <ImageIcon className="size-6" />
-            Drop Image Here
-            <span className="text-xs">
-              or click to browse — multiple files welcome
-            </span>
+            {readOnly ? (
+              "No images"
+            ) : (
+              <>
+                Drop Image Here
+                <span className="text-xs">
+                  or click to browse — multiple files welcome
+                </span>
+              </>
+            )}
           </span>
         )}
-        <span className="absolute inset-0 flex items-center justify-center bg-black/45 opacity-0 transition-opacity group-hover:opacity-100">
-          <Upload className="size-5 text-white" />
-        </span>
+        {!readOnly && (
+          <span className="absolute inset-0 flex items-center justify-center bg-black/45 opacity-0 transition-opacity group-hover:opacity-100">
+            <Upload className="size-5 text-white" />
+          </span>
+        )}
       </label>
 
       {/* Index 0 is the thumbnail the list table renders. */}
@@ -121,56 +145,64 @@ export default function ImageGalleryPanel({
                   Primary
                 </span>
               ) : (
-                <button
-                  type="button"
-                  title="Make primary"
-                  onClick={() => {
-                    onSetPrimary(index);
-                    setSelected(0);
-                  }}
-                  className="absolute bottom-1 left-1 cursor-pointer rounded bg-black/60 p-1 text-white opacity-0 transition-opacity hover:bg-black/80 group-hover:opacity-100"
-                >
-                  <Star className="size-3" />
-                </button>
+                onSetPrimary && (
+                  <button
+                    type="button"
+                    title="Make primary"
+                    onClick={() => {
+                      onSetPrimary(index);
+                      setSelected(0);
+                    }}
+                    className="absolute bottom-1 left-1 cursor-pointer rounded bg-black/60 p-1 text-white opacity-0 transition-opacity hover:bg-black/80 group-hover:opacity-100"
+                  >
+                    <Star className="size-3" />
+                  </button>
+                )
               )}
 
-              <button
-                type="button"
-                title="Remove image"
-                onClick={() => {
-                  onRemove(index);
-                  setSelected(0);
-                }}
-                className="absolute right-1 top-1 cursor-pointer rounded bg-black/60 p-1 text-white opacity-0 transition-opacity hover:bg-red-600 group-hover:opacity-100"
-              >
-                <X className="size-3" />
-              </button>
+              {onRemove && (
+                <button
+                  type="button"
+                  title="Remove image"
+                  onClick={() => {
+                    onRemove(index);
+                    setSelected(0);
+                  }}
+                  className="absolute right-1 top-1 cursor-pointer rounded bg-black/60 p-1 text-white opacity-0 transition-opacity hover:bg-red-600 group-hover:opacity-100"
+                >
+                  <X className="size-3" />
+                </button>
+              )}
             </div>
           ))}
         </div>
       )}
 
-      <label
-        htmlFor={inputId}
-        className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-md border border-light-dark px-3 py-1.5 text-sm font-semibold text-secondary-dark transition-colors hover:border-primary hover:text-primary"
-      >
-        <Upload className="size-4" />
-        Add Images
-      </label>
+      {!readOnly && (
+        <>
+          <label
+            htmlFor={inputId}
+            className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-md border border-light-dark px-3 py-1.5 text-sm font-semibold text-secondary-dark transition-colors hover:border-primary hover:text-primary"
+          >
+            <Upload className="size-4" />
+            Add Images
+          </label>
 
-      <input
-        id={inputId}
-        type="file"
-        accept="image/*"
-        multiple
-        className="sr-only"
-        // Clearing `value` drops the FileList, so it waits for the read.
-        onChange={async (e) => {
-          const input = e.currentTarget;
-          await onAdd(Array.from(input.files ?? []));
-          input.value = "";
-        }}
-      />
+          <input
+            id={inputId}
+            type="file"
+            accept="image/*"
+            multiple
+            className="sr-only"
+            // Clearing `value` drops the FileList, so it waits for the read.
+            onChange={async (e) => {
+              const input = e.currentTarget;
+              await onAdd?.(Array.from(input.files ?? []));
+              input.value = "";
+            }}
+          />
+        </>
+      )}
     </div>
   );
 }

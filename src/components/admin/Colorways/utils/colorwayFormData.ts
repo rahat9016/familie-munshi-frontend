@@ -1,9 +1,9 @@
 import {
   COLORWAY_IMAGE_TYPES,
   COLORWAY_MAX_IMAGES,
+  COLORWAY_STANDARDS,
   ColorwayFlag,
   ColorwayTextField,
-  HEX_CODE_PATTERN,
   IColorway,
   IColorwayCreatePayload,
   IColorwayUpdatePayload,
@@ -46,10 +46,48 @@ export const COLORWAY_STATUS_OPTIONS = [
 export const toIsActiveParam = (sortBy?: string) =>
   sortBy === "active" ? true : sortBy === "inactive" ? false : undefined;
 
-/** Create form defaults. */
-export const toFormValues = (): ColorwayFormType => ({
-  marketingName: "",
-  name: "",
+const COLORWAY_FLAGS: ColorwayFlag[] = [
+  "active",
+  "inTheme",
+  "sustainabilityLabel",
+  "planSms",
+  "plan3dSms",
+  "actualSms",
+];
+
+const COLORWAY_TEXT_FIELDS = [
+  "marketingName",
+  "name",
+  "colorSpecification",
+  "description",
+  "colorStandard",
+  "colorReference",
+  "hexCode",
+] as const satisfies readonly ColorwayTextField[];
+
+/** Fields the server ignores when blank — they can't be cleared. */
+const NON_CLEARABLE: ColorwayTextField[] = [
+  "marketingName",
+  "name",
+  "colorStandard",
+  "hexCode",
+];
+
+/** Entity → form defaults (no item = create). */
+export const toFormValues = (item?: IColorway): ColorwayFormType => ({
+  marketingName: item?.marketingName ?? "",
+  name: item?.name ?? "",
+  colorSpecification: item?.colorSpecification ?? "",
+  description: item?.description ?? "",
+  colorStandard: item?.colorStandard ?? "",
+  colorReference: item?.colorReference ?? "",
+  hexCode: item?.hexCode ?? "",
+  active: item?.active ?? true,
+  inTheme: item?.inTheme ?? false,
+  sustainabilityLabel: item?.sustainabilityLabel ?? false,
+  planSms: item?.planSms ?? false,
+  plan3dSms: item?.plan3dSms ?? false,
+  actualSms: item?.actualSms ?? false,
 });
 
 export const toCreatePayload = (
@@ -59,52 +97,39 @@ export const toCreatePayload = (
   name: data.name.trim(),
 });
 
-/** Fields the server ignores when blank — they can't be cleared. */
-const NON_CLEARABLE: ColorwayTextField[] = [
-  "marketingName",
-  "name",
-  "colorStandard",
-  "startDate",
-  "endDate",
-  "clearanceDate",
-];
+/** PATCH body with changed fields only (`active` is sent as `isActive`). */
+export const toUpdatePayload = (
+  original: IColorway,
+  data: ColorwayFormType
+): IColorwayUpdatePayload => {
+  const body: IColorwayUpdatePayload = {};
 
-export type FieldPatchResult =
-  | { payload: IColorwayUpdatePayload }
-  | { error: string }
-  | null;
+  COLORWAY_TEXT_FIELDS.forEach((field) => {
+    let value = (data[field] ?? "").trim();
+    if (field === "colorStandard" || field === "hexCode")
+      value = value.toUpperCase();
+    if (value === (original[field] ?? "")) return;
+    if (!value && NON_CLEARABLE.includes(field)) return;
+    body[field] = value;
+  });
 
-/**
- * One inline-edited text field → PATCH body.
- * `null` = nothing to send (unchanged, or blank on a non-clearable field).
- */
-export const toFieldPatch = (
-  item: IColorway,
-  field: ColorwayTextField,
-  raw: string
-): FieldPatchResult => {
-  let value = raw.trim();
-  if (field === "colorStandard" || field === "hexCode")
-    value = value.toUpperCase();
+  COLORWAY_FLAGS.forEach((flag) => {
+    if (data[flag] === original[flag]) return;
+    if (flag === "active") body.isActive = data.active;
+    else body[flag] = data[flag];
+  });
 
-  if (value === (item[field] ?? "")) return null;
-  if (!value && NON_CLEARABLE.includes(field)) return null;
-
-  if (field === "hexCode") {
-    if (!value) return { error: "Hex code can't be cleared" };
-    if (!HEX_CODE_PATTERN.test(value))
-      return { error: "Hex must be in #RRGGBB format" };
-  }
-
-  return { payload: { [field]: value } };
+  return body;
 };
 
-/** One flag toggle → PATCH body (`active` is sent as `isActive`). */
-export const toFlagPatch = (
-  field: ColorwayFlag,
-  value: boolean
-): IColorwayUpdatePayload =>
-  field === "active" ? { isActive: value } : { [field]: value };
+/** Color Standard options; an unknown stored value stays selectable. */
+export const toStandardOptions = (current?: string | null) =>
+  [
+    ...COLORWAY_STANDARDS,
+    ...(current && !(COLORWAY_STANDARDS as readonly string[]).includes(current)
+      ? [current]
+      : []),
+  ].map((value) => ({ label: value, value }));
 
 /** Client check before upload; server enforces the same rules (+ max size). */
 export const validateImageFiles = (

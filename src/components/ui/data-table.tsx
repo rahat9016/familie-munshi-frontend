@@ -74,6 +74,11 @@ export interface DataTableProps<T> {
    * "plain"   — embedded table only, for dashboard boards / cards / modals.
    */
   variant?: "default" | "plain";
+  /**
+   * Default variant only: compact padding and rows that grow with their
+   * content (from a smaller minimum) instead of a fixed tall row.
+   */
+  dense?: boolean;
   isLoading?: boolean;
   totalItems?: number;
   currentPage?: number;
@@ -110,6 +115,7 @@ export function DataTable<T>({
   groupEmptyMessage = "No data found",
   tabs = [],
   variant = "default",
+  dense = false,
   isLoading = false,
   totalItems = 0,
   currentPage = 1,
@@ -138,6 +144,9 @@ export function DataTable<T>({
   const totalPages = Math.ceil(totalItems / itemsPerPage);
   const pathname = usePathname();
   const isPlain = variant === "plain";
+  const isDense = !isPlain && dense;
+  const rowHeightClass = isPlain ? "h-12" : isDense ? "h-20" : "h-18";
+  const cellPadX = isDense ? "px-3" : "px-5";
   const skeletonRows = isPlain ? 4 : itemsPerPage;
   const isGrouped = !!groups;
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(
@@ -160,7 +169,7 @@ export function DataTable<T>({
   const headCellClass = (index: number) =>
     isPlain
       ? "font-semibold text-[11px] uppercase tracking-wide text-secondary-gary px-4 whitespace-nowrap"
-      : `font-medium text-sm text-white px-5 py-2 whitespace-nowrap leading-tight align-middle ${
+      : `font-medium text-sm text-white ${cellPadX} py-2 whitespace-nowrap leading-tight align-middle ${
           index < columns.length - 1 ? "border-r border-white/30" : ""
         }`;
 
@@ -185,7 +194,7 @@ export function DataTable<T>({
       className={
         isPlain
           ? "h-12 even:bg-light/40 hover:bg-primary/5 transition-colors"
-          : "h-18"
+          : rowHeightClass
       }
       key={rowKey}
     >
@@ -202,8 +211,8 @@ export function DataTable<T>({
               isPlain
                 ? "whitespace-nowrap px-4 py-2.5 text-sm text-secondary-gary border-b border-light-dark/60"
                 : column.wrap
-                ? `whitespace-normal align-top py-3 px-5 text-sm text-secondary-gary border-b border-light-dark ${borderR}`
-                : `max-w-50 truncate whitespace-nowrap px-5 text-sm text-secondary-gary border-b border-light-dark ${borderR}`,
+                ? `whitespace-normal break-words ${isDense ? "align-middle py-2" : "align-top py-3"} ${cellPadX} text-sm text-secondary-gary border-b border-light-dark ${borderR}`
+                : `max-w-50 truncate whitespace-nowrap ${cellPadX} ${isDense ? "py-2" : ""} text-sm text-secondary-gary border-b border-light-dark ${borderR}`,
               alignClass(column),
               column.noPadding && "p-0 relative"
             )}
@@ -416,7 +425,7 @@ export function DataTable<T>({
               {isLoading ? (
                 Array.from({ length: skeletonRows }).map((_, rowIndex) => (
                   <TableRow
-                    className={isPlain ? "h-12" : "h-18"}
+                    className={rowHeightClass}
                     key={`skeleton-${rowIndex}`}
                   >
                     {columns.map((_, colIndex) => (

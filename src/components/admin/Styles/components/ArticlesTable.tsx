@@ -27,6 +27,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import NewFromStyle from "../NewFromStyle/NewFromStyle";
+import { NewFromStyleFormType } from "../NewFromStyle/Schema";
+import { toCopiedArticle } from "../NewFromStyle/utils/newFromStyleData";
 import { Check, ChevronDown, ChevronRight, ChevronsUpDown, Plus, Search, Shirt } from "lucide-react";
 import { IArticleItem, mockArticlesListGrouped } from "../data/mockStyleData";
 import CreateStyleProperty from "../Form/CreateStyleProperty";
@@ -186,6 +189,7 @@ export default function ArticlesTable({
   const router = useRouter();
 
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [copyMode, setCopyMode] = useState<"new" | "move-from" | "move-to" | null>(null);
   const [articles, setArticles] = useState<IArticleItem[]>(initialArticles);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [createdCode, setCreatedCode] = useState<string | null>(null);
@@ -262,11 +266,36 @@ export default function ArticlesTable({
 
   const handleAction = (action: string) => {
     setIsDropdownOpen(false);
-    if (action === "New From Style") {
-      setIsModalOpen(true);
-      return;
-    }
-    toast.info(`Action triggered: ${action}`);
+    if (action === "New Style") setIsModalOpen(true);
+    if (action === "New From Style") setCopyMode("new");
+    if (action === "Move From") setCopyMode("move-from");
+    if (action === "Move to") setCopyMode("move-to");
+  };
+
+  const handleCopyFromStyle = (source: IArticleItem, values: NewFromStyleFormType) => {
+    const action = dispatch(
+      createProperty({
+        styleType: "Apparel",
+        sizeChartTemplate: values.sizeChartTemplate ?? "",
+        deliveryMonth: values.deliveryMonth,
+        collectionType: values.collectionType,
+        categoryId: source.categoryId ?? categoryId,
+        categoryName,
+        seasonId,
+        departmentId,
+        supplierId: values.supplier ?? "",
+        assignedBranchId: "",
+        assignedBranchName: source.assignedBranch,
+        carryOver: !!values.carryOver,
+        autoProtoSr: !!values.autoProtoSr,
+        autoSmsSr: !!values.autoSmsSr,
+        autoFfpSr: !!values.autoFfpSr,
+      })
+    );
+    const code = action.payload.code;
+    setArticles((prev) => [...prev, toCopiedArticle(source, code, values)]);
+    setCreatedCode(code);
+    toast.success(`Article ${code} created from style ${source.style}`);
   };
 
   const handleCreateArticle = (values: StylePropertyFormValues) => {
@@ -405,30 +434,34 @@ export default function ArticlesTable({
             />
           </div>
 
-          <div className="relative shrink-0">
+          <div className="relative flex shrink-0">
             <button
-              onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-              className="flex items-center gap-1.5 h-11 px-6 bg-primary text-white text-sm font-medium rounded-lg shadow-sm hover:bg-primary/90 transition-colors whitespace-nowrap shrink-0"
+              onClick={() => handleAction("New Style")}
+              className="flex items-center gap-1.5 h-11 pl-5 pr-4 bg-primary text-white text-sm font-medium rounded-l-lg shadow-sm hover:bg-primary/90 transition-colors whitespace-nowrap"
             >
               <Plus className="size-4" />
-              New Article
-              <ChevronDown className="size-4 ml-1" />
+              New Style
+            </button>
+            <button
+              onClick={() => setIsDropdownOpen(!isDropdownOpen)}
+              aria-label="More ways to add a style"
+              aria-expanded={isDropdownOpen}
+              className="flex items-center h-11 px-2 bg-primary text-white rounded-r-lg border-l border-white/30 shadow-sm hover:bg-primary/90"
+            >
+              <ChevronDown className="size-4" />
             </button>
 
             {isDropdownOpen && (
-              <div className="absolute right-0 mt-2 w-48 bg-white border border-light-dark rounded-lg shadow-lg z-20 overflow-hidden">
-                <button
-                  onClick={() => handleAction("New From Style")}
-                  className="w-full text-left px-4 py-2.5 text-sm text-secondary-dark hover:bg-primary/5 hover:text-primary font-medium border-b border-light-dark transition-colors"
-                >
-                  New From Style
-                </button>
-                <button
-                  onClick={() => handleAction("Move From")}
-                  className="w-full text-left px-4 py-2.5 text-sm text-secondary-dark hover:bg-primary/5 hover:text-primary font-medium transition-colors"
-                >
-                  Move From
-                </button>
+              <div className="absolute right-0 top-12 w-48 bg-white border border-light-dark rounded-lg shadow-lg z-20 overflow-hidden">
+                {["New From Style", "Move From", "Move to"].map((a) => (
+                  <button
+                    key={a}
+                    onClick={() => handleAction(a)}
+                    className="w-full text-left px-4 py-2.5 text-sm text-secondary-dark hover:bg-primary/5 hover:text-primary font-medium border-b border-light-dark last:border-b-0 transition-colors"
+                  >
+                    {a}
+                  </button>
+                ))}
               </div>
             )}
           </div>
@@ -571,6 +604,24 @@ export default function ArticlesTable({
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         onSubmit={handleCreateArticle}
+      />
+
+      <NewFromStyle
+        mode={copyMode}
+        articles={articles}
+        categoryName={categoryName}
+        departmentName={deptName}
+        seasonName={seasonName}
+        onCreate={handleCopyFromStyle}
+        onMoveIn={(items) => {
+          setArticles((prev) => [...prev, ...items.map((i) => ({ ...i, seasonId, categoryId }))]);
+          toast.success(`${items.length} article(s) moved into ${seasonName}`);
+        }}
+        onMoveOut={(items, target) => {
+          setArticles((prev) => prev.filter((a) => !items.some((i) => i.style === a.style)));
+          toast.success(`${items.length} article(s) moved to ${target}`);
+        }}
+        onClose={() => setCopyMode(null)}
       />
 
       <PropertyCreatedDialog

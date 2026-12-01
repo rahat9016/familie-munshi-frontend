@@ -1,0 +1,109 @@
+"use client";
+
+import {
+  IImageDataSheet,
+  IIssue,
+  ISpecSheet,
+  IStyleDocument,
+  IStyleBom,
+  IInspection,
+  ISalesContract,
+  ISample,
+  IStyleReview,
+  ISupplierPo,
+  ISupplierQuote,
+  ISupplierRequest,
+} from "@/src/types/styleWorkspace";
+import { createLocalStore } from "@/src/utils/createLocalStore";
+import {
+  seedInspections,
+  seedPos,
+  seedQuotes,
+  seedSalesContract,
+  seedSupplierRequests,
+} from "../data/mockSourcingData";
+import { seedBoms, seedImageSheets, seedSpecSheets } from "../data/mockSpecificationData";
+import { seedIssues, seedReviews, seedSamples } from "../data/mockWorkspaceData";
+
+/** Everything stored for one article. Sections add their own lists here. */
+export interface IStyleWorkspace {
+  samples: ISample[];
+  reviews: IStyleReview[];
+  quotes: ISupplierQuote[];
+  pos: ISupplierPo[];
+  supplierRequests: ISupplierRequest[];
+  salesContract: ISalesContract;
+  inspections: IInspection[];
+  issues: IIssue[];
+  imageSheets: IImageDataSheet[];
+  boms: IStyleBom[];
+  specSheets: ISpecSheet[];
+  documents: IStyleDocument[];
+}
+
+interface WorkspaceState {
+  byArticle: Record<string, IStyleWorkspace>;
+  /** "My Uploads" in the canvas — shared by every canvas (downscaled data URLs). */
+  uploads: string[];
+}
+
+const store = createLocalStore<WorkspaceState>("styleWorkspace.v1", {
+  byArticle: {},
+  uploads: [],
+});
+
+// Seeded defaults are cached so an untouched article keeps a stable reference.
+const seeds = new Map<string, IStyleWorkspace>();
+const seedFor = (articleId: string): IStyleWorkspace => {
+  let ws = seeds.get(articleId);
+  if (!ws) {
+    ws = {
+      samples: seedSamples(articleId),
+      reviews: seedReviews(),
+      quotes: seedQuotes(articleId),
+      pos: seedPos(),
+      supplierRequests: seedSupplierRequests(),
+      salesContract: seedSalesContract(),
+      inspections: seedInspections(articleId),
+      issues: seedIssues(articleId),
+      imageSheets: seedImageSheets(),
+      boms: seedBoms(),
+      specSheets: seedSpecSheets(),
+      documents: [],
+    };
+    seeds.set(articleId, ws);
+  }
+  return ws;
+};
+
+const resolve = (state: WorkspaceState, articleId: string): IStyleWorkspace => ({
+  ...seedFor(articleId),
+  ...state.byArticle[articleId],
+});
+
+export function useWorkspace(articleId: string): IStyleWorkspace {
+  const state = store.useStore();
+  const stored = state.byArticle[articleId];
+  return stored ? resolve(state, articleId) : seedFor(articleId);
+}
+
+export const useCanvasUploads = () => store.useStore().uploads;
+
+/** Apply `updater` to one article's workspace and persist it. */
+export const updateWorkspace = (
+  articleId: string,
+  updater: (ws: IStyleWorkspace) => Partial<IStyleWorkspace>
+) =>
+  store.setState((s) => {
+    const current = resolve(s, articleId);
+    return {
+      ...s,
+      byArticle: { ...s.byArticle, [articleId]: { ...current, ...updater(current) } },
+    };
+  });
+
+export const addCanvasUpload = (dataUrl: string) =>
+  store.setState((s) => ({ ...s, uploads: [dataUrl, ...s.uploads].slice(0, 40) }));
+
+export const removeCanvasUpload = (dataUrl: string) =>
+  store.setState((s) => ({ ...s, uploads: s.uploads.filter((u) => u !== dataUrl) }));

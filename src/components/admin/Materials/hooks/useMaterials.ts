@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import { normalizeGalleryImages } from "@/src/utils/galleryImage";
 import { deleteImage } from "@/src/utils/imageStore";
+import { classCode, MATERIAL_TYPE_CODES } from "../data/materialHierarchy";
 import {
   IMaterial,
   IMaterialDocument,
@@ -24,23 +25,27 @@ const SEED_DATE = "2024-01-01T00:00:00.000Z";
 /** Stamped on every edit until a real auth session provides the user. */
 const EDITOR_NAME = "System";
 
-/** e.g. "Add-Ons" -> "ADD-ONS" */
-const codePrefix = (materialType: string) =>
-  materialType.toUpperCase().replace(/[^A-Z0-9]+/g, "-").replace(/^-|-$/g, "");
+/** e.g. Fabric + Circular Knit -> "FA-CK" (PDF p.53–58: "FA-CK-1223749"). */
+const codePrefix = (materialType: string, materialClass = "") =>
+  `${MATERIAL_TYPE_CODES[materialType] ?? (materialType.slice(0, 2).toUpperCase() || "XX")}-${
+    materialClass ? classCode(materialClass) : "XX"
+  }`;
+
+/** Running number shared by every material, so codes stay unique. */
+const FIRST_NUMBER = 1245001;
 
 /** Next sequential code for a type, e.g. "ADD-ONS-0001", based on the
  *  highest existing suffix so deleting rows never reuses a number. */
 const generateMaterialCode = (
-  existing: Pick<IMaterial, "code" | "materialType">[],
-  materialType: string
+  existing: Pick<IMaterial, "code">[],
+  materialType: string,
+  materialClass = ""
 ) => {
-  const prefix = codePrefix(materialType);
-  const pattern = new RegExp(`^${prefix}-(\\d+)$`);
   const maxNumber = existing.reduce((max, item) => {
-    const match = pattern.exec(item.code);
+    const match = /-(\d{7})$/.exec(item.code);
     return match ? Math.max(max, Number(match[1])) : max;
-  }, 0);
-  return `${prefix}-${String(maxNumber + 1).padStart(4, "0")}`;
+  }, FIRST_NUMBER - 1);
+  return `${codePrefix(materialType, materialClass)}-${maxNumber + 1}`;
 };
 
 /** Everything the table shows but the create modal does not ask for.
@@ -57,6 +62,9 @@ const createBlankDetails = () => ({
   yarnCountUnit: "",
   okForColorSpecification: false,
   materialStatus: "Draft",
+  approvalState: "Draft" as const,
+  branch: "Dhaka, BD01",
+  department: "",
   isActive: true,
   createdBy: "System",
   // Detail page fields — blank until edited on the material detail page.
@@ -117,7 +125,7 @@ const getDefaultMaterials = (): IMaterial[] => {
       material: "100% Cotton Poplin 120gsm",
       materialType: "Fabric",
       materialClass: "Woven",
-      materialSubClass: "Cotton Woven",
+      materialSubClass: "Plain Weave",
       materialDescription: "Lightweight cotton poplin for shirting",
       defaultSupplierRefCode: "SUP-POP-120",
       textComposition: "100% Cotton",
@@ -135,7 +143,7 @@ const getDefaultMaterials = (): IMaterial[] => {
       ...createBlankDetails(),
       material: "Cotton Jersey 180gsm",
       materialType: "Fabric",
-      materialClass: "Knit",
+      materialClass: "Circular Knit",
       materialSubClass: "Jersey",
       materialDescription: "Single jersey knit for t-shirts",
       defaultSupplierRefCode: "SUP-JSY-180",
@@ -153,8 +161,8 @@ const getDefaultMaterials = (): IMaterial[] => {
       ...createBlankDetails(),
       material: "25mm Woven Elastic",
       materialType: "Trims",
-      materialClass: "Elastic",
-      materialSubClass: "Woven Elastic",
+      materialClass: "Rubber Tape",
+      materialSubClass: "Rubber Tape",
       materialDescription: "Waistband elastic",
       textComposition: "70% Polyester 30% Rubber",
       structure: "Woven",
@@ -167,9 +175,9 @@ const getDefaultMaterials = (): IMaterial[] => {
     {
       ...createBlankDetails(),
       material: "Brand Woven Main Label",
-      materialType: "Labeling",
-      materialClass: "Main Label",
-      materialSubClass: "Woven Main Label",
+      materialType: "Labelling",
+      materialClass: "Woven Labels",
+      materialSubClass: "Main Label",
       materialDescription: "Center back neck main label",
       textComposition: "100% Polyester",
       productSuppliers: "Label Pro",
@@ -181,8 +189,8 @@ const getDefaultMaterials = (): IMaterial[] => {
       ...createBlankDetails(),
       material: "30s Combed Cotton Yarn",
       materialType: "Yarn",
-      materialClass: "Cotton Yarn",
-      materialSubClass: "Combed Cotton",
+      materialClass: "Flat Knit",
+      materialSubClass: "",
       materialDescription: "Ring-spun combed cotton yarn",
       textComposition: "100% Cotton",
       productSuppliers: "Spin Tex",
@@ -197,7 +205,7 @@ const getDefaultMaterials = (): IMaterial[] => {
 
   const withCodes: IMaterial[] = [];
   seeds.forEach((seed) => {
-    const code = generateMaterialCode(withCodes, seed.materialType);
+    const code = generateMaterialCode(withCodes, seed.materialType, seed.materialClass);
     withCodes.push({ ...seed, code, id: generateId() });
   });
   return withCodes;
@@ -292,7 +300,7 @@ export function useMaterials() {
     const item: IMaterial = {
       ...createBlankDetails(),
       ...values,
-      code: generateMaterialCode(materials, values.materialType),
+      code: generateMaterialCode(materials, values.materialType, values.materialClass),
       id: generateId(),
       createdAt: new Date().toISOString(),
     };
@@ -387,8 +395,8 @@ export function useMaterials() {
   };
 
   /** Code the next material of this type would receive — for the create modal preview. */
-  const getNextCode = (materialType: string) =>
-    materialType ? generateMaterialCode(materials, materialType) : "";
+  const getNextCode = (materialType: string, materialClass = "") =>
+    materialType ? generateMaterialCode(materials, materialType, materialClass) : "";
 
   return {
     materials,

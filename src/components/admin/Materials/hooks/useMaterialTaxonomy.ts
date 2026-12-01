@@ -12,8 +12,9 @@ import {
   MaterialSubClassFormValues,
 } from "../types";
 
-const CLASS_STORAGE_KEY = "material-classes";
-const SUB_CLASS_STORAGE_KEY = "material-sub-classes";
+// v2: taxonomy from "Task 11th.pdf" p.51–53.
+const CLASS_STORAGE_KEY = "material-classes.v2";
+const SUB_CLASS_STORAGE_KEY = "material-sub-classes.v2";
 
 const slug = (value: string) =>
   value

@@ -23,7 +23,10 @@ import {
 import { useAppSelector } from "@/src/lib/redux/hooks";
 import Image from "next/image";
 import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import WorkspaceSections from "../../StyleWorkspace/WorkspaceSections";
+import WorkspaceTabs from "../../StyleWorkspace/WorkspaceTabs";
 import { toast } from "react-toastify";
 import ColorwaysTab from "./ColorwaysTab";
 import PropertyDetailsView from "./PropertyDetailsView";
@@ -58,15 +61,6 @@ const catNames: Record<string, string> = {
   blouses: "Blouses",
   sweatshirts: "Sweatshirts",
 };
-
-const SUB_TABS = [
-  "Properties",
-  "Colorways",
-  "Samples",
-  "SKUs",
-  "Documents",
-  "Issues",
-];
 
 const TOOLBAR_ICONS = [
   { icon: Camera, label: "Capture image" },
@@ -158,7 +152,13 @@ export default function ArticleDetailView({
     (state) => state.styleProperty.items[articleId]
   );
 
-  const [activeSubTab, setActiveSubTab] = useState("Properties");
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const activeSubTab = searchParams.get("tab") ?? "Properties";
+  const setActiveSubTab = (tab: string) =>
+    router.replace(`${pathname}?tab=${encodeURIComponent(tab)}`, { scroll: false });
+  const route = { seasonId, departmentId, categoryId, articleId };
   const [selectedImage, setSelectedImage] = useState(0);
 
   const handleAction = (btn: string) => {
@@ -324,25 +324,10 @@ export default function ArticleDetailView({
         </div>
       </div>
 
-      {/* Sub Tabs */}
-      <div className="flex w-max items-center gap-1 bg-white border border-light-dark rounded-lg p-1.5 shadow-sm overflow-x-auto scrollbar-hide">
-        {SUB_TABS.map((subTab) => (
-          <button
-            key={subTab}
-            onClick={() => setActiveSubTab(subTab)}
-            className={cn(
-              "whitespace-nowrap px-4 py-2 text-sm font-semibold rounded-md transition-colors",
-              activeSubTab === subTab
-                ? "bg-primary text-white shadow-sm"
-                : "text-secondary-dark hover:bg-light hover:text-primary"
-            )}
-          >
-            {subTab}
-          </button>
-        ))}
-      </div>
+      <WorkspaceTabs tab={activeSubTab} onTab={setActiveSubTab} />
 
       {/* Toolbar + workflow actions */}
+      {activeSubTab === "Properties" && (
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex flex-wrap items-center gap-2">
           {TOOLBAR_ICONS.map(({ icon: Icon, label }) => (
@@ -393,6 +378,8 @@ export default function ArticleDetailView({
           ))}
         </div>
       </div>
+
+      )}
 
       {/* Main Content Area Conditional Rendering */}
       {activeSubTab === "Properties" && (
@@ -538,6 +525,10 @@ export default function ArticleDetailView({
       )}
 
       {activeSubTab === "Colorways" && <ColorwaysTab articleId={articleId} />}
+
+      {activeSubTab !== "Properties" && activeSubTab !== "Colorways" && (
+        <WorkspaceSections tab={activeSubTab} route={route} />
+      )}
     </div>
   );
 }

@@ -18,11 +18,23 @@ import {
   DialogTitle,
 } from "@/src/components/ui/dialog";
 import { Input } from "@/src/components/ui/input";
+import { SUPPLIERS } from "../StyleWorkspace/data/mockWorkspaceData";
+import ChipMultiField from "../StyleWorkspace/shared/ChipMultiField";
 import { MATERIAL_TYPES } from "./data/materialHierarchy";
 import { materialSchema } from "./Schema/materialSchema";
 import { IMaterial, MaterialFormValues } from "./types";
 
-const emptyValues: MaterialFormValues = {
+/** Suppliers are picked from the supplier list; one material can have several. */
+type MaterialModalValues = MaterialFormValues & { productSupplierList: string[] };
+
+const SUPPLIER_NAMES = SUPPLIERS.map((s) => s.name);
+
+const splitSuppliers = (value: string) =>
+  value.split(",").map((s) => s.trim()).filter(Boolean);
+
+const emptyValues: MaterialModalValues = {
+  productSuppliers: "",
+  productSupplierList: [],
   material: "",
   materialType: "",
   materialClass: "",
@@ -39,7 +51,7 @@ interface MaterialModalProps {
   getClassOptions: (materialType: string) => string[];
   getSubClassOptions: (materialType: string, materialClass: string) => string[];
   /** Code the new material would receive for the currently selected type, e.g. "ADD-ONS-0001". */
-  getNextCode: (materialType: string) => string;
+  getNextCode: (materialType: string, materialClass?: string) => string;
   onSubmit: (values: MaterialFormValues) => void;
 }
 
@@ -54,7 +66,7 @@ export default function MaterialModal({
 }: MaterialModalProps) {
   // Remounted by the caller on every open (see its `key`), so the default
   // values are always in sync with `initial` — no reset effect needed.
-  const methods = useForm<MaterialFormValues>({
+  const methods = useForm<MaterialModalValues>({
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     resolver: yupResolver(materialSchema) as any,
     defaultValues: initial
@@ -65,6 +77,8 @@ export default function MaterialModal({
           materialSubClass: initial.materialSubClass,
           materialDescription: initial.materialDescription,
           isSustainable: initial.isSustainable,
+          productSuppliers: initial.productSuppliers,
+          productSupplierList: splitSuppliers(initial.productSuppliers),
         }
       : emptyValues,
   });
@@ -82,9 +96,14 @@ export default function MaterialModal({
     [getSubClassOptions, materialType, materialClass]
   );
 
-  const submit = (values: MaterialFormValues) => {
+  const submit = ({ productSupplierList, ...values }: MaterialModalValues) => {
+    if (subClassOptions.length && !values.materialSubClass) {
+      methods.setError("materialSubClass", { message: "Material Sub Class is required" });
+      return;
+    }
     onSubmit({
       ...values,
+      productSuppliers: productSupplierList.join(", "),
       material: values.material.trim(),
       materialDescription: values.materialDescription.trim(),
     });
@@ -104,7 +123,7 @@ export default function MaterialModal({
             <div>
               <InputLabel label="Code" />
               <Input
-                value={initial ? initial.code : getNextCode(materialType)}
+                value={initial ? initial.code : getNextCode(materialType, materialClass)}
                 disabled
                 placeholder="Select Material Type to generate"
                 className="h-11 bg-light text-secondary-gary"
@@ -139,12 +158,12 @@ export default function MaterialModal({
             </div>
 
             <div>
-              <InputLabel label="Material Sub Class" required />
+              <InputLabel label="Material Sub Class" required={subClassOptions.length > 0} />
               <ControlledSearchableSelectField
                 name="materialSubClass"
                 options={subClassOptions}
-                disabled={!materialClass}
-                placeholder="Select Material Sub Class"
+                disabled={!materialClass || subClassOptions.length === 0}
+                placeholder={materialClass && !subClassOptions.length ? "No sub class for this class" : "Select Material Sub Class"}
                 searchPlaceholder="Search material sub class..."
               />
             </div>
@@ -165,6 +184,12 @@ export default function MaterialModal({
                 placeholder="Short description"
                 className="h-20"
               />
+            </div>
+
+            <div>
+              <InputLabel label="Product Suppliers" required />
+              <ChipMultiField name="productSupplierList" options={SUPPLIER_NAMES} />
+              <p className="mt-1 text-xs text-secondary-gary">Pick one or more suppliers from the supplier list.</p>
             </div>
 
             <ControlledCheckField name="isSustainable" label="Sustainable" />

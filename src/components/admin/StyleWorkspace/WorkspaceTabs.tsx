@@ -1,0 +1,54 @@
+"use client";
+
+import { cn } from "@/src/lib/utils";
+
+export const WORKSPACE_GROUPS = {
+  Style: ["Properties", "Colorways", "Samples", "SKUs", "Documents", "Issues"],
+  Sourcing: ["Costing", "Orders", "Supplier Request", "Sales Contract", "Inspections"],
+  Specification: ["Image", "BOM", "Size Chart", "Spec"],
+} as const;
+export type WorkspaceGroup = keyof typeof WORKSPACE_GROUPS;
+
+export const groupOf = (tab: string): WorkspaceGroup =>
+  (Object.keys(WORKSPACE_GROUPS) as WorkspaceGroup[]).find((g) =>
+    (WORKSPACE_GROUPS[g] as readonly string[]).includes(tab)
+  ) ?? "Style";
+
+/** Style · Sourcing · Specification, then the active group's sub tabs. */
+export default function WorkspaceTabs({ tab, onTab }: { tab: string; onTab: (tab: string) => void }) {
+  const group = groupOf(tab);
+  return (
+    <div className="space-y-2">
+      <div className="flex w-max items-center gap-1 border-b border-light-dark">
+        {(Object.keys(WORKSPACE_GROUPS) as WorkspaceGroup[]).map((g) => (
+          <button
+            key={g}
+            type="button"
+            onClick={() => onTab(WORKSPACE_GROUPS[g][0])}
+            className={cn(
+              "-mb-px border-b-2 px-4 py-2 text-sm font-bold transition-colors",
+              g === group ? "border-primary text-primary" : "border-transparent text-emerald-700 hover:text-primary"
+            )}
+          >
+            {g}
+          </button>
+        ))}
+      </div>
+      <div className="flex w-full max-w-full items-center gap-1 overflow-x-auto rounded-lg border border-light-dark bg-white p-1.5 shadow-sm scrollbar-hide">
+        {WORKSPACE_GROUPS[group].map((t) => (
+          <button
+            key={t}
+            type="button"
+            onClick={() => onTab(t)}
+            className={cn(
+              "whitespace-nowrap rounded-md px-4 py-2 text-sm font-semibold transition-colors",
+              tab === t ? "bg-primary text-white shadow-sm" : "text-secondary-dark hover:bg-light hover:text-primary"
+            )}
+          >
+            {t}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}

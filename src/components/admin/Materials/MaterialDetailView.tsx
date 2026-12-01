@@ -17,7 +17,8 @@ import { MATERIAL_TYPES } from "./data/materialHierarchy";
 import { MATERIAL_STATUSES, YARN_COUNT_UNITS } from "./data/materialOptions";
 import { useMaterials } from "./hooks/useMaterials";
 import { useMaterialTaxonomy } from "./hooks/useMaterialTaxonomy";
-import { IMaterial, MaterialFlag, MaterialTextField } from "./types";
+import { StateBanner } from "../StyleWorkspace/shared/StatusPill";
+import { IMaterial, MATERIAL_APPROVAL_STATES, MaterialFlag, MaterialTextField } from "./types";
 
 const DETAIL_TABS = ["Details", "Documents"] as const;
 type DetailTab = (typeof DETAIL_TABS)[number];
@@ -267,6 +268,8 @@ export default function MaterialDetailView({
       multiline: true,
     },
     { kind: "text", label: "Default Supplier", field: "defaultSupplier" },
+    { kind: "text", label: "Branch", field: "branch" },
+    { kind: "text", label: "Department", field: "department" },
     { kind: "text", label: "Default Agent", field: "defaultAgent" },
   ];
 
@@ -408,15 +411,43 @@ export default function MaterialDetailView({
             />
           }
           action={
-            <span
-              className={cn(
-                "w-fit rounded-md border px-4 py-1.5 text-sm font-semibold",
-                statusStyles[material.materialStatus] ??
-                  "border-slate-200 bg-slate-100 text-slate-700"
-              )}
-            >
-              {material.materialStatus || "Draft"}
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <StateBanner value={material.approvalState ?? "Draft"} />
+              <div className="flex overflow-hidden rounded-md border border-light-dark" role="group" aria-label="Approval state">
+                {MATERIAL_APPROVAL_STATES.map((state) => (
+                  <button
+                    key={state}
+                    type="button"
+                    aria-pressed={material.approvalState === state}
+                    onClick={() => {
+                      updateMaterial(material.id, { approvalState: state });
+                      toast.success(`Material set to ${state}`);
+                    }}
+                    className={cn(
+                      "px-3 py-1.5 text-xs font-semibold transition-colors",
+                      material.approvalState === state
+                        ? state === "Approved"
+                          ? "bg-emerald-500 text-white"
+                          : state === "Draft"
+                            ? "bg-amber-400 text-white"
+                            : "bg-rose-600 text-white"
+                        : "bg-white text-secondary hover:bg-light"
+                    )}
+                  >
+                    {state}
+                  </button>
+                ))}
+              </div>
+              <span
+                className={cn(
+                  "w-fit rounded-md border px-3 py-1 text-xs font-semibold",
+                  statusStyles[material.materialStatus] ??
+                    "border-slate-200 bg-slate-100 text-slate-700"
+                )}
+              >
+                {material.materialStatus || "Draft"}
+              </span>
+            </div>
           }
         />
       </div>

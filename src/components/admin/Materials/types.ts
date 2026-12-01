@@ -36,6 +36,11 @@ export interface IMaterial {
   yarnCountUnit: string;
   okForColorSpecification: boolean;
   materialStatus: string;
+  /** Top banner: Approved (green) · Draft (gold) · Banned (red). */
+  approvalState: MaterialApprovalState;
+  branch: string;
+  /** e.g. "Men, Women, Kids" (Fabric). */
+  department: string;
   isActive: boolean;
   isSustainable: boolean;
   createdAt: string;
@@ -96,8 +101,12 @@ export interface IMaterial {
 }
 
 /** Fields captured by the create/edit modal — the rest are edited inline. */
+export const MATERIAL_APPROVAL_STATES = ["Approved", "Draft", "Banned"] as const;
+export type MaterialApprovalState = (typeof MATERIAL_APPROVAL_STATES)[number];
+
 export type MaterialFormValues = Pick<
   IMaterial,
+  | "productSuppliers"
   | "material"
   | "materialType"
   | "materialClass"

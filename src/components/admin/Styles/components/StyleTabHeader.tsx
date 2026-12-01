@@ -18,7 +18,8 @@ export const STYLE_TABS: StyleTab[] = [
   { label: "Size Chart Template", href: "/admin/product-development/size-chart-template" },
   { label: "Care Label Info", href: "/admin/product-development/care-label-info" },
   { label: "Supplier", href: "/admin/product-development/supplier" },
-  { label: "Documents", href: "/admin/product-development/documents" },
+  { label: "Development Playbook", href: "/admin/product-development/development-playbook" },
+  { label: "Document", href: "/admin/product-development/documents" },
 ];
 
 function isTabActive(tab: StyleTab, pathname: string) {

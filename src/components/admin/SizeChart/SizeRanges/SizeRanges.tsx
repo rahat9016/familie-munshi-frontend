@@ -120,10 +120,6 @@ export default function SizeRangesPage() {
   const columns = useMemo(
     () =>
       GetSizeRangeColumns({
-        onToggle: (item, field, value) =>
-          sizeChartActions.updateRange(item.id, { [field]: value }),
-        onDimensionalChange: (item, dimensional) =>
-          sizeChartActions.updateRange(item.id, { dimensional }),
         onPickSizes: setPicking,
         onOpen: (item) => router.push(sizeRangeRoute(item.id)),
         onEdit: openForm,

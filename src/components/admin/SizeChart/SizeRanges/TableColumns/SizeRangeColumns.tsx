@@ -1,30 +1,24 @@
 import RowActionsMenu from "@/src/components/shared/RowActionsMenu/RowActionsMenu";
-import { Checkbox } from "@/src/components/ui/checkbox";
 import { ColumnDef } from "@/src/components/ui/data-table";
+import { Dimensional, ISizeRange } from "@/src/types/sizeChart";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/src/components/ui/select";
-import {
-  DIMENSIONAL_OPTIONS,
-  Dimensional,
-  ISizeRange,
-} from "@/src/types/sizeChart";
-import { Copy, ExternalLink, Pencil, Plus, Trash2 } from "lucide-react";
+  Check,
+  Copy,
+  ExternalLink,
+  Minus,
+  Pencil,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import Link from "next/link";
 import Thumb from "../../shared/Thumb";
-import { rangeSizesLabel, sizeRangeRoute } from "../../utils/sizeChartUtils";
+import {
+  dimensionalLabel,
+  rangeSizesLabel,
+  sizeRangeRoute,
+} from "../../utils/sizeChartUtils";
 
 export interface SizeRangeRowActions {
-  onToggle?: (
-    item: ISizeRange,
-    field: "grading" | "aiPlug",
-    value: boolean
-  ) => void;
-  onDimensionalChange?: (item: ISizeRange, value: Dimensional) => void;
   onPickSizes?: (item: ISizeRange) => void;
   onOpen?: (item: ISizeRange) => void;
   onEdit?: (item: ISizeRange) => void;
@@ -33,8 +27,6 @@ export interface SizeRangeRowActions {
 }
 
 export const GetSizeRangeColumns = ({
-  onToggle,
-  onDimensionalChange,
   onPickSizes,
   onOpen,
   onEdit,
@@ -82,13 +74,12 @@ export const GetSizeRangeColumns = ({
     header: "Grading",
     accessorKey: "grading",
     align: "center",
-    cell: (value, row) => (
-      <Checkbox
-        checked={!!value}
-        aria-label={`Auto grading for ${row.name}`}
-        onCheckedChange={(v) => onToggle?.(row, "grading", v === true)}
-      />
-    ),
+    cell: (value) =>
+      value ? (
+        <Check className="mx-auto size-4 text-primary" aria-label="Yes" />
+      ) : (
+        <Minus className="mx-auto size-4 text-secondary-gary" aria-label="No" />
+      ),
   },
   {
     header: "Sizes",
@@ -119,42 +110,10 @@ export const GetSizeRangeColumns = ({
   {
     header: "Dimensional",
     accessorKey: "dimensional",
-    noPadding: true,
-    cell: (value, row) => (
-      <div className="px-3">
-        <Select
-          value={value ? String(value) : undefined}
-          onValueChange={(v) =>
-            onDimensionalChange?.(row, Number(v) as Dimensional)
-          }
-        >
-          <SelectTrigger
-            aria-label={`Dimensional for ${row.name}`}
-            className="h-9 w-40 border-transparent bg-transparent shadow-none hover:border-light-dark"
-          >
-            <SelectValue placeholder="—" />
-          </SelectTrigger>
-          <SelectContent className="bg-white">
-            {DIMENSIONAL_OPTIONS.map((o) => (
-              <SelectItem key={o.value} value={String(o.value)}>
-                {o.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-    ),
-  },
-  {
-    header: "AI-Plug",
-    accessorKey: "aiPlug",
-    align: "center",
-    cell: (value, row) => (
-      <Checkbox
-        checked={!!value}
-        aria-label={`AI body-shape match for ${row.name}`}
-        onCheckedChange={(v) => onToggle?.(row, "aiPlug", v === true)}
-      />
+    cell: (value) => (
+      <span className="text-sm text-secondary">
+        {dimensionalLabel(value as Dimensional | null)}
+      </span>
     ),
   },
   {

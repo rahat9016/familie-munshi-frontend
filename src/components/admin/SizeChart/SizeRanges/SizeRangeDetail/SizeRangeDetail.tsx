@@ -3,7 +3,7 @@
 import { Button } from "@/src/components/ui/button";
 import { Checkbox } from "@/src/components/ui/checkbox";
 import { DimensionType, IGradingRow } from "@/src/types/sizeChart";
-import { ArrowLeft, Bot, Layers, Ruler, SearchX } from "lucide-react";
+import { ArrowLeft, Layers, Ruler, SearchX } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { toast } from "react-toastify";
@@ -140,13 +140,6 @@ export default function SizeRangeDetailPage({ rangeId }: { rangeId: string }) {
               onCheckedChange={(v) => update({ grading: v === true })}
             />
             Auto grading
-          </label>
-          <label className="flex cursor-pointer items-center gap-2 rounded-full border border-light-dark px-3 py-1 text-xs font-medium text-secondary">
-            <Checkbox
-              checked={range.aiPlug}
-              onCheckedChange={(v) => update({ aiPlug: v === true })}
-            />
-            <Bot className="size-3.5" /> AI-Plug
           </label>
         </div>
       </div>

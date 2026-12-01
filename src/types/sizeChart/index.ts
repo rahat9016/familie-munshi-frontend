@@ -60,8 +60,6 @@ export interface ISizeRange {
   defaultSize: string;
   grading: boolean;
   dimensional: Dimensional | null;
-  /** Customer camera + AI body-shape matching. */
-  aiPlug: boolean;
   /** Size names picked per dimension type. */
   selection: Record<DimensionType, string[]>;
   /** Overview cells left ticked, keyed by `sizeCellKey`. */

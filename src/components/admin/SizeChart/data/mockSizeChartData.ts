@@ -125,7 +125,6 @@ export const SEED_SIZE_RANGES: ISizeRange[] = [
     defaultSize: "L",
     grading: true,
     dimensional: 1,
-    aiPlug: true,
     selection: { Size: LETTER_RANGE, Length: [] },
     enabledCells: LETTER_RANGE,
     approvedSizes: LETTER_RANGE,
@@ -139,7 +138,6 @@ export const SEED_SIZE_RANGES: ISizeRange[] = [
     defaultSize: "M",
     grading: true,
     dimensional: 1,
-    aiPlug: false,
     selection: {
       Size: ["XS", "S", "M", "L", "XL"],
       Length: [],
@@ -156,7 +154,6 @@ export const SEED_SIZE_RANGES: ISizeRange[] = [
     defaultSize: "33",
     grading: true,
     dimensional: 2,
-    aiPlug: false,
     selection: {
       Size: ["30", "31", "32", "33", "34", "35", "36", "38"],
       Length: ["30", "32", "34", "36"],
@@ -174,7 +171,6 @@ export const SEED_SIZE_RANGES: ISizeRange[] = [
     defaultSize: "S",
     grading: false,
     dimensional: null,
-    aiPlug: false,
     selection: { Size: [], Length: [] },
     enabledCells: [],
     approvedSizes: [],

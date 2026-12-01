@@ -17,7 +17,6 @@ export const toNewRange = (
   image: data.image || undefined,
   grading: true,
   dimensional: 1,
-  aiPlug: false,
   selection: { ...emptySelection(), Size: [data.defaultSize] },
   enabledCells: [data.defaultSize],
   approvedSizes: [],

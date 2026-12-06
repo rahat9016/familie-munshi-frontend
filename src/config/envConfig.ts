@@ -1,5 +1,5 @@
 export const baseURL =
-  process.env.NEXT_PUBLIC_API_BASE_URL || "http://192.168.0.105:8080/api/v1";
+  process.env.NEXT_PUBLIC_API_BASE_URL || "https://api.familiemunshi.de/";
 
 export const getBaseUrl = (): string => {
   return baseURL;

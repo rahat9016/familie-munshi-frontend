@@ -329,3 +329,44 @@ input[type="time"]::-moz-inner-spin-button {
 .scrollbar-hide::-webkit-scrollbar {
   display: none;
 }
+/*
+ * Table image columns: when a cell holds only a thumbnail (marked with
+ * `data-cell-image`), drop the cell padding and let the image fill the whole
+ * cell — full width and full row height.
+ */
+td:has(> [data-cell-image]:only-child),
+td:has(> :only-child > [data-cell-image]:only-child) {
+  padding: 0 !important;
+  /* Lets the thumbnail's 100% height resolve to the row height. */
+  height: 1px;
+}
+
+td:has(> :only-child > [data-cell-image]:only-child) > * {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+td:has(> [data-cell-image]:only-child) > [data-cell-image],
+td:has(> :only-child > [data-cell-image]:only-child) > * > [data-cell-image] {
+  display: flex !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 4rem;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+}
+
+td:has(> [data-cell-image]:only-child) [data-cell-image] img,
+td:has(> :only-child > [data-cell-image]:only-child) [data-cell-image] img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Logos keep their whole shape (no cropping), centred in the cell. */
+td [data-cell-image="contain"] img {
+  object-fit: contain;
+  padding: 0.25rem;
+}

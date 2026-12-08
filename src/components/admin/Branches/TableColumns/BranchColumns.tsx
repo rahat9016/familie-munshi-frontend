@@ -22,7 +22,7 @@ export const GetBranchColumns = ({
     cell: (_value, row) => {
       const logo = getBranchLogo(row);
       return (
-        <span className="inline-flex size-9 items-center justify-center overflow-hidden rounded-md bg-light">
+        <span data-cell-image="contain" className="inline-flex size-9 items-center justify-center overflow-hidden rounded-md bg-light">
           {logo ? (
             <img src={logo} alt="" className="size-full object-contain" />
           ) : (

@@ -14,7 +14,7 @@ export default function MaterialImageCell({ material }: { material: IMaterial })
 
   if (!material.image) {
     return (
-      <span className="mx-auto flex size-20 items-center justify-center rounded-md border border-light-dark bg-light">
+      <span data-cell-image className="mx-auto flex size-20 items-center justify-center rounded-md border border-light-dark bg-light">
         <ImageIcon className="size-6 text-secondary-gary/60" />
       </span>
     );
@@ -29,6 +29,7 @@ export default function MaterialImageCell({ material }: { material: IMaterial })
   return (
     <>
       <button
+        data-cell-image
         type="button"
         onClick={() => void openPreview()}
         title="Click to enlarge"

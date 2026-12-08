@@ -558,7 +558,7 @@ export default function ArticlesTable({
                         </td>
                         <td className={`${columnClass} text-secondary-dark`}>{item.fit}</td>
                         <td className={columnClass}>
-                          <div className="relative w-8 h-8 rounded-md border border-light-dark overflow-hidden bg-light">
+                          <div data-cell-image className="relative w-8 h-8 rounded-md border border-light-dark overflow-hidden bg-light">
                             <Image
                               src={item.image}
                               alt={`Style ${item.style}`}

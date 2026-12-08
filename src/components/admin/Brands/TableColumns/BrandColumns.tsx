@@ -26,7 +26,7 @@ export const GetBrandColumns = ({
     cell: (_value, row) => {
       const logo = getBrandLogo(row);
       return (
-        <span className="inline-flex size-10 items-center justify-center overflow-hidden rounded-md border border-light-dark bg-white">
+        <span data-cell-image="contain" className="inline-flex size-10 items-center justify-center overflow-hidden rounded-md border border-light-dark bg-white">
           {logo ? (
             <img src={logo} alt="" className="size-full object-contain" />
           ) : (

@@ -33,7 +33,7 @@ export default function PreviewThumb({
 
   if (!src)
     return (
-      <span className={frame}>
+      <span data-cell-image className={frame}>
         <ImageIcon className="size-5 text-secondary-gary/60" />
       </span>
     );
@@ -41,6 +41,7 @@ export default function PreviewThumb({
   return (
     <>
       <button
+        data-cell-image
         type="button"
         onClick={() => setOpen(true)}
         title="Click to view full image"

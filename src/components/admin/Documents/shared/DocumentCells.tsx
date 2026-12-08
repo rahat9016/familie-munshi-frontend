@@ -62,13 +62,14 @@ export function DocumentImageCell({
 
   if (!src)
     return (
-      <span className={frame}>
+      <span data-cell-image className={frame}>
         <ImageIcon className="size-8 text-secondary-gary/50" />
       </span>
     );
 
   return (
     <button
+      data-cell-image
       type="button"
       onClick={onClick}
       title="Click to view full image"

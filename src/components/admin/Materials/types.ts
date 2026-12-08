@@ -37,6 +37,8 @@ export interface IMaterial {
   yarnCountUnit: string;
   okForColorSpecification: boolean;
   materialStatus: string;
+  /** List-view cell comments, keyed by column key ("material", "materialDescription" …). */
+  cellComments: Record<string, IMaterialCellComment>;
   /** Top banner: Approved (green) · Draft (gold) · Banned (red). */
   approvalState: MaterialApprovalState;
   branch: string;
@@ -106,6 +108,12 @@ export interface IMaterial {
 }
 
 /** Fields captured by the create/edit modal — the rest are edited inline. */
+/** Comment on one list cell: rich text + the cell's highlight color. */
+export interface IMaterialCellComment {
+  html: string;
+  color: string;
+}
+
 export const MATERIAL_APPROVAL_STATES = ["Approved", "Draft", "Banned"] as const;
 export type MaterialApprovalState = (typeof MATERIAL_APPROVAL_STATES)[number];
 

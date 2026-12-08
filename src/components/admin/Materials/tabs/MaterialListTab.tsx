@@ -1,32 +1,31 @@
 "use client";
 
-import { Layers } from "lucide-react";
+import DeleteConfirmDialog from "@/src/components/shared/DeleteConfirmDialog";
+import TableTopBarHeader from "@/src/components/shared/TableTopBarHeader";
+import { Button } from "@/src/components/ui/button";
+import { Input } from "@/src/components/ui/input";
+import { cn } from "@/src/lib/utils";
+import { Layers, Plus, Search, Trash2 } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 import { toast } from "react-toastify";
-import SortSelect, {
-  sortByField,
-  SortState,
-} from "@/src/components/admin/shared/SortSelect";
-import { DataTable, DataTableGroup } from "@/src/components/ui/data-table";
-import { prepareGalleryImage } from "@/src/utils/galleryImage";
 import { MATERIAL_TYPES } from "../data/materialHierarchy";
 import { MATERIAL_STATUSES, YARN_COUNT_UNITS } from "../data/materialOptions";
-import { MATERIAL_SORT_OPTIONS, MaterialSortField } from "../data/materialSort";
 import { MATERIAL_TABS } from "../data/materialTabs";
 import { useMaterials } from "../hooks/useMaterials";
-
 import { useMaterialTaxonomy } from "../hooks/useMaterialTaxonomy";
-import MaterialModal from "../MaterialModal";
+import CommentModal from "../MaterialGrid/CommentModal";
+import { commentText } from "../MaterialGrid/commentColors";
 import {
-  GetMaterialColumns,
+  MATERIAL_GRID_COLUMNS,
   MaterialFilterableField,
-} from "../TableColumns/MaterialColumns";
-import {
-  IMaterial,
-  MaterialFlag,
-  MaterialFormValues,
-  MaterialTextField,
-} from "../types";
+  MaterialGridColumn,
+} from "../MaterialGrid/gridColumns";
+import { useGridLayout } from "../MaterialGrid/hooks/useGridLayout";
+import MaterialGrid, { GridSort, MaterialGridGroup } from "../MaterialGrid/MaterialGrid";
+import RearrangeMenu from "../MaterialGrid/RearrangeMenu";
+import MaterialModal from "../MaterialModal";
+import { IMaterial, IMaterialCellComment, MaterialFormValues } from "../types";
 
 const SEARCH_FIELDS: (keyof IMaterial)[] = [
   "code",
@@ -41,19 +40,22 @@ const SEARCH_FIELDS: (keyof IMaterial)[] = [
   "productSuppliers",
 ];
 
-export default function MaterialListTab() {
-  const {
-    materials,
-    addMaterial,
-    updateMaterial,
-    deleteMaterial,
-    replacePrimaryImage,
-    getNextCode,
-  } = useMaterials();
-  const { classes, subClasses, getClassOptions, getSubClassOptions } =
-    useMaterialTaxonomy();
+const COLUMN_LABELS = Object.fromEntries(MATERIAL_GRID_COLUMNS.map((c) => [c.key, c.header]));
 
-  // The material form selects names, not ids — map taxonomy rows down to names.
+const compare = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+
+/**
+ * Material Management list (client review 08.12.26): read-only table with
+ * resizable, re-arrangeable columns, cell comments and image preview.
+ * Editing happens on the detail page, opened from the Code.
+ */
+export default function MaterialListTab() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const { materials, addMaterial, updateMaterial, deleteMaterial, getNextCode } = useMaterials();
+  const { classes, subClasses, getClassOptions, getSubClassOptions } = useMaterialTaxonomy();
+  const layout = useGridLayout(MATERIAL_GRID_COLUMNS);
+
   const classNameOptions = useCallback(
     (materialType: string) => getClassOptions(materialType).map((c) => c.name),
     [getClassOptions]
@@ -65,25 +67,15 @@ export default function MaterialListTab() {
   );
 
   const [search, setSearch] = useState("");
-  const [columnFilters, setColumnFilters] = useState<
-    Partial<Record<MaterialFilterableField, string[]>>
-  >({});
-  const [sort, setSort] = useState<SortState<MaterialSortField>>({
-    field: "",
-    direction: "asc",
-  });
+  const [columnFilters, setColumnFilters] = useState<Partial<Record<MaterialFilterableField, string[]>>>({});
+  const [sort, setSort] = useState<GridSort | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editing, setEditing] = useState<IMaterial | null>(null);
+  const [commenting, setCommenting] = useState<{ material: IMaterial; column: MaterialGridColumn }>();
+  const [deleting, setDeleting] = useState<IMaterial>();
 
-  // Type / Class / Sub Class and the status enums drive their own filters, so
-  // every defined value stays selectable even when no row uses it yet.
-  const filterOptions = useMemo<
-    Partial<Record<MaterialFilterableField, string[]>>
-  >(() => {
+  const filterOptions = useMemo<Partial<Record<MaterialFilterableField, string[]>>>(() => {
     const unique = (field: keyof IMaterial) =>
-      Array.from(
-        new Set(materials.map((m) => String(m[field])).filter(Boolean))
-      ).sort();
+      Array.from(new Set(materials.map((m) => String(m[field])).filter(Boolean))).sort(compare);
     return {
       code: unique("code"),
       material: unique("material"),
@@ -92,9 +84,7 @@ export default function MaterialListTab() {
       textComposition: unique("textComposition"),
       materialType: [...MATERIAL_TYPES],
       materialClass: Array.from(new Set(classes.map((c) => c.name))).sort(),
-      materialSubClass: Array.from(
-        new Set(subClasses.map((s) => s.name))
-      ).sort(),
+      materialSubClass: Array.from(new Set(subClasses.map((s) => s.name))).sort(),
       structure: unique("structure"),
       productSuppliers: unique("productSuppliers"),
       weight: unique("weight"),
@@ -108,162 +98,179 @@ export default function MaterialListTab() {
     };
   }, [materials, classes, subClasses]);
 
-  const handleColumnFilterChange = (
-    field: MaterialFilterableField,
-    value: string[]
-  ) => {
-    setColumnFilters((prev) => ({ ...prev, [field]: value }));
-  };
+  const columns = useMemo(
+    () =>
+      layout.order
+        .map((key) => MATERIAL_GRID_COLUMNS.find((c) => c.key === key))
+        .filter((c): c is MaterialGridColumn => !!c),
+    [layout.order]
+  );
 
-  const filteredMaterials = useMemo(() => {
+  const isFiltering = !!search.trim() || Object.values(columnFilters).some((v) => v?.length);
+
+  const groups = useMemo<MaterialGridGroup[]>(() => {
     const q = search.trim().toLowerCase();
     const matching = materials.filter((m) => {
-      const matchesSearch =
-        !q ||
-        SEARCH_FIELDS.map((field) => m[field])
-          .join(" ")
-          .toLowerCase()
-          .includes(q);
-      const matchesColumns = (
-        Object.keys(columnFilters) as MaterialFilterableField[]
-      ).every((field) => {
+      const matchesSearch = !q || SEARCH_FIELDS.map((f) => m[f]).join(" ").toLowerCase().includes(q);
+      const matchesColumns = (Object.keys(columnFilters) as MaterialFilterableField[]).every((field) => {
         const selected = columnFilters[field];
-        return (
-          !selected ||
-          selected.length === 0 ||
-          selected.includes(String(m[field]))
-        );
+        return !selected?.length || selected.includes(String(m[field]));
       });
       return matchesSearch && matchesColumns;
     });
-    // Sorted inside each Material Type group, so rows compare side by side.
-    return sortByField(matching, sort);
-  }, [materials, search, columnFilters, sort]);
+    const sortCol = sort && MATERIAL_GRID_COLUMNS.find((c) => c.key === sort.key);
+    const sorted = sortCol?.sortValue
+      ? [...matching].sort((a, b) => {
+          const r = compare(sortCol.sortValue!(a), sortCol.sortValue!(b));
+          return sort!.direction === "asc" ? r : -r;
+        })
+      : matching;
+    const all = MATERIAL_TYPES.map((type) => ({
+      key: type,
+      label: type,
+      items: sorted.filter((m) => m.materialType === type),
+    }));
+    // While searching/filtering only the types with matches are shown.
+    return isFiltering ? all.filter((g) => g.items.length > 0) : all;
+  }, [materials, search, columnFilters, sort, isFiltering]);
 
-  // Group strictly by the Material Type enum — every type always shows, even
-  // with 0 rows, so a newly created material always has a visible home.
-  const groups = useMemo<DataTableGroup<IMaterial>[]>(
-    () =>
-      MATERIAL_TYPES.map((type) => ({
-        key: type,
-        label: type,
-        items: filteredMaterials.filter((m) => m.materialType === type),
-      })),
-    [filteredMaterials]
-  );
+  const handleSort = (key: string) =>
+    setSort((s) => (s?.key !== key ? { key, direction: "asc" } : s.direction === "asc" ? { key, direction: "desc" } : null));
 
-  // Editing a level of the hierarchy invalidates everything below it.
-  const handleTextChange = (
-    id: string,
-    field: MaterialTextField,
-    value: string
-  ) => {
-    const patch: Partial<IMaterial> = { [field]: value };
-    if (field === "materialType") {
-      patch.materialClass = "";
-      patch.materialSubClass = "";
-    }
-    if (field === "materialClass") patch.materialSubClass = "";
-    updateMaterial(id, patch);
+  const saveComment = (comment: IMaterialCellComment) => {
+    if (!commenting) return;
+    const { material, column } = commenting;
+    const next = { ...material.cellComments };
+    if (commentText(comment.html) || comment.color) next[column.key] = comment;
+    else delete next[column.key];
+    updateMaterial(material.id, { cellComments: next });
+    toast.success("Comment saved");
+    setCommenting(undefined);
   };
 
-  const columns = useMemo(
-    () =>
-      GetMaterialColumns({
-        onEdit: (item) => {
-          setEditing(item);
-          setIsModalOpen(true);
-        },
-        onDelete: (item) => {
-          deleteMaterial(item.id);
-          toast.info(`Material "${item.material}" deleted`);
-        },
-        onTextChange: handleTextChange,
-        onFlagToggle: (id: string, field: MaterialFlag, value: boolean) =>
-          updateMaterial(id, { [field]: value }),
-        // Keeps the gallery in sync — the cell edits the primary image only.
-        onImageUpload: async (id: string, file: File) => {
-          try {
-            replacePrimaryImage(id, await prepareGalleryImage(file));
-          } catch (error) {
-            toast.error(
-              error instanceof Error
-                ? error.message
-                : "Could not upload the image"
-            );
-          }
-        },
-        getClassOptions: classNameOptions,
-        getSubClassOptions: subClassNameOptions,
-        filterOptions,
-        columnFilters,
-        onColumnFilterChange: handleColumnFilterChange,
-      }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [
-      classNameOptions,
-      subClassNameOptions,
-      filterOptions,
-      columnFilters,
-      deleteMaterial,
-      updateMaterial,
-      replacePrimaryImage,
-    ]
-  );
+  const resetComment = (material: IMaterial, column: MaterialGridColumn) => {
+    const next = { ...material.cellComments };
+    delete next[column.key];
+    updateMaterial(material.id, { cellComments: next });
+    toast.info(`Comment removed from ${column.header}`);
+  };
 
-  const handleSubmit = (values: MaterialFormValues) => {
-    if (editing) {
-      updateMaterial(editing.id, values);
-      toast.success(`Material "${values.material}" updated`);
-    } else {
-      addMaterial(values);
-      toast.success(`Material "${values.material}" created`);
-    }
+  const handleCreate = (values: MaterialFormValues) => {
+    const created = addMaterial(values);
+    toast.success(`Material "${values.material}" created as ${created.code}`);
     setIsModalOpen(false);
-    setEditing(null);
   };
+
+  const matchCount = groups.reduce((s, g) => s + g.items.length, 0);
 
   return (
-    <div className="space-y-4">
-      <DataTable
-        columns={columns}
-        groups={groups}
-        groupEmptyMessage="No materials yet under this type."
-        tabs={MATERIAL_TABS}
-        title="Material Management"
-        icon={<Layers />}
-        searchValue={search}
-        onSearchChange={(e) => setSearch(e.target.value)}
-        searchPlaceholder="Search materials..."
-        rightComponents={
-          <SortSelect
-            value={sort}
-            onChange={setSort}
-            options={MATERIAL_SORT_OPTIONS}
-          />
-        }
-        showColumnFilters
-        isShowStatus={false}
-        IsCreate
-        createTitle="New Material"
-        setIsModalOpen={() => {
-          setEditing(null);
-          setIsModalOpen(true);
-        }}
-      />
+    <div className="space-y-3">
+      <div className="flex flex-col gap-3 rounded-lg border border-light-dark bg-white px-5 py-4 lg:flex-row lg:items-center">
+        <TableTopBarHeader title="Material Management" icon={<Layers />} />
+        <Button
+          className="h-11 gap-1.5 rounded-lg bg-primary px-6! text-sm font-medium text-white shadow-sm hover:bg-primary/90 lg:ml-auto"
+          onClick={() => setIsModalOpen(true)}
+        >
+          <Plus className="size-4" /> New Material
+        </Button>
+      </div>
+
+      <div>
+        <div className="flex flex-col gap-3 rounded-t-lg border border-light-dark bg-white p-5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex h-11 overflow-hidden rounded-sm border border-light-dark">
+            {MATERIAL_TABS.map((tab) => (
+              <button
+                key={tab.name}
+                type="button"
+                onClick={() => router.push(tab.route)}
+                className={cn(
+                  "px-4 text-sm font-medium",
+                  pathname === tab.route ? "bg-primary text-white" : "text-secondary-dark hover:bg-light"
+                )}
+              >
+                {tab.name}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="flex h-11 w-full items-center rounded-[6px] border border-light-dark px-3 lg:w-[26rem]">
+              <Search className="size-4 text-[#BDBDBD]" />
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search materials..."
+                className="border-none bg-transparent shadow-none placeholder:text-[#BDBDBD] focus-visible:ring-0"
+              />
+            </div>
+            <RearrangeMenu order={layout.order} labels={COLUMN_LABELS} onChange={layout.setOrder} onReset={layout.reset} />
+          </div>
+        </div>
+
+        <MaterialGrid
+          columns={columns}
+          widths={layout.widths}
+          groups={groups}
+          sort={sort}
+          filterOptions={filterOptions}
+          columnFilters={columnFilters}
+          emptyMessage="No materials match your search."
+          onResize={layout.setWidth}
+          onSort={handleSort}
+          onFilterChange={(field, value) => setColumnFilters((prev) => ({ ...prev, [field]: value }))}
+          onEditComment={(material, column) => setCommenting({ material, column })}
+          onResetComment={resetComment}
+          renderActions={(m) => (
+            <button
+              type="button"
+              title="Delete material"
+              aria-label={`Delete ${m.code}`}
+              onClick={() => setDeleting(m)}
+              className="inline-flex size-8 items-center justify-center rounded-md text-secondary-gary hover:bg-rose-50 hover:text-rose-600"
+            >
+              <Trash2 className="size-4" />
+            </button>
+          )}
+        />
+        {isFiltering && (
+          <p className="mt-2 text-xs text-secondary-gary">
+            {matchCount} material(s) found in {groups.length} type(s).
+          </p>
+        )}
+      </div>
 
       <MaterialModal
-        key={`${isModalOpen}-${editing?.id ?? "create"}`}
+        key={`${isModalOpen}-create`}
         isOpen={isModalOpen}
-        initial={editing}
+        initial={null}
         getClassOptions={classNameOptions}
         getSubClassOptions={subClassNameOptions}
         getNextCode={getNextCode}
-        onClose={() => {
-          setIsModalOpen(false);
-          setEditing(null);
+        onClose={() => setIsModalOpen(false)}
+        onSubmit={handleCreate}
+      />
+
+      {commenting && (
+        <CommentModal
+          key={`${commenting.material.id}-${commenting.column.key}`}
+          context={`${commenting.column.header} · ${commenting.material.code}`}
+          initial={commenting.material.cellComments?.[commenting.column.key]}
+          onSave={saveComment}
+          onClose={() => setCommenting(undefined)}
+        />
+      )}
+
+      <DeleteConfirmDialog
+        isOpen={!!deleting}
+        onClose={() => setDeleting(undefined)}
+        onConfirm={() => {
+          if (deleting) {
+            deleteMaterial(deleting.id);
+            toast.info(`Material "${deleting.material}" deleted`);
+          }
+          setDeleting(undefined);
         }}
-        onSubmit={handleSubmit}
+        title={`Delete ${deleting?.code ?? "material"}?`}
+        description="The material, its images and comments will be removed."
       />
     </div>
   );

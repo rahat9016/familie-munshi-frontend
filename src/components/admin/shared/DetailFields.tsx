@@ -1,6 +1,8 @@
 "use client";
 
 import { Checkbox } from "@/src/components/ui/checkbox";
+import { Popover, PopoverContent, PopoverTrigger } from "@/src/components/ui/popover";
+import { ChevronDown, X } from "lucide-react";
 import { cn } from "@/src/lib/utils";
 
 /**
@@ -23,6 +25,14 @@ export type DetailRow<TText extends string, TFlag extends string> =
       field: TText;
       options: readonly string[];
       disabled?: boolean;
+    }
+  | {
+      /** Several values from a fixed list, stored comma-separated. */
+      kind: "multiselect";
+      label: string;
+      field: TText;
+      options: readonly string[];
+      emptyHint?: string;
     }
   | { kind: "flag"; label: string; field: TFlag }
   | { kind: "readonly"; label: string; value: string; emphasis?: boolean };
@@ -144,6 +154,15 @@ function FieldRow<T, TText extends string, TFlag extends string>({
         </select>
       )}
 
+      {row.kind === "multiselect" && (
+        <MultiSelectValue
+          value={value}
+          options={row.options}
+          emptyHint={row.emptyHint}
+          onChange={(next) => onText?.(row.field, next)}
+        />
+      )}
+
       {row.kind === "flag" && (
         <Checkbox
           checked={Boolean(read(row.field))}
@@ -188,5 +207,73 @@ export function DetailSectionTitle({ children }: { children: string }) {
     <h2 className="border-b border-light-dark pb-2 text-base font-bold text-secondary-dark">
       {children}
     </h2>
+  );
+}
+
+const splitList = (value: string) =>
+  value.split(",").map((v) => v.trim()).filter(Boolean);
+
+/** Chips + a checklist popover; values outside `options` stay until removed. */
+function MultiSelectValue({
+  value,
+  options,
+  emptyHint = "No options available",
+  onChange,
+}: {
+  value: string;
+  options: readonly string[];
+  emptyHint?: string;
+  onChange: (next: string) => void;
+}) {
+  const selected = splitList(value);
+  const set = (next: string[]) => onChange(next.join(", "));
+  const toggle = (opt: string) =>
+    set(selected.includes(opt) ? selected.filter((v) => v !== opt) : [...selected, opt]);
+
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-1">
+      {selected.map((v) => (
+        <span
+          key={v}
+          className="inline-flex max-w-full items-center gap-1 rounded bg-primary/10 px-1.5 py-0.5 text-xs text-primary"
+        >
+          <span className="[overflow-wrap:anywhere]">{v}</span>
+          <button
+            type="button"
+            aria-label={`Remove ${v}`}
+            onClick={() => set(selected.filter((x) => x !== v))}
+            className="hover:text-rose-600"
+          >
+            <X className="size-3" />
+          </button>
+        </span>
+      ))}
+      <Popover>
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            className="inline-flex items-center gap-0.5 rounded border border-dashed border-light-dark px-1.5 py-0.5 text-xs text-secondary-gary hover:border-primary hover:text-primary"
+          >
+            {selected.length ? "Edit" : "Select"} <ChevronDown className="size-3" />
+          </button>
+        </PopoverTrigger>
+        <PopoverContent align="start" className="w-64 bg-white p-1">
+          {options.length === 0 && (
+            <p className="px-2 py-1.5 text-xs text-secondary-gary">{emptyHint}</p>
+          )}
+          <div className="max-h-64 overflow-y-auto">
+            {options.map((opt) => (
+              <label
+                key={opt}
+                className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm text-secondary hover:bg-light"
+              >
+                <Checkbox checked={selected.includes(opt)} onCheckedChange={() => toggle(opt)} />
+                {opt}
+              </label>
+            ))}
+          </div>
+        </PopoverContent>
+      </Popover>
+    </div>
   );
 }

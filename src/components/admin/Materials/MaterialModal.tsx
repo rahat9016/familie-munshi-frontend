@@ -18,7 +18,7 @@ import {
   DialogTitle,
 } from "@/src/components/ui/dialog";
 import { Input } from "@/src/components/ui/input";
-import { SUPPLIERS } from "../StyleWorkspace/data/mockWorkspaceData";
+import { useSupplierList } from "../Suppliers/hooks/useSupplierList";
 import ChipMultiField from "../StyleWorkspace/shared/ChipMultiField";
 import { MATERIAL_TYPES } from "./data/materialHierarchy";
 import { materialSchema } from "./Schema/materialSchema";
@@ -26,8 +26,6 @@ import { IMaterial, MaterialFormValues } from "./types";
 
 /** Suppliers are picked from the supplier list; one material can have several. */
 type MaterialModalValues = MaterialFormValues & { productSupplierList: string[] };
-
-const SUPPLIER_NAMES = SUPPLIERS.map((s) => s.name);
 
 const splitSuppliers = (value: string) =>
   value.split(",").map((s) => s.trim()).filter(Boolean);
@@ -84,6 +82,7 @@ export default function MaterialModal({
   });
 
   const { control, handleSubmit, setValue } = methods;
+  const supplierNames = useSupplierList().map((s) => s.name);
   const materialType = useWatch({ control, name: "materialType" });
   const materialClass = useWatch({ control, name: "materialClass" });
 
@@ -188,7 +187,7 @@ export default function MaterialModal({
 
             <div>
               <InputLabel label="Product Suppliers" required />
-              <ChipMultiField name="productSupplierList" options={SUPPLIER_NAMES} />
+              <ChipMultiField name="productSupplierList" options={supplierNames} />
               <p className="mt-1 text-xs text-secondary-gary">Pick one or more suppliers from the supplier list.</p>
             </div>
 

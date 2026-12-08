@@ -64,6 +64,7 @@ const createBlankDetails = () => ({
   okForColorSpecification: false,
   materialStatus: "Draft",
   approvalState: "Draft" as const,
+  cellComments: {} as IMaterial["cellComments"],
   branch: "Dhaka, BD01",
   department: "",
   isActive: true,

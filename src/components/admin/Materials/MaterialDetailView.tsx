@@ -18,6 +18,7 @@ import { MATERIAL_STATUSES, YARN_COUNT_UNITS } from "./data/materialOptions";
 import { useMaterials } from "./hooks/useMaterials";
 import { useMaterialTaxonomy } from "./hooks/useMaterialTaxonomy";
 import { StateBanner } from "../StyleWorkspace/shared/StatusPill";
+import { useSupplierList } from "../Suppliers/hooks/useSupplierList";
 import ColoredMaterials from "./ColoredMaterials/ColoredMaterials";
 import MaterialSizes from "./MaterialSizes/MaterialSizes";
 import { IMaterial, MATERIAL_APPROVAL_STATES, MaterialFlag, MaterialTextField } from "./types";
@@ -69,6 +70,7 @@ export default function MaterialDetailView({
     hydrated,
   } = useMaterials();
   const { getClassOptions, getSubClassOptions } = useMaterialTaxonomy();
+  const supplierNames = useSupplierList().map((s) => s.name);
 
   const [activeTab, setActiveTab] = useState<DetailTab>("Details");
   // A <label> opens the picker natively — no JS .click() to be swallowed.
@@ -264,10 +266,11 @@ export default function MaterialDetailView({
       field: "destForDevelopment3",
     },
     {
-      kind: "text",
+      kind: "multiselect",
       label: "Product Suppliers",
       field: "productSuppliers",
-      multiline: true,
+      options: supplierNames,
+      emptyHint: "No suppliers yet — add them on the Supplier tab.",
     },
     { kind: "text", label: "Default Supplier", field: "defaultSupplier" },
     { kind: "text", label: "Branch", field: "branch" },

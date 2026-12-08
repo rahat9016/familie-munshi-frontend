@@ -59,8 +59,8 @@ function FieldRow<T, TText extends string, TFlag extends string>({
       className={cn(
         "grid items-start border-b border-light-dark bg-white last:border-b-0",
         dense
-          ? "grid-cols-[minmax(6.5rem,42%)_1fr] gap-1.5 px-2.5 py-1"
-          : "grid-cols-[minmax(7.5rem,45%)_1fr] gap-2 px-3 py-2"
+          ? "grid-cols-[minmax(6.5rem,42%)_minmax(0,1fr)] gap-1.5 px-2.5 py-1"
+          : "grid-cols-[minmax(7.5rem,45%)_minmax(0,1fr)] gap-2 px-3 py-2"
       )}
     >
       <span
@@ -75,7 +75,8 @@ function FieldRow<T, TText extends string, TFlag extends string>({
       {row.kind === "readonly" && (
         <span
           className={cn(
-            "text-sm wrap-break-word",
+            // Long unbroken values (e.g. "kkkk…") wrap instead of widening the row.
+            "min-w-0 whitespace-pre-wrap text-sm [overflow-wrap:anywhere]",
             row.emphasis
               ? "font-semibold text-secondary-dark"
               : "text-secondary-gary"

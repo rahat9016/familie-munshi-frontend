@@ -1,5 +1,10 @@
 import Poms from "@/src/components/admin/SizeChart/Poms/Poms";
+import { Suspense } from "react";
 
 export default function page() {
-  return <Poms />;
+  return (
+    <Suspense>
+      <Poms />
+    </Suspense>
+  );
 }

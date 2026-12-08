@@ -1,3 +1,4 @@
+import { ICellComment } from "@/src/types/common/cellComment";
 import { IColoredMaterial, IMaterialSize } from "@/src/types/material";
 import { IGalleryImage } from "@/src/utils/galleryImage";
 
@@ -108,11 +109,8 @@ export interface IMaterial {
 }
 
 /** Fields captured by the create/edit modal — the rest are edited inline. */
-/** Comment on one list cell: rich text + the cell's highlight color. */
-export interface IMaterialCellComment {
-  html: string;
-  color: string;
-}
+/** Comment on one list cell (shared shape with other tables). */
+export type IMaterialCellComment = ICellComment;
 
 export const MATERIAL_APPROVAL_STATES = ["Approved", "Draft", "Banned"] as const;
 export type MaterialApprovalState = (typeof MATERIAL_APPROVAL_STATES)[number];

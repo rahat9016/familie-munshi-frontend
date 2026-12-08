@@ -5,14 +5,14 @@ import { Button } from "@/src/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/src/components/ui/dialog";
 import { cn } from "@/src/lib/utils";
 import { useState } from "react";
-import { IMaterialCellComment } from "../types";
+import { ICellComment } from "@/src/types/common/cellComment";
 import { COMMENT_COLORS } from "./commentColors";
 
 interface CommentModalProps {
-  /** Shown in the title, e.g. "Material Description · AD-OT-1245120". */
+  /** Shown under the title, e.g. "Material Description · AD-OT-1245120". */
   context: string;
-  initial?: IMaterialCellComment;
-  onSave: (comment: IMaterialCellComment) => void;
+  initial?: ICellComment;
+  onSave: (comment: ICellComment) => void;
   onClose: () => void;
 }
 

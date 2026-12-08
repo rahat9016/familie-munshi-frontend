@@ -14,6 +14,9 @@ const MUTED: RGB = [108, 117, 125];
 
 const MARGIN = 10;
 
+/** Brand logo shown in the PDF header (served from /public). */
+const BRAND_LOGO = "/logo.png";
+
 interface PdfImage {
   dataUrl: string;
   width: number;
@@ -99,20 +102,28 @@ export async function buildSizeChartPdf(
     creator: siteConfig.name,
   });
 
-  // ── Title ──────────────────────────────────────────────────────────
+  // ── Brand (logo + name) + title ────────────────────────────────────
+  const logo = await toJpeg(BRAND_LOGO);
+  const LOGO_BOX = 20;
+  if (logo) drawImage(pdf, logo, MARGIN, 7, LOGO_BOX, LOGO_BOX);
+  const textX = logo ? MARGIN + LOGO_BOX + 4 : MARGIN;
+
   pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(16);
+  pdf.setFontSize(10);
+  pdf.setTextColor(...ORANGE);
+  pdf.text(siteConfig.name.toUpperCase(), textX, 11.5);
+  pdf.setFontSize(15);
   pdf.setTextColor(...NAVY);
-  pdf.text("SIZE CHART", MARGIN, 16);
-  pdf.setFontSize(11);
-  pdf.text(template.name, MARGIN, 23);
+  pdf.text("SIZE CHART", textX, 18);
+  pdf.setFontSize(10.5);
+  pdf.text(template.name, textX, 24);
   pdf.setFont("helvetica", "normal");
-  pdf.setFontSize(9);
+  pdf.setFontSize(8.5);
   pdf.setTextColor(...MUTED);
   pdf.text(
     `${template.category} · ${template.fit} · ${template.division}`,
-    MARGIN,
-    28.5
+    textX,
+    29
   );
   pdf.text(
     [`Status: ${template.status}`, `Units: ${template.unit}`],

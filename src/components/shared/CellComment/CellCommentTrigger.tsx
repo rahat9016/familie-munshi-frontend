@@ -4,10 +4,10 @@ import { Popover, PopoverAnchor, PopoverContent } from "@/src/components/ui/popo
 import { cn } from "@/src/lib/utils";
 import DOMPurify from "dompurify";
 import { useRef, useState } from "react";
-import { IMaterialCellComment } from "../types";
+import { ICellComment } from "@/src/types/common/cellComment";
 
 interface CellCommentTriggerProps {
-  comment?: IMaterialCellComment;
+  comment?: ICellComment;
   onEdit: () => void;
   onReset: () => void;
 }

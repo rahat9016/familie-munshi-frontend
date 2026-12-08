@@ -15,8 +15,8 @@ import { MATERIAL_STATUSES, YARN_COUNT_UNITS } from "../data/materialOptions";
 import { MATERIAL_TABS } from "../data/materialTabs";
 import { useMaterials } from "../hooks/useMaterials";
 import { useMaterialTaxonomy } from "../hooks/useMaterialTaxonomy";
-import CommentModal from "../MaterialGrid/CommentModal";
-import { commentText } from "../MaterialGrid/commentColors";
+import CommentModal from "@/src/components/shared/CellComment/CommentModal";
+import { commentText } from "@/src/components/shared/CellComment/commentColors";
 import {
   MATERIAL_GRID_COLUMNS,
   MaterialFilterableField,

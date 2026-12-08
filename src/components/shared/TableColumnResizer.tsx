@@ -54,6 +54,8 @@ const freeze = (table: HTMLTableElement, cells: HTMLTableCellElement[]) => {
   const widths = cells.map((c) => c.getBoundingClientRect().width);
   cells.forEach((c, i) => {
     if (i < cells.length - 1) c.style.width = `${widths[i]}px`;
+    // Override class minimums (e.g. min-w-80) so columns can be narrowed.
+    c.style.minWidth = `${MIN_WIDTH}px`;
     // Long header text is cut with "…" instead of spilling into the next column.
     c.style.overflow = "hidden";
     c.style.textOverflow = "ellipsis";
@@ -66,6 +68,7 @@ const freeze = (table: HTMLTableElement, cells: HTMLTableCellElement[]) => {
 const unfreeze = (table: HTMLTableElement, cells: HTMLTableCellElement[]) => {
   cells.forEach((c) => {
     c.style.width = "";
+    c.style.minWidth = "";
     c.style.overflow = "";
     c.style.textOverflow = "";
   });

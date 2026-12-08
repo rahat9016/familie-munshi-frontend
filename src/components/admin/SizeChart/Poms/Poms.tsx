@@ -3,7 +3,8 @@
 import DeleteConfirmDialog from "@/src/components/shared/DeleteConfirmDialog";
 import { IPom } from "@/src/types/sizeChart";
 import { yupResolver } from "@hookform/resolvers/yup";
-import { useMemo, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import { toast } from "react-toastify";
 import { useClientPagination } from "../../Materials/hooks/useClientPagination";
@@ -42,6 +43,20 @@ export default function PomsPage() {
     setFormState({ open: true, item });
   };
   const closeForm = () => setFormState({ open: false });
+
+  // `?pom=<id>` (POM number link on a size chart) opens that POM directly.
+  const router = useRouter();
+  const pathname = usePathname();
+  const pomParam = useSearchParams().get("pom");
+  useEffect(() => {
+    if (!pomParam) return;
+    const target = poms.find((p) => p.id === pomParam);
+    if (!target) return;
+    methods.reset(toFormValues(target));
+     
+    setFormState({ open: true, item: target });
+    router.replace(pathname, { scroll: false });
+  }, [pomParam, poms, methods, router, pathname]);
 
   const onSubmit = (data: PomFormType) => {
     const editing = formState.item;

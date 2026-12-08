@@ -1,3 +1,5 @@
+import { ICellComment } from "@/src/types/common/cellComment";
+
 /**
  * Size Chart Template domain (Product Development → Size Chart Template).
  * Spec: "Size Chart Template--1st.pdf" (updated 05.09.2026).
@@ -101,6 +103,8 @@ export interface IMeasurementRow {
   length?: string;
   /** size name → measurement. */
   values: Record<string, string>;
+  /** Cell comments keyed by column ("description", "size:M" …). */
+  cellComments?: Record<string, ICellComment>;
 }
 
 export interface ITemplateDocument {

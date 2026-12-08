@@ -9,7 +9,7 @@ import { cn } from "@/src/lib/utils";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight } from "lucide-react";
 import { PointerEvent as ReactPointerEvent, ReactNode, useState } from "react";
 import { IMaterial } from "../types";
-import CellCommentTrigger from "./CellCommentTrigger";
+import CellCommentTrigger from "@/src/components/shared/CellComment/CellCommentTrigger";
 import { MaterialFilterableField, MaterialGridColumn } from "./gridColumns";
 import MaterialImageCell from "./MaterialImageCell";
 

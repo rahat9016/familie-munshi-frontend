@@ -52,3 +52,8 @@ export interface TemplateDocumentsProps {
   documents: ITemplateDocument[];
   onChange: (documents: ITemplateDocument[]) => void;
 }
+
+export interface SizeChartExportButtonsProps {
+  template: ISizeChartTemplate;
+  range?: ISizeRange;
+}

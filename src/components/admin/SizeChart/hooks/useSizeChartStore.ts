@@ -78,6 +78,9 @@ export function useSizeChartStore(): SizeChartState {
   return useSyncExternalStore(subscribe, load, () => SEED);
 }
 
+/** Current state outside render (e.g. right after an inline edit commits). */
+export const getSizeChartState = load;
+
 // ── Helpers ────────────────────────────────────────────────────────────
 
 const patchById = <T extends { id: string }>(

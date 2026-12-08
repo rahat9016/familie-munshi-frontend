@@ -13,6 +13,7 @@ import { SIZE_CHART_ROUTE } from "../../utils/sizeChartUtils";
 import { STATUS_BADGE } from "../utils/templateFormData";
 import TemplateDocuments from "./Documents/TemplateDocuments";
 import MeasurementChart from "./MeasurementChart/MeasurementChart";
+import SizeChartExportButtons from "./SizeChartExportButtons";
 import { TemplateDetailTab } from "./types";
 
 const TABS: { key: TemplateDetailTab; label: string }[] = [
@@ -26,8 +27,9 @@ export default function TemplateDetailPage({
 }: {
   templateId: string;
 }) {
-  const { templates } = useSizeChartStore();
+  const { templates, ranges } = useSizeChartStore();
   const template = templates.find((t) => t.id === templateId);
+  const range = ranges.find((r) => r.id === template?.sizeRangeId);
   const [tab, setTab] = useState<TemplateDetailTab>("chart");
 
   if (!template) {
@@ -105,6 +107,12 @@ export default function TemplateDetailPage({
             </button>
           ))}
         </div>
+
+        {tab === "chart" && (
+          <div className="md:border-l md:border-light-dark md:pl-4">
+            <SizeChartExportButtons template={template} range={range} />
+          </div>
+        )}
       </div>
 
       {tab === "chart" ? (

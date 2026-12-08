@@ -37,10 +37,18 @@ export default function ColorPickerDropdown({ editor }: { editor: Editor }) {
     setOpen(false);
   };
 
+  const resetColor = () => {
+    editor.chain().focus().unsetColor().run();
+    setOpen(false);
+  };
+
+  // Keep the editor's text selection while clicking toolbar controls.
+  const keepSelection = (e: React.MouseEvent) => e.preventDefault();
+
 
   return (
     <div className="relative py-2.5" ref={dropdownRef}>
-      <button onClick={() => setOpen(!open)} title="Text Color">
+      <button type="button" onMouseDown={keepSelection} onClick={() => setOpen(!open)} title="Text Color" aria-label="Text color">
         <Image src="/icons/color.svg" alt="color" width={20} height={20} />
       </button>
 
@@ -51,12 +59,24 @@ export default function ColorPickerDropdown({ editor }: { editor: Editor }) {
             {predefinedColors.map((color) => (
               <button
                 key={color}
+                type="button"
+                title={color}
+                aria-label={`Text color ${color}`}
+                onMouseDown={keepSelection}
                 onClick={() => setColor(color)}
                 className="w-4 h-4 shadow-sm cursor-pointer hover:border  rounded-full"
                 style={{ backgroundColor: color }}
               />
             ))}
           </div>
+          <button
+            type="button"
+            onMouseDown={keepSelection}
+            onClick={resetColor}
+            className="mt-2 w-full rounded border border-[#d8d8d8] text-[10px] text-secondary-gary hover:bg-light"
+          >
+            Reset
+          </button>
         </div>
       )}
     </div>

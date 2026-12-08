@@ -10,7 +10,9 @@ import Paragraph from "@tiptap/extension-paragraph";
 import Placeholder from "@tiptap/extension-placeholder";
 import Text from "@tiptap/extension-text";
 import TextAlign from "@tiptap/extension-text-align";
-import { Color, TextStyle } from "@tiptap/extension-text-style";
+// FontSize must come from the same package: it adds an attribute to the
+// shared `textStyle` mark instead of redefining it (which broke text colour).
+import { Color, FontSize, TextStyle } from "@tiptap/extension-text-style";
 import Underline from "@tiptap/extension-underline";
 
 import { EditorContent, useEditor } from "@tiptap/react";
@@ -19,7 +21,6 @@ import { useEffect, useState } from "react";
 import { cn } from "@/src/lib/utils";
 import Image from "next/image";
 import { FieldError } from "react-hook-form";
-import FontSize from "./extensions/font-size";
 import "./TextEditor.css";
 import ToolbarButton from "./Toolbar";
 import ColorPickerDropdown from "./toolbar/ColorPickerDropdown";

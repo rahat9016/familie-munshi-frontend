@@ -39,11 +39,11 @@ export default function HeaderNotifications() {
           type="button"
           aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
           title="Notifications"
-          className="relative rounded-md p-2 text-secondary-dark transition-colors hover:bg-gray-100 hover:text-primary"
+          className="relative flex size-10 items-center justify-center rounded-full bg-primary/10 text-primary transition-colors hover:bg-primary/20"
         >
           <Bell className="size-5" />
           {unread > 0 && (
-            <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold leading-none text-white">
+            <span className="absolute -right-0.5 -top-0.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white">
               {unread > 9 ? "9+" : unread}
             </span>
           )}

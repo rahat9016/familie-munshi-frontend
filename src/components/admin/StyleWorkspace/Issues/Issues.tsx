@@ -1,5 +1,6 @@
 "use client";
 
+import { notify } from "@/src/components/layout/dashboardLayout/Notifications/hooks/useNotifications";
 import { DataTable } from "@/src/components/ui/data-table";
 import DeleteConfirmDialog from "@/src/components/shared/DeleteConfirmDialog";
 import { IIssue } from "@/src/types/styleWorkspace";
@@ -44,6 +45,13 @@ export default function IssuesPage({ articleId }: { articleId: string }) {
     const created = toNewIssues(d);
     updateWorkspace(articleId, (ws) => ({ issues: [...created, ...ws.issues] }));
     toast.success(`${created.length} issue(s) created`);
+    notify({
+      title: "New customer claim",
+      message: `${created[0].issue} was reported on style ${articleId}.`,
+      kind: "warning",
+      source: "Issues",
+      href: `${window.location.pathname}?tab=Issues`,
+    });
     if (andNew) methods.reset(toFormValues());
     else setFormState({ open: false });
   };

@@ -3,6 +3,7 @@
 import BrandLogo from "../rootLayout/Header/BrandLogo";
 // import HeaderActionIcons from "./HeaderActionIcons";
 import HeaderNav from "./HeaderNav";
+import HeaderNotifications from "./Notifications/HeaderNotifications";
 import HeaderProfile from "./HeaderProfile";
 import HeaderSearchBar from "./HeaderSearchBar";
 
@@ -26,6 +27,7 @@ export default function DashboardHeader() {
 
         <div className="flex items-center gap-1 md:gap-2 shrink-0">
           {/* <HeaderActionIcons /> */}
+          <HeaderNotifications />
           <HeaderProfile />
         </div>
       </div>

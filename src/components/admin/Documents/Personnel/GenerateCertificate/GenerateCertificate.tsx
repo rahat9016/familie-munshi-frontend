@@ -1,5 +1,6 @@
 "use client";
 
+import { notify } from "@/src/components/layout/dashboardLayout/Notifications/hooks/useNotifications";
 import { yupResolver } from "@hookform/resolvers/yup";
 import Link from "next/link";
 import { useState } from "react";
@@ -90,6 +91,13 @@ export default function GenerateCertificatePage() {
           </Link>
         </span>
       );
+      notify({
+        title: "Certificate generated",
+        message: `${certificateNo} · ${data.certificateType} for ${data.personName.trim()}`,
+        kind: "success",
+        source: "Document",
+        href: PERSONNEL_ROUTE,
+      });
       methods.reset({
         ...data,
         personName: "",

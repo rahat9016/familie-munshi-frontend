@@ -1,5 +1,6 @@
 "use client";
 
+import { notify } from "@/src/components/layout/dashboardLayout/Notifications/hooks/useNotifications";
 import DeleteConfirmDialog from "@/src/components/shared/DeleteConfirmDialog";
 import TableTopBarHeader from "@/src/components/shared/TableTopBarHeader";
 import { Button } from "@/src/components/ui/button";
@@ -158,6 +159,13 @@ export default function MaterialListTab() {
   const handleCreate = (values: MaterialFormValues) => {
     const created = addMaterial(values);
     toast.success(`Material "${values.material}" created as ${created.code}`);
+    notify({
+      title: "Material created",
+      message: `${created.code} · ${values.material}`,
+      kind: "success",
+      source: "Material",
+      href: `/admin/product-development/material/${created.id}`,
+    });
     setIsModalOpen(false);
   };
 

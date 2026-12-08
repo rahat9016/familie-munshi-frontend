@@ -1,5 +1,6 @@
 "use client";
 
+import { notify } from "@/src/components/layout/dashboardLayout/Notifications/hooks/useNotifications";
 import { Button } from "@/src/components/ui/button";
 import { Checkbox } from "@/src/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/src/components/ui/dialog";
@@ -84,6 +85,13 @@ export default function SupplierRequestDetail({ articleId, sr, samples, dataShee
       });
       onChange({ pdf, ...(issue ? { state: "ISSUED" as const, stateModifiedAt: nowIso() } : {}) });
       toast.success(issue ? "Supplier request issued — PDF created" : "Data package PDF generated");
+      notify({
+        title: issue ? "Supplier request issued" : "Data package PDF ready",
+        message: `${sr.name} · ${sr.supplier} (style ${articleId})`,
+        kind: "success",
+        source: "Supplier Request",
+        href: `${window.location.pathname}?tab=Supplier%20Request`,
+      });
       setReissue(false);
     } catch {
       toast.error("Could not generate the PDF");

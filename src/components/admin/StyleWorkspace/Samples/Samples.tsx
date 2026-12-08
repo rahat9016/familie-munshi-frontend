@@ -1,5 +1,6 @@
 "use client";
 
+import { notify } from "@/src/components/layout/dashboardLayout/Notifications/hooks/useNotifications";
 import { useSizeChartStore } from "@/src/components/admin/SizeChart/hooks/useSizeChartStore";
 import DeleteConfirmDialog from "@/src/components/shared/DeleteConfirmDialog";
 import { ISample, IStyleReview } from "@/src/types/styleWorkspace";
@@ -65,6 +66,12 @@ export default function SamplesPage({ route }: { route: ArticleRouteParams }) {
     const created = toNewSamples(data, articleId);
     updateWorkspace(articleId, (ws) => ({ samples: [...ws.samples, ...created] }));
     toast.success(`${created.length} sample(s) generated`);
+    notify({
+      title: "Samples requested",
+      message: `${created.length} ${data.type} sample(s) for style ${articleId} from ${data.supplier}.`,
+      source: "Samples",
+      href: `${window.location.pathname}?tab=Samples`,
+    });
     if (andNew) methods.reset(toFormValues());
     else closeForm();
   };

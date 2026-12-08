@@ -15,12 +15,11 @@ const edgeCell = (target: EventTarget | null, x: number) => {
   const th = target.closest("th");
   const table = th?.closest("table");
   if (!th || !table || table.closest(OPT_OUT)) return null;
-  // Only the last header row decides widths (grouped headers sit above it).
-  const rows = table.tHead?.rows;
-  if (!rows?.length || th.parentElement !== rows[rows.length - 1]) return null;
   if (th.colSpan > 1) return null;
-  // With grouped headers the last row may not cover every column — skip those.
-  const span = Array.from(rows[rows.length - 1].cells).reduce((n, c) => n + c.colSpan, 0);
+  // The grabbed header row must have one cell per column. A filter row
+  // under it is fine; a grouped header row that skips columns is not.
+  const row = th.parentElement as HTMLTableRowElement;
+  const span = Array.from(row.cells).reduce((n, c) => n + c.colSpan, 0);
   const bodyCells = table.tBodies[0]?.rows[0]?.cells.length ?? span;
   if (span < bodyCells) return null;
   const rect = th.getBoundingClientRect();

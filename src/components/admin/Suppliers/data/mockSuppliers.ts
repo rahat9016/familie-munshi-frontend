@@ -1,18 +1,65 @@
-/** Seed supplier list until the Supplier tab and its API exist. */
-export interface ISupplier {
-  id: string;
-  name: string;
-  code: string;
-  country: string;
-}
+import { ISupplier } from "@/src/types/supplier";
+
+const SEED = "2023-11-22T10:54:00.000Z";
+
+const factory = (id: string, data: Partial<ISupplier> & Pick<ISupplier, "name" | "code" | "country">): ISupplier => ({
+  id,
+  email: "",
+  contactNumber: "",
+  address: "",
+  address1: "",
+  state: "APPROVED",
+  portOfOrigin: "",
+  typeOfProduct: "Garment",
+  businessPartnerType: "Vendor",
+  hasPlmAccess: false,
+  isAgent: false,
+  isSupplier: true,
+  compliant: true,
+  branch: "Dhaka, BD01",
+  currency: "US Dollar",
+  commission: "0.00",
+  minOrderQuantity: "0",
+  minOrderSurcharge: "0",
+  paymentTerms: "",
+  volumeCapacity: "0",
+  leadTime: "",
+  initialMoq: "0",
+  reorderMoq: "0",
+  documents: [],
+  cellComments: {},
+  createdAt: SEED,
+  modifiedAt: SEED,
+  createdBy: "Super Admin",
+  ...data,
+});
 
 export const SEED_SUPPLIERS: ISupplier[] = [
-  { id: "sup-1", name: "Texeurop (BD) Ltd.", code: "5003483", country: "Bangladesh" },
-  { id: "sup-2", name: "Soorty Enterprises (Pvt.) Ltd.", code: "5003501", country: "Pakistan" },
-  { id: "sup-3", name: "Square", code: "5003412", country: "Bangladesh" },
-  { id: "sup-4", name: "KS Fashion Co., Ltd.", code: "5005279", country: "China" },
-  { id: "sup-5", name: "Nishat Mills", code: "5003620", country: "Pakistan" },
-  { id: "sup-6", name: "Cathay Accessories Limited", code: "5004118", country: "China" },
-  { id: "sup-7", name: "SML (Hong Kong) Limited", code: "5004390", country: "Hong Kong" },
-  { id: "sup-8", name: "Freudenberg Performance Materials", code: "5004533", country: "Germany" },
+  factory("sup-hs", {
+    name: "Hangzhou HS Fashion Corporation Ltd.",
+    code: "5001215",
+    country: "China",
+    email: "Carina.Lin@hsfashion.cn",
+    address: "23rd-24th Floor, Tower A, No. 358 East Fengqi Road",
+    typeOfProduct: "Fabric, Garment",
+    hasPlmAccess: true,
+    branch: "CNA 01",
+    portOfOrigin: "Shanghai",
+    paymentTerms: "LC 60 days",
+    leadTime: "60 days",
+  }),
+  factory("sup-1", { name: "Texeurop (BD) Ltd.", code: "5003483", country: "Bangladesh", portOfOrigin: "Chittagong", paymentTerms: "LC 90 days", minOrderQuantity: "1000", initialMoq: "1000", reorderMoq: "500", leadTime: "75 days" }),
+  factory("sup-2", { name: "Soorty Enterprises (Pvt.) Ltd.", code: "5003501", country: "Pakistan", typeOfProduct: "Denim, Garment", portOfOrigin: "Karachi", commission: "2.00", minOrderQuantity: "3000", leadTime: "90 days" }),
+  factory("sup-3", { name: "Square", code: "5003412", country: "Bangladesh", address: "Valuka, 1402 Mymensing", portOfOrigin: "Chittagong" }),
+  factory("sup-4", { name: "KS Fashion Co., Ltd.", code: "5005279", country: "China", portOfOrigin: "Ningbo" }),
+  factory("sup-5", { name: "Nishat Mills", code: "5003620", country: "Pakistan", typeOfProduct: "Fabric" }),
+  factory("sup-6", { name: "Cathay Accessories Limited", code: "5004118", country: "China", typeOfProduct: "Trims, Accessories" }),
+  factory("sup-7", { name: "SML (Hong Kong) Limited", code: "5004390", country: "Hong Kong", typeOfProduct: "Labelling" }),
+  factory("sup-8", { name: "Freudenberg Performance Materials", code: "5004533", country: "Germany", typeOfProduct: "Interlining" }),
+  factory("sup-9", { name: "4A Yarn Dyeing Ltd.", code: "5003000", country: "Bangladesh", state: "INACTIVE", typeOfProduct: "Yarn" }),
+  factory("sup-10", { name: "A.R. Dresses Ltd", code: "5005861", country: "Bangladesh", state: "INACTIVE" }),
+  factory("sup-11", { name: "A.I Enterprises Pvt. Ltd.", code: "5001000", country: "India", state: "INACTIVE" }),
+  factory("sup-12", { name: "A Pires conf. Lda", code: "5001002", country: "Portugal", state: "INACTIVE" }),
+  factory("sup-13", { name: "Abotis LTD", code: "5003004", country: "Bulgaria", state: "INACTIVE" }),
+  factory("sup-14", { name: "Ace Exports", code: "5001004", country: "India", state: "INACTIVE" }),
 ];

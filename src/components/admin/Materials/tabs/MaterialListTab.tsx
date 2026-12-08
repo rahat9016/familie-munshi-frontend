@@ -3,10 +3,15 @@
 import { Layers } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { toast } from "react-toastify";
+import SortSelect, {
+  sortByField,
+  SortState,
+} from "@/src/components/admin/shared/SortSelect";
 import { DataTable, DataTableGroup } from "@/src/components/ui/data-table";
 import { prepareGalleryImage } from "@/src/utils/galleryImage";
 import { MATERIAL_TYPES } from "../data/materialHierarchy";
 import { MATERIAL_STATUSES, YARN_COUNT_UNITS } from "../data/materialOptions";
+import { MATERIAL_SORT_OPTIONS, MaterialSortField } from "../data/materialSort";
 import { MATERIAL_TABS } from "../data/materialTabs";
 import { useMaterials } from "../hooks/useMaterials";
 
@@ -63,6 +68,10 @@ export default function MaterialListTab() {
   const [columnFilters, setColumnFilters] = useState<
     Partial<Record<MaterialFilterableField, string[]>>
   >({});
+  const [sort, setSort] = useState<SortState<MaterialSortField>>({
+    field: "",
+    direction: "asc",
+  });
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editing, setEditing] = useState<IMaterial | null>(null);
 
@@ -108,7 +117,7 @@ export default function MaterialListTab() {
 
   const filteredMaterials = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return materials.filter((m) => {
+    const matching = materials.filter((m) => {
       const matchesSearch =
         !q ||
         SEARCH_FIELDS.map((field) => m[field])
@@ -127,7 +136,9 @@ export default function MaterialListTab() {
       });
       return matchesSearch && matchesColumns;
     });
-  }, [materials, search, columnFilters]);
+    // Sorted inside each Material Type group, so rows compare side by side.
+    return sortByField(matching, sort);
+  }, [materials, search, columnFilters, sort]);
 
   // Group strictly by the Material Type enum — every type always shows, even
   // with 0 rows, so a newly created material always has a visible home.
@@ -224,6 +235,13 @@ export default function MaterialListTab() {
         searchValue={search}
         onSearchChange={(e) => setSearch(e.target.value)}
         searchPlaceholder="Search materials..."
+        rightComponents={
+          <SortSelect
+            value={sort}
+            onChange={setSort}
+            options={MATERIAL_SORT_OPTIONS}
+          />
+        }
         showColumnFilters
         isShowStatus={false}
         IsCreate

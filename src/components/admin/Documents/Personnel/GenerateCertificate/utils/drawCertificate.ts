@@ -16,6 +16,52 @@ const SANS = "'Helvetica Neue', Arial, sans-serif";
 
 type Ctx = CanvasRenderingContext2D & { letterSpacing?: string };
 
+/** Brand logo drawn in the seal. */
+const LOGO_SRC = "/logo.png";
+
+/** Images drawn onto the certificate; missing ones fall back to text. */
+export interface CertificateAssets {
+  logo?: HTMLImageElement | null;
+  signature?: HTMLImageElement | null;
+}
+
+const loadImage = (src: string) =>
+  new Promise<HTMLImageElement | null>((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+
+let logoPromise: Promise<HTMLImageElement | null> | null = null;
+
+/** Logo (loaded once) + the uploaded signature image, if any. */
+export const loadCertificateAssets = async (
+  signature?: string
+): Promise<CertificateAssets> => {
+  logoPromise ??= loadImage(LOGO_SRC);
+  const [logo, sign] = await Promise.all([
+    logoPromise,
+    signature ? loadImage(signature) : Promise.resolve(null),
+  ]);
+  return { logo, signature: sign };
+};
+
+/** Draw `img` scaled to fit (contain) the box centred on (cx, cy). */
+const drawContain = (
+  ctx: Ctx,
+  img: HTMLImageElement,
+  cx: number,
+  cy: number,
+  boxW: number,
+  boxH: number
+) => {
+  const scale = Math.min(boxW / img.width, boxH / img.height);
+  const w = img.width * scale;
+  const h = img.height * scale;
+  ctx.drawImage(img, cx - w / 2, cy - h / 2, w, h);
+};
+
 const text = (
   ctx: Ctx,
   value: string,
@@ -75,7 +121,11 @@ const corner = (ctx: Ctx, x: number, y: number, dx: number, dy: number) => {
 };
 
 /** Draw the full certificate onto a CERTIFICATE_WIDTH × CERTIFICATE_HEIGHT canvas. */
-export function drawCertificate(canvas: HTMLCanvasElement, c: CertificateContent) {
+export function drawCertificate(
+  canvas: HTMLCanvasElement,
+  c: CertificateContent,
+  assets: CertificateAssets = {}
+) {
   canvas.width = CERTIFICATE_WIDTH;
   canvas.height = CERTIFICATE_HEIGHT;
   const ctx = canvas.getContext("2d") as Ctx | null;
@@ -153,34 +203,57 @@ export function drawCertificate(canvas: HTMLCanvasElement, c: CertificateContent
     spacing: "4px",
   });
 
-  if (c.issuedBy) {
-    text(ctx, c.issuedBy, W - 490, footY - 22, `italic 48px ${SERIF}`, NAVY, {
+  // Signature: image (if uploaded) or the signatory's name on the line;
+  // only the designation goes under it.
+  const signX = W - 490;
+  if (assets.signature) {
+    drawContain(ctx, assets.signature, signX, footY - 70, 420, 120);
+    if (c.issuedBy) {
+      text(ctx, c.issuedBy, signX, footY + 44, `italic 32px ${SERIF}`, NAVY, {
+        maxWidth: 460,
+      });
+    }
+  } else if (c.issuedBy) {
+    text(ctx, c.issuedBy, signX, footY - 22, `italic 48px ${SERIF}`, NAVY, {
       maxWidth: 440,
     });
   }
   text(
     ctx,
-    (c.designation ? `${c.issuedBy || "Signature"}, ${c.designation}` : c.issuedBy || "SIGNATURE").toUpperCase(),
-    W - 490,
-    footY + 48,
+    (c.designation || "Signature").toUpperCase(),
+    signX,
+    assets.signature && c.issuedBy ? footY + 88 : footY + 48,
     `600 24px ${SANS}`,
     MUTED,
     { spacing: "3px", maxWidth: 480 }
   );
 
-  // Seal
+  // Seal: brand logo in an orange ring (initials if the logo can't load).
   ctx.fillStyle = ORANGE;
   ctx.beginPath();
-  ctx.arc(cx, 1170, 92, 0, Math.PI * 2);
+  ctx.arc(cx, 1170, 96, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = PAPER;
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.arc(cx, 1170, 76, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.textBaseline = "middle";
-  text(ctx, initials(c.organization) || "FM", cx, 1172, `700 64px ${SERIF}`, PAPER);
-  ctx.textBaseline = "alphabetic";
+  if (assets.logo) {
+    ctx.fillStyle = PAPER;
+    ctx.beginPath();
+    ctx.arc(cx, 1170, 84, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, 1170, 80, 0, Math.PI * 2);
+    ctx.clip();
+    drawContain(ctx, assets.logo, cx, 1170, 150, 150);
+    ctx.restore();
+  } else {
+    ctx.strokeStyle = PAPER;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(cx, 1170, 80, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.textBaseline = "middle";
+    text(ctx, initials(c.organization) || "FM", cx, 1172, `700 64px ${SERIF}`, PAPER);
+    ctx.textBaseline = "alphabetic";
+  }
 
   text(ctx, `Certificate No. ${c.certificateNo}`, cx, 1318, `24px ${SANS}`, MUTED, {
     spacing: "2px",

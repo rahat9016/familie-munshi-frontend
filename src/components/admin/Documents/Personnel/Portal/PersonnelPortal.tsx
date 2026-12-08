@@ -1,6 +1,7 @@
 "use client";
 
 import DeleteConfirmDialog from "@/src/components/shared/DeleteConfirmDialog";
+import ImagePreviewModal from "@/src/components/shared/ImagePreviewModal/ImagePreviewModal";
 import { IPersonnelDocument } from "@/src/types/document";
 import { yupResolver } from "@hookform/resolvers/yup";
 import { useMemo, useState } from "react";
@@ -12,7 +13,8 @@ import {
   newDocumentId,
   useDocumentStore,
 } from "../../hooks/useDocumentStore";
-import { downloadFileBody } from "../../utils/documentUtils";
+import { useDocumentImagePreview } from "../../hooks/useDocumentImagePreview";
+import { downloadDocument, openDocument } from "../../utils/documentUtils";
 import PersonnelDocumentFormModal from "./PersonnelDocumentFormModal";
 import PersonnelDocumentsTable from "./PersonnelDocumentsTable";
 import { PersonnelDocumentFormType, personnelDocumentSchema } from "./Schema";
@@ -36,6 +38,7 @@ export default function PersonnelPortalPage() {
   const [deleting, setDeleting] = useState<IPersonnelDocument>();
   const [isPending, setIsPending] = useState(false);
   const [search, setSearch] = useState("");
+  const { previewProps, openPreview } = useDocumentImagePreview();
   const [filters, setFilters] = useState<PersonnelDocumentFilters>({});
 
   const methods = useForm<PersonnelDocumentFormType>({
@@ -98,7 +101,9 @@ export default function PersonnelPortalPage() {
   );
 
   const columns = GetPersonnelDocumentColumns({
-    onDownload: (item) => downloadFileBody(item.id, item.file),
+    onOpen: (item) => openDocument(item.id),
+    onDownload: (item) => downloadDocument(item),
+    onPreviewImage: openPreview,
     onEdit: openForm,
     onDelete: setDeleting,
     filters,
@@ -139,6 +144,8 @@ export default function PersonnelPortalPage() {
           currentFileName={formState.item?.file?.name}
         />
       </FormProvider>
+
+      <ImagePreviewModal {...previewProps} size="large" />
 
       <DeleteConfirmDialog
         isOpen={!!deleting}

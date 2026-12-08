@@ -122,5 +122,12 @@ export const COLORWAY_IMAGE_TYPES = [
 
 export const HEX_CODE_PATTERN = /^#[0-9A-Fa-f]{6}$/;
 
+/**
+ * Code shown to users = the Colorway number itself (client review 1).
+ * The server code (CLR-…) stays the fallback and the internal reference.
+ */
+export const getColorwayDisplayCode = (c?: Pick<IColorway, "code" | "name"> | null) =>
+  c?.name?.trim() || c?.code || "";
+
 export const getColorwayCover = (c?: IColorway | null) =>
   c?.images?.[0]?.url ?? "";

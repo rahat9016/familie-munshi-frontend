@@ -1,5 +1,5 @@
-import { ChevronDown, ChevronRight, Plus, Search } from "lucide-react";
-import { Fragment, ReactNode, useState } from "react";
+import { ChevronDown, ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
+import { Fragment, ReactNode, useEffect, useRef, useState } from "react";
 
 import { clearFilters } from "@/src/lib/redux/features/filter/filterSlice";
 import { useAppDispatch } from "@/src/lib/redux/hooks";
@@ -106,6 +106,77 @@ export interface DataTableProps<T> {
   showColumnFilters?: boolean;
   /** Display names for id segments in the breadcrumb (`{ [id]: name }`). */
   breadcrumbLabels?: Record<string, string | undefined>;
+  /**
+   * Left / right arrow buttons on the table edges whenever columns overflow
+   * (default variant only). They follow the viewport while scrolling down.
+   */
+  scrollButtons?: boolean;
+}
+
+/** Tracks whether the table's horizontal scroller can move left / right. */
+function useHorizontalScroll(enabled: boolean) {
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  const scrollerRef = useRef<HTMLElement | null>(null);
+  const [edges, setEdges] = useState({ left: false, right: false });
+
+  useEffect(() => {
+    if (!enabled) return;
+    const el = wrapperRef.current?.querySelector<HTMLElement>(
+      '[data-slot="table-container"]'
+    );
+    if (!el) return;
+    scrollerRef.current = el;
+    const update = () =>
+      setEdges((prev) => {
+        const next = {
+          left: el.scrollLeft > 4,
+          right: el.scrollLeft + el.clientWidth < el.scrollWidth - 4,
+        };
+        return prev.left === next.left && prev.right === next.right ? prev : next;
+      });
+    update();
+    el.addEventListener("scroll", update, { passive: true });
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    if (el.firstElementChild) observer.observe(el.firstElementChild);
+    return () => {
+      el.removeEventListener("scroll", update);
+      observer.disconnect();
+    };
+  }, [enabled]);
+
+  const scroll = (dir: -1 | 1) => {
+    const el = scrollerRef.current;
+    if (el) el.scrollBy({ left: dir * el.clientWidth * 0.6, behavior: "smooth" });
+  };
+
+  return { wrapperRef, edges, scroll };
+}
+
+/** Edge arrow: full-height overlay strip; the button sticks mid-viewport. */
+function ScrollEdgeButton({ side, onClick }: { side: "left" | "right"; onClick: () => void }) {
+  const Icon = side === "left" ? ChevronLeft : ChevronRight;
+  return (
+    <div
+      className={cn(
+        "pointer-events-none absolute inset-y-0 z-20 flex w-12",
+        side === "left" ? "left-0 justify-start" : "right-0 justify-end"
+      )}
+    >
+      <button
+        type="button"
+        onClick={onClick}
+        aria-label={side === "left" ? "Scroll table left" : "Scroll table right"}
+        title={side === "left" ? "Show columns on the left" : "Show more columns on the right"}
+        className={cn(
+          "pointer-events-auto sticky top-[50vh] mt-14 mb-4 inline-flex size-10 items-center justify-center self-start rounded-full border border-light-dark bg-white/95 text-primary shadow-md transition-colors hover:bg-primary hover:text-white",
+          side === "left" ? "ml-1" : "mr-1"
+        )}
+      >
+        <Icon className="size-5" />
+      </button>
+    </div>
+  );
 }
 
 export function DataTable<T>({
@@ -138,6 +209,7 @@ export function DataTable<T>({
   isShowStatus = true,
   showColumnFilters = false,
   breadcrumbLabels,
+  scrollButtons = true,
 }: DataTableProps<T>) {
   const dispatch = useAppDispatch();
   const router = useRouter();
@@ -145,6 +217,7 @@ export function DataTable<T>({
   const pathname = usePathname();
   const isPlain = variant === "plain";
   const isDense = !isPlain && dense;
+  const { wrapperRef, edges, scroll } = useHorizontalScroll(!isPlain && scrollButtons);
   const rowHeightClass = isPlain ? "h-12" : isDense ? "h-20" : "h-18";
   const cellPadX = isDense ? "px-3" : "px-5";
   const skeletonRows = isPlain ? 4 : itemsPerPage;
@@ -265,7 +338,8 @@ export function DataTable<T>({
       )}
 
       <div>
-        <div className="w-full overflow-x-auto scrollbar-hide">
+        {/* clip, not auto: a scroll container here would trap the sticky arrows */}
+        <div className="w-full overflow-x-clip">
           {!isPlain &&
             (tableTitle ||
               tabs.length > 0 ||
@@ -338,6 +412,9 @@ export function DataTable<T>({
             </div>
           )}
 
+          <div ref={wrapperRef} className="relative">
+          {edges.left && <ScrollEdgeButton side="left" onClick={() => scroll(-1)} />}
+          {edges.right && <ScrollEdgeButton side="right" onClick={() => scroll(1)} />}
           <Table className="min-w-full border-collapse">
             <TableHeader>
               {hasHeaderGroups ? (
@@ -489,6 +566,7 @@ export function DataTable<T>({
               )}
             </TableBody>
           </Table>
+          </div>
         </div>
 
         {!isPlain && !isGrouped && (

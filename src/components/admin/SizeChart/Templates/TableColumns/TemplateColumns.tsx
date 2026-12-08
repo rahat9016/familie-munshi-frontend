@@ -2,7 +2,7 @@ import RowActionsMenu from "@/src/components/shared/RowActionsMenu/RowActionsMen
 import { ColumnDef } from "@/src/components/ui/data-table";
 import { Copy, ExternalLink, FileText, Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
-import Thumb from "../../shared/Thumb";
+import PreviewThumb from "@/src/components/shared/ImagePreviewModal/PreviewThumb";
 import { sizeRangeRoute, templateRoute } from "../../utils/sizeChartUtils";
 import { TemplateRow } from "../types";
 import { STATUS_BADGE } from "../utils/templateFormData";
@@ -57,7 +57,12 @@ export const GetTemplateColumns = ({
     accessorKey: "image",
     align: "center",
     cell: (v, row) => (
-      <Thumb src={v as string | undefined} alt={row.name} className="size-16" />
+      <PreviewThumb
+        src={v as string | undefined}
+        alt={row.name}
+        title={`Size Chart Template · ${row.name}`}
+        className="size-16"
+      />
     ),
   },
   {
@@ -99,11 +104,21 @@ export const GetTemplateColumns = ({
     header: "Selected Sizes",
     accessorKey: "selectedSizes",
     wrap: true,
-    cell: (v) => (
-      <span className="line-clamp-2 min-w-32 text-sm text-secondary">
-        {(v as string) || "—"}
-      </span>
-    ),
+    cell: (_v, row) =>
+      row.selectedSizes.length ? (
+        <span className="flex min-w-40 max-w-72 flex-wrap gap-1">
+          {row.selectedSizes.map((size) => (
+            <span
+              key={size}
+              className="rounded border border-light-dark bg-white px-1.5 py-0.5 text-xs font-medium text-secondary"
+            >
+              {size}
+            </span>
+          ))}
+        </span>
+      ) : (
+        <span className="text-sm text-secondary-gary">—</span>
+      ),
   },
   {
     header: "Default Size",

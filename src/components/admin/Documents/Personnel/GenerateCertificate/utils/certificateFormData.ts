@@ -48,6 +48,7 @@ export const toFormValues = (): CertificateFormType => ({
   issueDate: format(new Date(), "yyyy-MM-dd"),
   issuedBy: "",
   designation: "",
+  signature: "",
   organization: siteConfig.name,
 });
 

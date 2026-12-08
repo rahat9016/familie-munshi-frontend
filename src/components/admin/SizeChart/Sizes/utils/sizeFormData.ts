@@ -5,6 +5,7 @@ import {
   SizeTypeKey,
 } from "@/src/types/sizeChart";
 import { SizeFormType } from "../Schema";
+import { SizeFilterField, SizeFilters } from "../types";
 
 export const DIMENSION_TYPE_OPTIONS = DIMENSION_TYPES.map((d) => ({
   label: d,
@@ -47,3 +48,32 @@ export const isDuplicateSize = (
       s.dimensionType === data.dimensionType &&
       s.name.toLowerCase() === data.name.trim().toLowerCase()
   );
+
+/** Value a size shows in one column filter ("Yes"/"No" for Price Tag). */
+export const sizeFilterValue = (size: ISize, field: SizeFilterField) =>
+  field === "priceTag" ? (size.priceTag ? "Yes" : "No") : size[field];
+
+/** Distinct filter options, in master-list order. */
+export const sizeFilterOptions = (sizes: ISize[], field: SizeFilterField) =>
+  field === "priceTag"
+    ? ["Yes", "No"]
+    : [...new Set(sizes.map((s) => sizeFilterValue(s, field)))];
+
+export const applySizeFilters = (
+  sizes: ISize[],
+  filters: SizeFilters,
+  search: string
+) => {
+  const q = search.trim().toLowerCase();
+  return sizes.filter((s) => {
+    if (
+      q &&
+      ![s.name, ...Object.values(s.sizeTypes)].join(" ").toLowerCase().includes(q)
+    )
+      return false;
+    return (Object.keys(filters) as SizeFilterField[]).every((field) => {
+      const selected = filters[field];
+      return !selected?.length || selected.includes(sizeFilterValue(s, field));
+    });
+  });
+};

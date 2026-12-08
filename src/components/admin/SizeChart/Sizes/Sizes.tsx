@@ -15,22 +15,26 @@ import { SizeFormType, sizeSchema } from "./Schema";
 import SizeFormModal from "./SizeFormModal";
 import SizesTable from "./SizesTable";
 import { GetSizeColumns } from "./TableColumns/SizeColumns";
-import { SizeFormState } from "./types";
+import { SizeFilterField, SizeFilters, SizeFormState } from "./types";
 import {
+  applySizeFilters,
   isDuplicateSize,
+  sizeFilterOptions,
   toFormValues,
   toSizePayload,
 } from "./utils/sizeFormData";
 
 /**
- * Master size list (read-only table). Size Types — regional equivalents
- * shown on the website — are set in the Add / Edit modal.
+ * Master size list. Size Types — regional equivalents shown on the website —
+ * are set in the Add / Edit modal; Price Tag is ticked right in the table
+ * (sizes sent to the website for the relevant article).
  */
 export default function SizesPage() {
   const { sizes, ranges } = useSizeChartStore();
   const [formState, setFormState] = useState<SizeFormState>({ open: false });
   const [deleting, setDeleting] = useState<ISize>();
   const [search, setSearch] = useState("");
+  const [filters, setFilters] = useState<SizeFilters>({});
 
   const methods = useForm<SizeFormType>({
     resolver: yupResolver(sizeSchema),
@@ -83,23 +87,33 @@ export default function SizesPage() {
     setDeleting(undefined);
   };
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return sizes.filter(
-      (s) =>
-        !q ||
-        [s.name, ...Object.values(s.sizeTypes)]
-          .join(" ")
-          .toLowerCase()
-          .includes(q)
-    );
-  }, [sizes, search]);
+  const filtered = useMemo(
+    () => applySizeFilters(sizes, filters, search),
+    [sizes, filters, search]
+  );
+
+  const filterOptions = useMemo(
+    () => ({
+      name: sizeFilterOptions(sizes, "name"),
+      dimensionType: sizeFilterOptions(sizes, "dimensionType"),
+      priceTag: sizeFilterOptions(sizes, "priceTag"),
+    }),
+    [sizes]
+  );
 
   const pagination = useClientPagination(filtered);
 
   const columns = GetSizeColumns({
     onEdit: openForm,
     onDelete: setDeleting,
+    onTogglePriceTag: (item, checked) =>
+      sizeChartActions.updateSize(item.id, { priceTag: checked }),
+    filters,
+    filterOptions,
+    onFilterChange: (field: SizeFilterField, value: string[]) => {
+      setFilters((prev) => ({ ...prev, [field]: value }));
+      pagination.resetPage();
+    },
   });
 
   const deletingUsage = deleting ? usedIn(deleting) : [];

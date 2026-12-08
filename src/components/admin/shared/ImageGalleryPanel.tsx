@@ -12,6 +12,8 @@ interface ImageGalleryPanelProps {
   /** Alt text stem — the index is appended per thumbnail. */
   alt: string;
   className?: string;
+  /** Height of the main preview box; default "h-64". */
+  previewClassName?: string;
   /** Omit all three handlers for a read-only gallery (browse only). */
   onAdd?: (files: File[]) => void | Promise<void>;
   onRemove?: (index: number) => void;
@@ -30,6 +32,7 @@ export default function ImageGalleryPanel({
   onRemove,
   onSetPrimary,
   className,
+  previewClassName = "h-64",
 }: ImageGalleryPanelProps) {
   // A <label> opens the picker natively, and `sr-only` keeps the input
   // rendered — WebKit ignores clicks aimed at a `display: none` input.
@@ -80,7 +83,8 @@ export default function ImageGalleryPanel({
       <label
         htmlFor={readOnly ? undefined : inputId}
         className={cn(
-          "group relative flex h-64 items-center justify-center overflow-hidden rounded-md bg-light",
+          "group relative flex items-center justify-center overflow-hidden rounded-md bg-light",
+          previewClassName,
           !readOnly && "cursor-pointer"
         )}
       >

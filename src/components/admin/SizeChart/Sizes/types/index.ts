@@ -16,3 +16,7 @@ export interface SizeFormState {
   open: boolean;
   item?: ISize;
 }
+
+export type SizeFilterField = "name" | "dimensionType" | "priceTag";
+
+export type SizeFilters = Partial<Record<SizeFilterField, string[]>>;

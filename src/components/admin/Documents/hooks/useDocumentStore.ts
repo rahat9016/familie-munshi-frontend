@@ -26,6 +26,22 @@ const store = createLocalStore<DocumentState>("documents.v1", {
 
 export const useDocumentStore = store.useStore;
 
+export type DocumentSection = "company" | "personnel";
+
+export type FoundDocument =
+  | { section: "company"; document: ICompanyDocument }
+  | { section: "personnel"; document: IPersonnelDocument };
+
+/** Looks a document up in the saved state (viewer tab, outside render). */
+export const findDocument = (id: string): FoundDocument | undefined => {
+  const { company, personnel } = store.getState();
+  const fromCompany = company.find((d) => d.id === id);
+  if (fromCompany) return { section: "company", document: fromCompany };
+  const fromPersonnel = personnel.find((d) => d.id === id);
+  if (fromPersonnel) return { section: "personnel", document: fromPersonnel };
+  return undefined;
+};
+
 /** Ids are created up front so the file body can be stored under them. */
 export const newDocumentId = (prefix: "cd" | "pd") => newLocalId(prefix);
 

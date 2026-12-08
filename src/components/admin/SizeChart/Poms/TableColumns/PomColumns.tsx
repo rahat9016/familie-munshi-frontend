@@ -3,7 +3,7 @@ import { Checkbox } from "@/src/components/ui/checkbox";
 import { ColumnDef } from "@/src/components/ui/data-table";
 import { IPom } from "@/src/types/sizeChart";
 import { Pencil, Trash2 } from "lucide-react";
-import Thumb from "../../shared/Thumb";
+import PreviewThumb from "@/src/components/shared/ImagePreviewModal/PreviewThumb";
 
 export interface PomRowActions {
   onActiveChange?: (item: IPom, active: boolean) => void;
@@ -34,9 +34,10 @@ export const GetPomColumns = ({
     accessorKey: "image",
     align: "center",
     cell: (value, row) => (
-      <Thumb
+      <PreviewThumb
         src={value as string | undefined}
         alt={`POM ${row.code}`}
+        title={`POM ${row.code}${row.description ? ` · ${row.description}` : ""}`}
         className="size-16"
       />
     ),

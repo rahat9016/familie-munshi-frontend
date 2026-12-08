@@ -18,6 +18,8 @@ import { MATERIAL_STATUSES, YARN_COUNT_UNITS } from "./data/materialOptions";
 import { useMaterials } from "./hooks/useMaterials";
 import { useMaterialTaxonomy } from "./hooks/useMaterialTaxonomy";
 import { StateBanner } from "../StyleWorkspace/shared/StatusPill";
+import ColoredMaterials from "./ColoredMaterials/ColoredMaterials";
+import MaterialSizes from "./MaterialSizes/MaterialSizes";
 import { IMaterial, MATERIAL_APPROVAL_STATES, MaterialFlag, MaterialTextField } from "./types";
 
 const DETAIL_TABS = ["Details", "Documents"] as const;
@@ -386,6 +388,7 @@ export default function MaterialDetailView({
       record={material}
       onText={handleText}
       onFlag={handleFlag}
+      dense
     />
   );
 
@@ -472,11 +475,13 @@ export default function MaterialDetailView({
 
       {activeTab === "Details" && (
         <div>
+          {/* Big picture on the left, compact field columns on the right. */}
           <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
-            <div className="lg:col-span-3">
+            <div className="lg:sticky lg:top-4 lg:col-span-5 xl:col-span-4">
               <ImageGalleryPanel
                 images={material.images}
                 alt={material.material}
+                previewClassName="h-80 lg:h-[28rem] xl:h-[32rem]"
                 onAdd={handleImageFiles}
                 onRemove={(index) => removeImage(materialId, index)}
                 onSetPrimary={(index) => setPrimaryImage(materialId, index)}
@@ -485,8 +490,8 @@ export default function MaterialDetailView({
 
             {/* Field columns — the sections below stay inside this column so
                 they line up under the fields, not under the image. */}
-            <div className="space-y-6 lg:col-span-9">
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <div className="space-y-5 lg:col-span-7 xl:col-span-8">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
                 {column(columnOne)}
                 {column(columnTwo)}
                 {column(columnThree)}
@@ -494,7 +499,7 @@ export default function MaterialDetailView({
 
               <section className="space-y-3">
                 <DetailSectionTitle>Material Details</DetailSectionTitle>
-                <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
                   {materialDetailColumns.map((rows, index) => (
                     <div key={index}>{column(rows)}</div>
                   ))}
@@ -503,13 +508,28 @@ export default function MaterialDetailView({
 
               <section className="space-y-3">
                 <DetailSectionTitle>Sustainability</DetailSectionTitle>
-                <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
                   {sustainabilityColumns.map((rows, index) => (
                     <div key={index}>{column(rows)}</div>
                   ))}
                 </div>
               </section>
             </div>
+          </div>
+
+          <div className="mt-6 space-y-4">
+            <ColoredMaterials
+              items={material.coloredMaterials}
+              onChange={(coloredMaterials) =>
+                updateMaterial(material.id, { coloredMaterials })
+              }
+            />
+            <MaterialSizes
+              items={material.materialSizes}
+              onChange={(materialSizes) =>
+                updateMaterial(material.id, { materialSizes })
+              }
+            />
           </div>
         </div>
       )}

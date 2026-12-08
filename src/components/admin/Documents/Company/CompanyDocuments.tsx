@@ -1,6 +1,7 @@
 "use client";
 
 import DeleteConfirmDialog from "@/src/components/shared/DeleteConfirmDialog";
+import ImagePreviewModal from "@/src/components/shared/ImagePreviewModal/ImagePreviewModal";
 import { ICompanyDocument } from "@/src/types/document";
 import { yupResolver } from "@hookform/resolvers/yup";
 import { useMemo, useState } from "react";
@@ -12,7 +13,8 @@ import {
   newDocumentId,
   useDocumentStore,
 } from "../hooks/useDocumentStore";
-import { downloadFileBody } from "../utils/documentUtils";
+import { useDocumentImagePreview } from "../hooks/useDocumentImagePreview";
+import { downloadDocument, openDocument } from "../utils/documentUtils";
 import CompanyDocumentFormModal from "./CompanyDocumentFormModal";
 import CompanyDocumentsTable from "./CompanyDocumentsTable";
 import { CompanyDocumentFormType, companyDocumentSchema } from "./Schema";
@@ -36,6 +38,7 @@ export default function CompanyDocumentsPage() {
   const [deleting, setDeleting] = useState<ICompanyDocument>();
   const [isPending, setIsPending] = useState(false);
   const [search, setSearch] = useState("");
+  const { previewProps, openPreview } = useDocumentImagePreview();
   const [filters, setFilters] = useState<CompanyDocumentFilters>({});
 
   const methods = useForm<CompanyDocumentFormType>({
@@ -97,7 +100,9 @@ export default function CompanyDocumentsPage() {
   );
 
   const columns = GetCompanyDocumentColumns({
-    onDownload: (item) => downloadFileBody(item.id, item.file),
+    onOpen: (item) => openDocument(item.id),
+    onDownload: (item) => downloadDocument(item),
+    onPreviewImage: openPreview,
     onEdit: openForm,
     onDelete: setDeleting,
     filters,
@@ -138,6 +143,8 @@ export default function CompanyDocumentsPage() {
           currentFileName={formState.item?.file?.name}
         />
       </FormProvider>
+
+      <ImagePreviewModal {...previewProps} size="large" />
 
       <DeleteConfirmDialog
         isOpen={!!deleting}

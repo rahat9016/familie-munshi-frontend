@@ -97,6 +97,8 @@ export interface IMeasurementRow {
   specialDescription: string;
   comment: string;
   aiConnect: boolean;
+  /** Nominated length for this row (from the range's Length picks), e.g. "32". */
+  length?: string;
   /** size name → measurement. */
   values: Record<string, string>;
 }

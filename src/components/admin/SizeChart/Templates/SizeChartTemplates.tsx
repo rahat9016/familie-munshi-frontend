@@ -1,7 +1,12 @@
 "use client";
 
 import DeleteConfirmDialog from "@/src/components/shared/DeleteConfirmDialog";
+import { PERMISSION } from "@/src/constants/auth/permissions";
+import { useGet } from "@/src/hooks/useGet";
+import { selectHasPermission } from "@/src/lib/redux/features/rbac/rbacSelectors";
+import { useAppSelector } from "@/src/lib/redux/hooks";
 import { DIVISIONS } from "@/src/types/sizeChart";
+import { IStyleCategory } from "@/src/types/styleCategory";
 import { yupResolver } from "@hookform/resolvers/yup";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -20,6 +25,10 @@ import TemplateFormModal from "./TemplateFormModal";
 import TemplatesTable from "./TemplatesTable";
 import { TemplateFormState, TemplateRow } from "./types";
 import {
+  TEMPLATE_CATEGORIES_ENDPOINT,
+  TEMPLATE_CATEGORIES_PARAMS,
+  TEMPLATE_CATEGORIES_QUERY_KEY,
+  toCategoryOptions,
   toFormValues,
   toNewTemplate,
   toTemplatePatch,
@@ -40,6 +49,25 @@ export default function SizeChartTemplatesPage() {
   const rangeOptions = useMemo(
     () => ranges.map((r) => ({ label: r.name, value: r.id })),
     [ranges]
+  );
+
+  // Every style category (all departments) for the Category picker.
+  const canViewCategories = useAppSelector(
+    selectHasPermission(PERMISSION.CATEGORY_VIEW)
+  );
+  const { data: categoriesRes } = useGet<IStyleCategory[]>(
+    TEMPLATE_CATEGORIES_ENDPOINT,
+    [TEMPLATE_CATEGORIES_QUERY_KEY, "list"],
+    TEMPLATE_CATEGORIES_PARAMS,
+    { enabled: canViewCategories && formState.open }
+  );
+  const categoryOptions = useMemo(
+    () =>
+      toCategoryOptions(
+        (categoriesRes?.data ?? []).map((c) => c.name),
+        templates
+      ),
+    [categoriesRes, templates]
   );
 
   const methods = useForm<TemplateFormType>({
@@ -95,7 +123,14 @@ export default function SizeChartTemplatesPage() {
       (t) =>
         (!division || t.division === division) &&
         (!q ||
-          [t.name, t.category, t.fit, t.sizeRangeName, t.gprDescription]
+          [
+            t.name,
+            t.category,
+            t.fit,
+            t.sizeRangeName,
+            t.gprDescription,
+            ...t.selectedSizes,
+          ]
             .join(" ")
             .toLowerCase()
             .includes(q))
@@ -158,6 +193,7 @@ export default function SizeChartTemplatesPage() {
           onSubmit={onSubmit}
           onCancel={closeForm}
           rangeOptions={rangeOptions}
+          categoryOptions={categoryOptions}
         />
       </FormProvider>
 

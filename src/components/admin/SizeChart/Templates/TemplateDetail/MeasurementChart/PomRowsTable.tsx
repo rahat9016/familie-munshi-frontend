@@ -15,6 +15,7 @@ import {
   ArrowUp,
   ChevronDown,
   Copy,
+  FileStack,
   LayoutTemplate,
   Minus,
   Plus,
@@ -57,11 +58,14 @@ export default function PomRowsTable({
   onAddFromChart,
 }: PomRowsTableProps) {
   const sizes = rangeColumns(range);
+  // Range with Length picks → per-row nominated length, right of AI-Connect.
+  const lengths = range?.selection.Length ?? [];
+  const hasLength = lengths.length > 0;
   const rows = template.rows;
   const base = range?.defaultSize ?? "";
   const grading = !!range?.grading;
   const pomCount = rows.filter((r) => r.kind === "pom").length;
-  const totalCols = 6 + sizes.length;
+  const totalCols = 6 + (hasLength ? 1 : 0) + sizes.length;
 
   const patch = (
     id: string,
@@ -148,23 +152,28 @@ export default function PomRowsTable({
               <th className="min-w-24 border border-light-dark px-3 py-2 text-left">
                 POM
               </th>
-              <th className="min-w-56 border border-light-dark px-3 py-2 text-left">
+              <th className="min-w-80 border border-light-dark px-3 py-2 text-left">
                 Description
               </th>
-              <th className="min-w-44 border border-light-dark px-3 py-2 text-left">
+              <th className="min-w-56 border border-light-dark px-3 py-2 text-left">
                 Special Description
               </th>
-              <th className="min-w-40 border border-light-dark px-3 py-2 text-left">
+              <th className="min-w-52 border border-light-dark px-3 py-2 text-left">
                 Comment
               </th>
-              <th className="w-24 border border-light-dark px-3 py-2 text-center">
+              <th className="w-20 border border-light-dark px-2 py-2 text-center">
                 AI-Connect
               </th>
+              {hasLength && (
+                <th className="w-20 border border-light-dark px-2 py-2 text-center text-secondary">
+                  Length
+                </th>
+              )}
               {sizes.map((s) => (
                 <th
                   key={s}
                   className={cn(
-                    "min-w-16 border border-light-dark px-2 py-2 text-center",
+                    "w-12 min-w-12 border border-light-dark px-0.5 py-2 text-center",
                     s === base && "bg-secondary/80 text-white"
                   )}
                 >
@@ -228,9 +237,10 @@ export default function PomRowsTable({
                   </td>
                   <td className="border border-light-dark p-1">
                     <InlineTextCell
+                      multiline
                       value={row.description}
                       ariaLabel="Description"
-                      maxLength={200}
+                      maxLength={300}
                       onCommit={(v) =>
                         patch(row.id, () => ({ description: v }))
                       }
@@ -238,9 +248,10 @@ export default function PomRowsTable({
                   </td>
                   <td className="border border-light-dark p-1">
                     <InlineTextCell
+                      multiline
                       value={row.specialDescription}
                       ariaLabel="Special description"
-                      maxLength={200}
+                      maxLength={500}
                       onCommit={(v) =>
                         patch(row.id, () => ({ specialDescription: v }))
                       }
@@ -248,9 +259,10 @@ export default function PomRowsTable({
                   </td>
                   <td className="border border-light-dark p-1">
                     <InlineTextCell
+                      multiline
                       value={row.comment}
                       ariaLabel="Comment"
-                      maxLength={200}
+                      maxLength={500}
                       onCommit={(v) => patch(row.id, () => ({ comment: v }))}
                     />
                   </td>
@@ -263,17 +275,46 @@ export default function PomRowsTable({
                       }
                     />
                   </td>
+                  {hasLength && (
+                    <td className="border border-light-dark p-1 text-center">
+                      <select
+                        value={row.length ?? ""}
+                        aria-label={`${row.pomCode || "Row"} length`}
+                        onChange={(e) =>
+                          patch(row.id, () => ({
+                            length: e.target.value || undefined,
+                          }))
+                        }
+                        className={cn(
+                          "h-8 w-full cursor-pointer rounded-md border border-transparent bg-transparent px-1 text-center text-sm font-semibold outline-none hover:border-light-dark focus:border-primary focus:ring-2 focus:ring-primary/15",
+                          row.length ? "text-secondary" : "text-secondary-gary/60"
+                        )}
+                      >
+                        <option value="">—</option>
+                        {lengths.map((l) => (
+                          <option key={l} value={l}>
+                            {l}
+                          </option>
+                        ))}
+                        {/* Keep a length the range no longer offers visible. */}
+                        {row.length && !lengths.includes(row.length) && (
+                          <option value={row.length}>{row.length}</option>
+                        )}
+                      </select>
+                    </td>
+                  )}
                   {sizes.map((s) => (
                     <td
                       key={s}
                       className={cn(
-                        "border border-light-dark p-1",
+                        "border border-light-dark p-0.5",
                         s === base ? "bg-secondary/10" : "bg-amber-50/60"
                       )}
                     >
                       <InlineTextCell
                         numeric
                         align="center"
+                        className="px-0.5"
                         placeholder=""
                         maxLength={10}
                         ariaLabel={`${row.pomCode || "Row"} ${s}`}
@@ -319,12 +360,22 @@ export default function PomRowsTable({
                 <ChevronDown className="size-4" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-52 bg-white">
+            <DropdownMenuContent align="start" className="w-64 bg-white">
               <DropdownMenuItem onSelect={onAddFromPom} className="gap-2">
                 <Shapes className="size-4" /> New from POM
               </DropdownMenuItem>
-              <DropdownMenuItem onSelect={onAddFromChart} className="gap-2">
+              <DropdownMenuItem
+                onSelect={() => onAddFromChart("chart")}
+                className="gap-2"
+              >
+                <FileStack className="size-4" /> New from Size Chart
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={() => onAddFromChart("template")}
+                className="gap-2"
+              >
                 <LayoutTemplate className="size-4" /> New from Size Chart
+                Template
               </DropdownMenuItem>
               <DropdownMenuItem
                 onSelect={() => add("divider")}

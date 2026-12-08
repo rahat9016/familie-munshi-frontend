@@ -26,6 +26,7 @@ import {
   CERTIFICATE_WIDTH,
   certificateThumbnail,
   drawCertificate,
+  loadCertificateAssets,
 } from "./utils/drawCertificate";
 
 /**
@@ -50,7 +51,8 @@ export default function GenerateCertificatePage() {
     setIsPending(true);
     try {
       const canvas = document.createElement("canvas");
-      drawCertificate(canvas, toCertificateContent(data, certificateNo));
+      const assets = await loadCertificateAssets(data.signature);
+      drawCertificate(canvas, toCertificateContent(data, certificateNo), assets);
 
       const { jsPDF } = await import("jspdf");
       const pdf = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });

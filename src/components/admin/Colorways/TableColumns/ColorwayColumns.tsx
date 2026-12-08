@@ -5,6 +5,7 @@ import { cn } from "@/src/lib/utils";
 import {
   ColorwayFlag,
   getColorwayCover,
+  getColorwayDisplayCode,
   IColorway,
 } from "@/src/types/colorway";
 import { Eye, Pencil, Trash2, ZoomIn } from "lucide-react";
@@ -29,7 +30,7 @@ function TextCell({
 }) {
   return (
     <span
-      className={cn("block whitespace-pre-line break-words text-sm", className)}
+      className={cn("block whitespace-pre-line wrap-break-word text-sm", className)}
     >
       {value || "—"}
     </span>
@@ -77,7 +78,7 @@ function ImageCell({
           type="button"
           onClick={() => onPreview(row)}
           title="Click to preview"
-          aria-label={`Preview images of ${row.code}`}
+          aria-label={`Preview images of ${getColorwayDisplayCode(row)}`}
           className="group absolute inset-0 cursor-zoom-in overflow-hidden"
         >
           {image}
@@ -117,13 +118,14 @@ export const GetColorwayColumns = ({
   {
     header: "Code",
     accessorKey: "code",
+    wrap: true,
     cell: (_value, row) => (
       <Link
         href={colorwayRoute(row.id)}
-        className="font-medium text-primary underline-offset-2 hover:underline"
-        title="Open colorway details"
+        className="block max-w-40 font-medium text-primary underline-offset-2 wrap-break-word hover:underline"
+        title={`Open colorway details (${row.code})`}
       >
-        {row.code}
+        {getColorwayDisplayCode(row)}
       </Link>
     ),
   },
@@ -183,7 +185,10 @@ export const GetColorwayColumns = ({
       </>
     ),
     accessorKey: "colorStandard",
-    cell: (_value, row) => <TextCell value={row.colorStandard} />,
+    wrap: true,
+    cell: (_value, row) => (
+      <TextCell value={row.colorStandard} className="max-w-32" />
+    ),
   },
   {
     header: (
@@ -230,7 +235,7 @@ export const GetColorwayColumns = ({
     align: "right",
     cell: (_value, row) => (
       <RowActionsMenu
-        label={`Actions for ${row.code}`}
+        label={`Actions for ${getColorwayDisplayCode(row)}`}
         actions={[
           {
             key: "view",

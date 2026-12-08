@@ -3,7 +3,7 @@ import {
   CompanyDocumentType,
   ICompanyDocument,
 } from "@/src/types/document";
-import { isImageFile, saveFileBody, toThumbnail } from "../../utils/documentUtils";
+import { saveDocumentImage, saveFileBody } from "../../utils/documentUtils";
 import { CompanyDocumentFormType } from "../Schema";
 import { CompanyDocumentFilterField, CompanyDocumentFilters } from "../types";
 
@@ -28,16 +28,14 @@ export const toCompanyDocument = async (
   existing?: ICompanyDocument
 ): Promise<Omit<ICompanyDocument, "createdAt">> => {
   const file = data.file ? await saveFileBody(id, data.file) : existing?.file;
-  const image =
-    data.image ||
-    (data.file && isImageFile(data.file) ? await toThumbnail(data.file) : "");
+  const image = await saveDocumentImage(id, data.image, data.file, existing?.image);
   return {
     id,
     name: data.name.trim(),
     documentType: data.documentType as CompanyDocumentType,
     description: data.description.trim(),
     file,
-    image: image || undefined,
+    image,
   };
 };
 

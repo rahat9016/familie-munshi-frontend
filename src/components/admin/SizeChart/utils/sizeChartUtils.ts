@@ -97,11 +97,16 @@ export const sortByMaster = (
 export const rangeColumns = (range?: ISizeRange | null) =>
   range?.selection.Size.length ? range.selection.Size : [];
 
-export const rangeSizesLabel = (range?: ISizeRange | null) => {
-  if (!range) return "";
-  if (range.approvedSizes.length) return range.approvedSizes.join(", ");
-  return range.selection.Size.join(", ");
+/** Every size a range offers: approved sizes, else the picked sizes. */
+export const rangeSizes = (range?: ISizeRange | null): string[] => {
+  if (!range) return [];
+  return range.approvedSizes.length
+    ? range.approvedSizes
+    : range.selection.Size;
 };
+
+export const rangeSizesLabel = (range?: ISizeRange | null) =>
+  rangeSizes(range).join(", ");
 
 /**
  * New picks for one dimension → range patch. Cells that already existed

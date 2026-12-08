@@ -11,7 +11,7 @@ import {
   sizeChartActions,
   useSizeChartStore,
 } from "../../hooks/useSizeChartStore";
-import Thumb from "../../shared/Thumb";
+import PreviewThumb from "@/src/components/shared/ImagePreviewModal/PreviewThumb";
 import {
   allCellKeys,
   applySelection,
@@ -114,7 +114,12 @@ export default function SizeRangeDetailPage({ rangeId }: { rangeId: string }) {
           >
             <ArrowLeft className="size-4" />
           </Link>
-          <Thumb src={range.image} alt={range.name} className="size-12" />
+          <PreviewThumb
+            src={range.image}
+            alt={range.name}
+            title={`Size Range · ${range.name}`}
+            className="size-12"
+          />
           <div className="min-w-0">
             <p className="text-xs font-medium uppercase tracking-wide text-secondary-gary">
               Size Range

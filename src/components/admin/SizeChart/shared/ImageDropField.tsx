@@ -11,6 +11,8 @@ interface ImageDropFieldProps {
   name: string;
   hint?: string;
   className?: string;
+  /** Longest edge kept, px. Bigger = sharper zoom, but more local storage. */
+  maxSide?: number;
 }
 
 /** Click / drop an image → stored as a downscaled data URL. */
@@ -18,6 +20,7 @@ export default function ImageDropField({
   name,
   hint = "PNG, JPG or WEBP · up to 5 MB",
   className,
+  maxSide,
 }: ImageDropFieldProps) {
   const { control } = useFormContext();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -32,7 +35,7 @@ export default function ImageDropField({
         const read = (file?: File) => {
           if (!file) return;
           setIsReading(true);
-          readImageFile(file)
+          readImageFile(file, maxSide)
             .then(field.onChange)
             .catch((e: Error) => toast.error(e.message))
             .finally(() => setIsReading(false));

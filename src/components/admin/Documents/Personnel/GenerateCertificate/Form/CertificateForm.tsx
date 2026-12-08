@@ -10,6 +10,7 @@ import { useFormContext } from "react-hook-form";
 import { CertificateFormType } from "../Schema";
 import { CertificateFormProps } from "../types";
 import { CERTIFICATE_TYPE_OPTIONS } from "../utils/certificateFormData";
+import CertificateSignatureField from "./CertificateSignatureField";
 
 const LABEL = "text-sm";
 
@@ -76,6 +77,11 @@ export default function CertificateForm({
             placeholder="e.g. Head of Product Development"
           />
         </div>
+      </div>
+
+      <div>
+        <InputLabel label="Signature Image" className={LABEL} />
+        <CertificateSignatureField />
       </div>
 
       <div className="flex items-center justify-end gap-3 pt-2">

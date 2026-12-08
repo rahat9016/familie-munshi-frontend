@@ -24,8 +24,10 @@ export default function ImagePreviewModal({
   initialIndex = 0,
   title = "Image Preview",
   alt = "Image",
+  size = "default",
   onClose,
 }: ImagePreviewModalProps) {
+  const large = size === "large";
   const [index, setIndex] = useState(initialIndex);
   const [zoomed, setZoomed] = useState(false);
   const [origin, setOrigin] = useState("50% 50%");
@@ -67,7 +69,10 @@ export default function ImagePreviewModal({
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent
-        className="bg-white sm:max-w-5xl max-h-[95vh]"
+        className={cn(
+          "bg-white max-h-[95vh]",
+          large ? "sm:max-w-[min(94vw,1600px)]" : "sm:max-w-5xl"
+        )}
         onKeyDown={onKeyDown}
       >
         <DialogHeader>
@@ -80,7 +85,12 @@ export default function ImagePreviewModal({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="relative flex h-[60vh] items-center justify-center overflow-hidden rounded-md bg-light">
+        <div
+          className={cn(
+            "relative flex items-center justify-center overflow-hidden rounded-md bg-light",
+            large ? "h-[78vh]" : "h-[60vh]"
+          )}
+        >
           {current ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img

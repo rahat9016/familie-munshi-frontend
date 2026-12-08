@@ -5,9 +5,9 @@ import { useRef, useState } from "react";
 import { Controller, useFormContext } from "react-hook-form";
 import { toast } from "react-toastify";
 import Thumb from "../../SizeChart/shared/Thumb";
-import { toThumbnail } from "../utils/documentUtils";
+import { toFullImage } from "../utils/documentUtils";
 
-/** Optional `image` preview (thumbnail data URL). Image files get one automatically. */
+/** Optional `image` preview (full-size data URL until saved). Image files get one automatically. */
 export default function DocumentImageField() {
   const { control } = useFormContext<{ image: string }>();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -51,7 +51,7 @@ export default function DocumentImageField() {
               if (!file) return;
               setReading(true);
               try {
-                field.onChange(await toThumbnail(file));
+                field.onChange(await toFullImage(file));
               } catch (err) {
                 toast.error((err as Error).message);
               } finally {

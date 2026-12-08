@@ -20,6 +20,8 @@ export const certificateSchema = Yup.object({
     .required("Signatory is required")
     .max(50, "At most 50 characters"),
   designation: Yup.string().trim().max(50, "At most 50 characters").default(""),
+  /** Optional uploaded signature image (data URL). */
+  signature: Yup.string().default(""),
   organization: Yup.string()
     .trim()
     .required("Organization is required")

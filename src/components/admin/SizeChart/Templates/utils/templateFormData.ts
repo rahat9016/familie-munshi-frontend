@@ -6,9 +6,37 @@ import {
   TEMPLATE_STATUSES,
   TemplateStatus,
 } from "@/src/types/sizeChart";
-import { rangeSizesLabel } from "../../utils/sizeChartUtils";
+import { CATEGORY_OPTIONS } from "../../data/mockSizeChartData";
+import { rangeSizes } from "../../utils/sizeChartUtils";
 import { TemplateFormType } from "../Schema";
 import { TemplateRow } from "../types";
+
+/** GET /categories (style categories of every department) for the picker. */
+export const TEMPLATE_CATEGORIES_ENDPOINT = "/categories";
+export const TEMPLATE_CATEGORIES_QUERY_KEY = "style-categories";
+/** API max page size — enough to list every category in one request. */
+export const TEMPLATE_CATEGORIES_PARAMS = { page: 1, size: 100 };
+
+/**
+ * Category picker: API categories + built-in defaults + categories already
+ * used by templates — de-duplicated by name (case-insensitive), A→Z.
+ */
+export const toCategoryOptions = (
+  apiNames: string[],
+  templates: ISizeChartTemplate[]
+) => {
+  const byKey = new Map<string, string>();
+  [...apiNames, ...CATEGORY_OPTIONS, ...templates.map((t) => t.category)]
+    .map((name) => name?.trim())
+    .filter(Boolean)
+    .forEach((name) => {
+      const key = name.toLowerCase();
+      if (!byKey.has(key)) byKey.set(key, name);
+    });
+  return [...byKey.values()]
+    .sort((a, b) => a.localeCompare(b))
+    .map((name) => ({ label: name, value: name }));
+};
 
 export const DIVISION_OPTIONS = DIVISIONS.map((d) => ({ label: d, value: d }));
 export const STATUS_OPTIONS = TEMPLATE_STATUSES.map((s) => ({
@@ -92,7 +120,7 @@ export const toTemplateRows = (
     return {
       ...t,
       sizeRangeName: range?.name ?? "",
-      selectedSizes: rangeSizesLabel(range),
+      selectedSizes: rangeSizes(range),
       defaultSize: range?.defaultSize ?? "",
     };
   });

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
+import { IColoredMaterial, IMaterialSize } from "@/src/types/material";
 import { normalizeGalleryImages } from "@/src/utils/galleryImage";
 import { deleteImage } from "@/src/utils/imageStore";
 import { classCode, MATERIAL_TYPE_CODES } from "../data/materialHierarchy";
@@ -116,6 +117,8 @@ const createBlankDetails = () => ({
   percentOthers: "",
   percentRecycled: "",
   documents: [] as IMaterialDocument[],
+  coloredMaterials: [] as IColoredMaterial[],
+  materialSizes: [] as IMaterialSize[],
 });
 
 const getDefaultMaterials = (): IMaterial[] => {
@@ -226,6 +229,10 @@ const normalize = (item: Partial<IMaterial>): IMaterial => ({
   ...item,
   id: item.id ?? generateId(),
   documents: Array.isArray(item.documents) ? item.documents : [],
+  coloredMaterials: Array.isArray(item.coloredMaterials)
+    ? item.coloredMaterials
+    : [],
+  materialSizes: Array.isArray(item.materialSizes) ? item.materialSizes : [],
   images: normalizeGalleryImages(item.images, item.image),
 });
 

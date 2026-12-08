@@ -1,28 +1,24 @@
 import { IStoredFile } from "@/src/types/document";
-import { FileText } from "lucide-react";
-import Thumb from "../../SizeChart/shared/Thumb";
+import { Download, ExternalLink, ImageIcon, ZoomIn } from "lucide-react";
 import { fileSizeLabel } from "../utils/documentUtils";
 
-/** Clickable name — downloads the stored file. */
-export function DocumentLinkCell({
-  label,
-  onClick,
-}: {
-  label: string;
-  onClick?: () => void;
-}) {
+/** Document name — a real link that opens the reader in a new tab. */
+export function DocumentLinkCell({ label, href }: { label: string; href: string }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      title={label}
-      className="max-w-64 truncate text-left text-sm text-primary hover:underline"
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={`Open "${label}" in a new tab`}
+      className="group inline-flex max-w-72 items-start gap-1.5 text-left text-sm text-primary hover:underline"
     >
-      {label}
-    </button>
+      <span className="wrap-break-word whitespace-normal">{label}</span>
+      <ExternalLink className="mt-0.5 size-3.5 shrink-0 opacity-60 transition-opacity group-hover:opacity-100" />
+    </a>
   );
 }
 
+/** Clickable file chip — the only place that downloads the file. */
 export function DocumentFileCell({
   file,
   onClick,
@@ -36,12 +32,14 @@ export function DocumentFileCell({
     <button
       type="button"
       onClick={onClick}
-      title={file.name}
-      className="flex max-w-64 items-center gap-2 text-left text-sm text-primary hover:underline"
+      title={`Download "${file.name}"`}
+      className="group flex max-w-60 flex-col items-start gap-1 text-left text-sm text-primary"
     >
-      <FileText className="size-4 shrink-0" />
-      <span className="truncate">{file.name}</span>
-      <span className="shrink-0 rounded bg-light px-1.5 py-0.5 text-[10px] font-semibold text-secondary no-underline">
+      <span className="flex items-start gap-2 group-hover:underline">
+        <Download className="mt-0.5 size-4 shrink-0" />
+        <span className="wrap-break-word whitespace-normal">{file.name}</span>
+      </span>
+      <span className="ml-6 rounded bg-light px-1.5 py-0.5 text-[10px] font-semibold text-secondary">
         {file.type}
         {size && ` · ${size}`}
       </span>
@@ -49,6 +47,48 @@ export function DocumentFileCell({
   );
 }
 
-export function DocumentImageCell({ src, alt }: { src?: string; alt: string }) {
-  return <Thumb src={src} alt={alt} className="size-12" />;
+/** Big thumbnail; click → large popup. */
+export function DocumentImageCell({
+  src,
+  alt,
+  onClick,
+}: {
+  src?: string;
+  alt: string;
+  onClick?: () => void;
+}) {
+  const frame =
+    "relative inline-flex h-28 w-36 shrink-0 items-center justify-center overflow-hidden rounded-md border border-light-dark bg-light";
+
+  if (!src)
+    return (
+      <span className={frame}>
+        <ImageIcon className="size-8 text-secondary-gary/50" />
+      </span>
+    );
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title="Click to view full image"
+      aria-label={`View image of ${alt}`}
+      className={`group cursor-zoom-in ${frame}`}
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={src} alt={alt} className="size-full object-contain" />
+      <span className="absolute inset-0 flex items-center justify-center bg-black/0 opacity-0 transition-all group-hover:bg-black/30 group-hover:opacity-100">
+        <ZoomIn className="size-7 text-white" />
+      </span>
+    </button>
+  );
+}
+
+/** Long text wraps onto as many lines as it needs. */
+export function DocumentTextCell({ value }: { value?: string }) {
+  return (
+    <span className="block min-w-48 max-w-96 whitespace-pre-line wrap-break-word text-sm text-secondary-gary">
+      {value || "—"}
+    </span>
+  );
 }

@@ -3,7 +3,7 @@ import {
   PersonnelDocumentType,
   IPersonnelDocument,
 } from "@/src/types/document";
-import { isImageFile, saveFileBody, toThumbnail } from "../../../utils/documentUtils";
+import { saveDocumentImage, saveFileBody } from "../../../utils/documentUtils";
 import { PersonnelDocumentFormType } from "../Schema";
 import { PersonnelDocumentFilterField, PersonnelDocumentFilters } from "../types";
 
@@ -29,9 +29,7 @@ export const toPersonnelDocument = async (
   existing?: IPersonnelDocument
 ): Promise<Omit<IPersonnelDocument, "createdAt">> => {
   const file = data.file ? await saveFileBody(id, data.file) : existing?.file;
-  const image =
-    data.image ||
-    (data.file && isImageFile(data.file) ? await toThumbnail(data.file) : "");
+  const image = await saveDocumentImage(id, data.image, data.file, existing?.image);
   return {
     id,
     name: data.name.trim(),
@@ -40,7 +38,7 @@ export const toPersonnelDocument = async (
     documentType: data.documentType as PersonnelDocumentType,
     description: data.description.trim(),
     file,
-    image: image || undefined,
+    image,
   };
 };
 

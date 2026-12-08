@@ -8,7 +8,7 @@ import InputLabel from "@/src/components/shared/InputLabel";
 import SubmitButton from "@/src/components/shared/SubmitButton";
 import { Button } from "@/src/components/ui/button";
 import { useFormContext } from "react-hook-form";
-import { CATEGORY_OPTIONS, FIT_OPTIONS } from "../../data/mockSizeChartData";
+import { FIT_OPTIONS } from "../../data/mockSizeChartData";
 import ImageDropField from "../../shared/ImageDropField";
 import { TemplateFormType } from "../Schema";
 import { TemplateFormProps } from "../types";
@@ -22,6 +22,7 @@ export default function TemplateForm({
   onSubmit,
   onCancel,
   rangeOptions,
+  categoryOptions,
   isPending = false,
 }: TemplateFormProps) {
   const methods = useFormContext<TemplateFormType>();
@@ -46,8 +47,9 @@ export default function TemplateForm({
             <InputLabel label="Category" required />
             <ControlledSearchableSelectField
               name="category"
-              options={CATEGORY_OPTIONS}
+              options={categoryOptions}
               placeholder="Select category"
+              emptyMessage="No category found."
             />
           </div>
           <div>

@@ -1,3 +1,4 @@
+import { IColoredMaterial, IMaterialSize } from "@/src/types/material";
 import { IGalleryImage } from "@/src/utils/galleryImage";
 
 export type IMaterialImage = IGalleryImage;
@@ -96,6 +97,10 @@ export interface IMaterial {
   percentOthers: string;
   percentRecycled: string;
   documents: IMaterialDocument[];
+  /** Colour versions of this material (detail page → Colored Materials). */
+  coloredMaterials: IColoredMaterial[];
+  /** Sizes the material comes in (detail page → Sizes). */
+  materialSizes: IMaterialSize[];
 
   actions?: string;
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import ImagePreviewModal from "@/src/components/shared/ImagePreviewModal/ImagePreviewModal";
 import { ImagePlus, Loader2, Trash2, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "react-toastify";
@@ -19,6 +20,7 @@ function ImageSlot({
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  const [previewing, setPreviewing] = useState(false);
 
   const read = (file?: File) => {
     if (!file) return;
@@ -56,7 +58,8 @@ function ImageSlot({
       </figcaption>
       <button
         type="button"
-        onClick={() => !src && inputRef.current?.click()}
+        onClick={() => (src ? setPreviewing(true) : inputRef.current?.click())}
+        title={src ? "Click to view full image" : undefined}
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => {
           e.preventDefault();
@@ -64,7 +67,7 @@ function ImageSlot({
         }}
         className={`flex items-center justify-center overflow-hidden rounded-lg border ${
           src
-            ? "cursor-default border-light-dark bg-white"
+            ? "cursor-zoom-in border-light-dark bg-white"
             : "border-dashed border-light-dark bg-light/50 text-secondary-gary hover:border-primary/50 hover:text-primary"
         } ${large ? "h-64" : "h-64 sm:h-40"}`}
       >
@@ -84,6 +87,15 @@ function ImageSlot({
           </span>
         )}
       </button>
+      {src && (
+        <ImagePreviewModal
+          open={previewing}
+          images={[{ id: label, url: src }]}
+          title={label}
+          alt={label}
+          onClose={() => setPreviewing(false)}
+        />
+      )}
       <input
         ref={inputRef}
         type="file"

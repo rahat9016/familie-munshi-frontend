@@ -24,8 +24,11 @@ export interface PomRowsTableProps {
   range?: ISizeRange;
   onRowsChange: (rows: IMeasurementRow[]) => void;
   onAddFromPom: () => void;
-  onAddFromChart: () => void;
+  /** "chart" = approved size charts, "template" = every template. */
+  onAddFromChart: (source: ChartSource) => void;
 }
+
+export type ChartSource = "chart" | "template";
 
 export interface AddFromPomModalProps {
   isOpen: boolean;
@@ -37,9 +40,11 @@ export interface AddFromPomModalProps {
 }
 
 export interface AddFromChartModalProps {
-  isOpen: boolean;
+  /** Which list is open; undefined = closed. */
+  source?: ChartSource;
   templates: ISizeChartTemplate[];
-  onAdd: (source: ISizeChartTemplate) => void;
+  /** Adds only the rows ticked inside the picked chart / template. */
+  onAdd: (source: ISizeChartTemplate, rows: IMeasurementRow[]) => void;
   onClose: () => void;
 }
 

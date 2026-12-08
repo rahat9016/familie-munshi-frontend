@@ -9,7 +9,7 @@ import { PERMISSION } from "@/src/constants/auth/permissions";
 import { useGet } from "@/src/hooks/useGet";
 import { selectHasPermission } from "@/src/lib/redux/features/rbac/rbacSelectors";
 import { useAppSelector } from "@/src/lib/redux/hooks";
-import { IColorway } from "@/src/types/colorway";
+import { getColorwayDisplayCode, IColorway } from "@/src/types/colorway";
 import { getApiErrorMessage } from "@/src/utils/apiError";
 import { ArrowLeft, Palette, Pencil } from "lucide-react";
 import Link from "next/link";
@@ -166,7 +166,13 @@ export default function ColorwayDetail({ colorwayId }: ColorwayDetailProps) {
     text(label, value ? "Yes" : "No");
 
   const columnOne: ColorwayDetailRow[] = [
-    { kind: "readonly", label: "Code", value: colorway.code, emphasis: true },
+    {
+      kind: "readonly",
+      label: "Code",
+      value: getColorwayDisplayCode(colorway),
+      emphasis: true,
+    },
+    text("System Code", colorway.code),
     text("Color Marketing Name", colorway.marketingName),
     text("Colorway", colorway.name),
     text("Color Specification", colorway.colorSpecification),
@@ -201,7 +207,7 @@ export default function ColorwayDetail({ colorwayId }: ColorwayDetailProps) {
       <div className="rounded-lg border border-light-dark bg-white px-5 py-4 shadow-sm">
         <TableTopBarHeader
           icon={<Palette />}
-          currentLabel={colorway.code}
+          currentLabel={getColorwayDisplayCode(colorway)}
           title={
             <span className="flex items-center gap-3">
               <span

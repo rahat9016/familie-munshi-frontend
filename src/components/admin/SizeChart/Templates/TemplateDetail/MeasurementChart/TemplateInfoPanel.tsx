@@ -17,7 +17,7 @@ import {
 import Link from "next/link";
 import { ReactNode, useState } from "react";
 import InlineTextCell from "../../../shared/InlineTextCell";
-import { rangeSizesLabel, sizeRangeRoute } from "../../../utils/sizeChartUtils";
+import { rangeSizes, sizeRangeRoute } from "../../../utils/sizeChartUtils";
 import { STATUS_BADGE } from "../../utils/templateFormData";
 import { TemplateInfoPanelProps } from "../types";
 
@@ -114,7 +114,20 @@ export default function TemplateInfoPanel({
           )}
         </Row>
         <Row label="Selected Sizes">
-          <ReadOnly>{rangeSizesLabel(range)}</ReadOnly>
+          {rangeSizes(range).length ? (
+            <span className="flex flex-wrap gap-1 px-2 py-1.5">
+              {rangeSizes(range).map((size) => (
+                <span
+                  key={size}
+                  className="rounded border border-light-dark bg-white px-1.5 py-0.5 text-xs font-medium text-secondary"
+                >
+                  {size}
+                </span>
+              ))}
+            </span>
+          ) : (
+            <ReadOnly>—</ReadOnly>
+          )}
         </Row>
         <Row label="Base Size">
           <ReadOnly>

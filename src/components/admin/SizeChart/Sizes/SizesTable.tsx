@@ -33,6 +33,7 @@ const SizesTable = <T,>({
     onSearchChange={handleSearchChange}
     searchPlaceholder="Search size or size type..."
     isShowStatus={false}
+    showColumnFilters
     createTitle={createTitle}
     IsCreate={showCreateButton}
     setIsModalOpen={setIsModalOpen}

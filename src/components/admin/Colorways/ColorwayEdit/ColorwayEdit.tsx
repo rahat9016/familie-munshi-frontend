@@ -5,7 +5,7 @@ import { useGet } from "@/src/hooks/useGet";
 import { usePatch } from "@/src/hooks/usePatch";
 import { usePost } from "@/src/hooks/usePost";
 import { usePut } from "@/src/hooks/usePut";
-import { IColorway } from "@/src/types/colorway";
+import { getColorwayDisplayCode, IColorway } from "@/src/types/colorway";
 import { IGenericErrorResponse } from "@/src/types/common/common";
 import { getApiErrorMessage, getApiFieldErrors } from "@/src/utils/apiError";
 import { yupResolver } from "@hookform/resolvers/yup";
@@ -88,7 +88,7 @@ export default function ColorwayEdit({ colorway, onClose }: ColorwayEditProps) {
       data: payload as Record<string, unknown>,
     })
       .then(() => {
-        toast.success(`Colorway ${colorway.code} updated`);
+        toast.success(`Colorway ${getColorwayDisplayCode(colorway)} updated`);
         onClose();
       })
       .catch((err) => {

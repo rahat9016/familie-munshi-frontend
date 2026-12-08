@@ -39,6 +39,8 @@ interface FieldProps<T, TText extends string, TFlag extends string> {
     value: string
   ) => boolean | void | Promise<boolean | void>;
   onFlag?: (field: TFlag, value: boolean) => void;
+  /** Tighter rows and a narrower label column (more fields per screen). */
+  dense?: boolean;
 }
 
 function FieldRow<T, TText extends string, TFlag extends string>({
@@ -46,21 +48,34 @@ function FieldRow<T, TText extends string, TFlag extends string>({
   record,
   onText,
   onFlag,
+  dense = false,
 }: FieldProps<T, TText, TFlag>) {
   const read = (field: string) => (record as Record<string, unknown>)[field];
   const value =
     row.kind === "readonly" ? row.value : String(read(row.field) ?? "");
 
   return (
-    <div className="grid grid-cols-[minmax(7.5rem,45%)_1fr] items-start gap-2 border-b border-light-dark bg-white px-3 py-2 last:border-b-0">
-      <span className="text-xs font-semibold text-secondary-dark">
+    <div
+      className={cn(
+        "grid items-start border-b border-light-dark bg-white last:border-b-0",
+        dense
+          ? "grid-cols-[minmax(6.5rem,42%)_1fr] gap-1.5 px-2.5 py-1"
+          : "grid-cols-[minmax(7.5rem,45%)_1fr] gap-2 px-3 py-2"
+      )}
+    >
+      <span
+        className={cn(
+          "font-semibold text-secondary-dark",
+          dense ? "text-[11px] leading-5" : "text-xs"
+        )}
+      >
         {row.label}
       </span>
 
       {row.kind === "readonly" && (
         <span
           className={cn(
-            "text-sm break-words",
+            "text-sm wrap-break-word",
             row.emphasis
               ? "font-semibold text-secondary-dark"
               : "text-secondary-gary"
@@ -147,6 +162,7 @@ export function DetailFieldColumn<
   record,
   onText,
   onFlag,
+  dense,
 }: {
   rows: DetailRow<TText, TFlag>[];
 } & Omit<FieldProps<T, TText, TFlag>, "row">) {
@@ -159,6 +175,7 @@ export function DetailFieldColumn<
           record={record}
           onText={onText}
           onFlag={onFlag}
+          dense={dense}
         />
       ))}
     </div>

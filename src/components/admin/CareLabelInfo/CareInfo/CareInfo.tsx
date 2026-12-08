@@ -2,7 +2,13 @@
 
 import InlineTextCell from "@/src/components/admin/SizeChart/shared/InlineTextCell";
 import DeleteConfirmDialog from "@/src/components/shared/DeleteConfirmDialog";
-import { CARE_TYPES, ICareLabel } from "@/src/types/careLabel";
+import PreviewThumb from "@/src/components/shared/ImagePreviewModal/PreviewThumb";
+import {
+  CARE_TYPES,
+  careLabelLanguages,
+  EXTRA_CARE_LANGUAGES,
+  ICareLabel,
+} from "@/src/types/careLabel";
 import { yupResolver } from "@hookform/resolvers/yup";
 import { ChevronDown, ChevronRight, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -30,8 +36,35 @@ export default function CareInfoPage() {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return labels.filter((l) => !q || `${l.name} ${l.german} ${l.code}`.toLowerCase().includes(q));
+    return labels.filter(
+      (l) =>
+        !q ||
+        `${l.name} ${l.german} ${l.english} ${l.code} ${Object.values(l.translations ?? {}).join(" ")}`
+          .toLowerCase()
+          .includes(q)
+    );
   }, [labels, search]);
+
+  // German + English always; other languages once any label uses them.
+  const extraLanguages = useMemo(
+    () =>
+      EXTRA_CARE_LANGUAGES.filter((lang) =>
+        labels.some((l) => careLabelLanguages(l).includes(lang))
+      ),
+    [labels]
+  );
+  const headers = [
+    "Care Label",
+    "Image",
+    "Care Type",
+    "Type",
+    "Purpose",
+    "Code",
+    "German",
+    "English",
+    ...extraLanguages,
+    "",
+  ];
 
   const openForm = (item?: ICareLabel) => {
     methods.reset(toFormValues(item));
@@ -77,7 +110,7 @@ export default function CareInfoPage() {
       <div className="overflow-x-auto">
         <table className="w-full min-w-[56rem] border-collapse">
           <thead className="bg-[#E3E8F2]">
-            <tr>{["Care Label", "Image", "Care Type", "Type", "Purpose", "Code", "German", "English", ""].map((h) => <th key={h} className={TH}>{h}</th>)}</tr>
+            <tr>{headers.map((h) => <th key={h} className={TH}>{h}</th>)}</tr>
           </thead>
           <tbody>
             {CARE_TYPES.map((type) => {
@@ -85,7 +118,7 @@ export default function CareInfoPage() {
               const isOpen = open.has(type) || !!search;
               return [
                 <tr key={type} className="bg-light/60">
-                  <td colSpan={9} className="px-3 py-1.5">
+                  <td colSpan={headers.length} className="px-3 py-1.5">
                     <button type="button" onClick={() => toggle(type)} className="flex items-center gap-1 text-xs font-semibold text-secondary">
                       {isOpen ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />} {type} ({rows.length})
                     </button>
@@ -95,13 +128,37 @@ export default function CareInfoPage() {
                   ? rows.map((l) => (
                       <tr key={l.id} className="hover:bg-light/30">
                         <td className="border-b border-light-dark/60 p-1"><InlineTextCell value={l.name} maxLength={80} onCommit={(name) => careLabelActions.updateLabel(l.id, { name })} /></td>
-                        <td className={TD}>{l.purpose === "Icon" ? <CareSymbol careType={l.careType} symbol={l.symbol} className="size-9" /> : null}</td>
+                        <td className={TD}>
+                          {l.image ? (
+                            <PreviewThumb src={l.image} alt={l.name} title={`Care label · ${l.name}`} className="size-10" />
+                          ) : l.purpose === "Icon" ? (
+                            <CareSymbol careType={l.careType} symbol={l.symbol} className="size-9" />
+                          ) : null}
+                        </td>
                         <td className={TD}>{l.careType}</td>
                         <td className={TD}>Care Label</td>
                         <td className={TD}>{l.purpose}</td>
                         <td className={TD}>{l.code}</td>
                         <td className="border-b border-light-dark/60 p-1"><InlineTextCell value={l.german} maxLength={120} placeholder="German" onCommit={(german) => careLabelActions.updateLabel(l.id, { german })} /></td>
                         <td className="border-b border-light-dark/60 p-1"><InlineTextCell value={l.english} maxLength={120} placeholder="English" onCommit={(english) => careLabelActions.updateLabel(l.id, { english })} /></td>
+                        {extraLanguages.map((lang) => (
+                          <td key={lang} className="border-b border-light-dark/60 p-1">
+                            {careLabelLanguages(l).includes(lang) ? (
+                              <InlineTextCell
+                                value={l.translations?.[lang] ?? ""}
+                                maxLength={120}
+                                placeholder={lang}
+                                onCommit={(text) =>
+                                  careLabelActions.updateLabel(l.id, {
+                                    translations: { ...l.translations, [lang]: text },
+                                  })
+                                }
+                              />
+                            ) : (
+                              <span className="block px-2 text-xs text-secondary-gary/50" title={`${lang} not selected for this label`}>—</span>
+                            )}
+                          </td>
+                        ))}
                         <td className={TD}>
                           <div className="flex gap-1">
                             <button type="button" title="Edit" onClick={() => openForm(l)} className="text-secondary-gary hover:text-primary"><Pencil className="size-3.5" /></button>

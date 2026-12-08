@@ -5,17 +5,29 @@ import ControlledSelectField from "@/src/components/shared/FromController/Contro
 import InputLabel from "@/src/components/shared/InputLabel";
 import SubmitButton from "@/src/components/shared/SubmitButton";
 import { Button } from "@/src/components/ui/button";
-import { CARE_PURPOSES, CARE_TYPES, CareType } from "@/src/types/careLabel";
+import {
+  CARE_PURPOSES,
+  CARE_TYPES,
+  CareLanguage,
+  CareType,
+  EXTRA_CARE_LANGUAGES,
+} from "@/src/types/careLabel";
 import { useFormContext, useWatch } from "react-hook-form";
 import { toOptions } from "../../../StyleWorkspace/utils/workspaceUtils";
+import ImageDropField from "../../../SizeChart/shared/ImageDropField";
 import CareSymbol from "../../shared/CareSymbol";
 import { CareInfoFormType } from "../Schema";
 import { CareInfoFormProps } from "../types";
 import { SYMBOLS } from "../utils/careInfoFormData";
+import CareInfoLanguagesField from "./CareInfoLanguagesField";
 
 export default function CareInfoForm({ onSubmit, onCancel }: CareInfoFormProps) {
   const methods = useFormContext<CareInfoFormType>();
-  const [purpose, careType, symbol] = useWatch({ control: methods.control, name: ["purpose", "careType", "symbol"] });
+  const [purpose, careType, symbol, languages] = useWatch({
+    control: methods.control,
+    name: ["purpose", "careType", "symbol", "languages"],
+  });
+  const picked = (languages ?? []) as CareLanguage[];
   const symbols = SYMBOLS[careType as CareType] ?? [];
   const showIcon = purpose === "Icon" && symbols.length > 0;
 
@@ -47,16 +59,41 @@ export default function CareInfoForm({ onSubmit, onCancel }: CareInfoFormProps) 
           </div>
         </div>
       )}
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <InputLabel label="German" className="text-sm" />
-          <ControlledInputField name="german" className="bg-light" />
-        </div>
-        <div>
-          <InputLabel label="English" className="text-sm" />
-          <ControlledInputField name="english" className="bg-light" placeholder="Defaults to Info" />
-        </div>
+      <div>
+        <InputLabel label="Label Image" className="text-sm" />
+        <ImageDropField
+          name="image"
+          className="h-28"
+          maxSide={640}
+          hint="Photo / scan of the printed label · PNG, JPG or WEBP"
+        />
       </div>
+      <div>
+        <InputLabel label="Languages" required className="text-sm" />
+        <CareInfoLanguagesField />
+      </div>
+      {picked.length > 0 && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          {picked.includes("German") && (
+            <div>
+              <InputLabel label="German" className="text-sm" />
+              <ControlledInputField name="german" className="bg-light" />
+            </div>
+          )}
+          {picked.includes("English") && (
+            <div>
+              <InputLabel label="English" className="text-sm" />
+              <ControlledInputField name="english" className="bg-light" placeholder="Defaults to Info" />
+            </div>
+          )}
+          {EXTRA_CARE_LANGUAGES.filter((l) => picked.includes(l)).map((lang) => (
+            <div key={lang}>
+              <InputLabel label={lang} className="text-sm" />
+              <ControlledInputField name={`translations.${lang}`} className="bg-light" />
+            </div>
+          ))}
+        </div>
+      )}
       <div className="flex justify-end gap-3">
         <Button type="button" variant="outline" onClick={onCancel}>Cancel</Button>
         <SubmitButton label="Save" />

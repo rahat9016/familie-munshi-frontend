@@ -10,7 +10,7 @@ import { useState } from "react";
 import { toast } from "react-toastify";
 import { useSizeChartStore } from "../../../hooks/useSizeChartStore";
 import { newId } from "../../../utils/sizeChartUtils";
-import { TemplatePatchProps } from "../types";
+import { ChartSource, TemplatePatchProps } from "../types";
 import AddFromChartModal from "./AddFromChartModal";
 import AddFromPomModal from "./AddFromPomModal";
 import ChartImages from "./ChartImages";
@@ -37,7 +37,14 @@ export default function MeasurementChart({
   const { ranges, poms, templates } = useSizeChartStore();
   const range = ranges.find((r) => r.id === template.sizeRangeId);
   const [pomPicker, setPomPicker] = useState(false);
-  const [chartPicker, setChartPicker] = useState(false);
+  const [chartSource, setChartSource] = useState<ChartSource>();
+
+  // "Size Chart" = approved (finalized) charts; "Template" = every template.
+  const others = templates.filter((t) => t.id !== template.id);
+  const chartChoices =
+    chartSource === "chart"
+      ? others.filter((t) => t.status === "Approved")
+      : others;
 
   const setRows = (rows: IMeasurementRow[]) => onPatch({ rows });
 
@@ -50,14 +57,14 @@ export default function MeasurementChart({
     setPomPicker(false);
   };
 
-  const addFromChart = (source: ISizeChartTemplate) => {
-    const copies = source.rows.map((r) => ({
+  const addFromChart = (source: ISizeChartTemplate, picked: IMeasurementRow[]) => {
+    const copies = picked.map((r) => ({
       ...structuredClone(r),
       id: newId("mr"),
     }));
     setRows([...template.rows, ...copies]);
-    toast.success(`${copies.length} row(s) copied from ${source.name}`);
-    setChartPicker(false);
+    toast.success(`${copies.length} row(s) added from ${source.name}`);
+    setChartSource(undefined);
   };
 
   return (
@@ -90,7 +97,7 @@ export default function MeasurementChart({
         range={range}
         onRowsChange={setRows}
         onAddFromPom={() => setPomPicker(true)}
-        onAddFromChart={() => setChartPicker(true)}
+        onAddFromChart={setChartSource}
       />
 
       <AddFromPomModal
@@ -102,10 +109,10 @@ export default function MeasurementChart({
       />
 
       <AddFromChartModal
-        isOpen={chartPicker}
-        templates={templates.filter((t) => t.id !== template.id)}
+        source={chartSource}
+        templates={chartChoices}
         onAdd={addFromChart}
-        onClose={() => setChartPicker(false)}
+        onClose={() => setChartSource(undefined)}
       />
     </div>
   );

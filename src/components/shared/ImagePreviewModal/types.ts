@@ -11,5 +11,7 @@ export interface ImagePreviewModalProps {
   title?: string;
   /** Alt text stem — the index is appended per image. */
   alt?: string;
+  /** "large" fills most of the screen (document images). */
+  size?: "default" | "large";
   onClose: () => void;
 }

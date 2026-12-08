@@ -48,7 +48,7 @@ export default function SizeRangeForm({
 
       <div>
         <InputLabel label="Image" />
-        <ImageDropField name="image" className="h-28" />
+        <ImageDropField name="image" className="h-28" maxSide={1200} />
       </div>
 
       <div className="flex items-center justify-end gap-4 pt-2">

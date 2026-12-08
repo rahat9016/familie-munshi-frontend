@@ -11,7 +11,7 @@ import { useSearchDebounce } from "@/src/hooks/useSearchDebounce";
 import { setSortBy } from "@/src/lib/redux/features/filter/filterSlice";
 import { selectHasPermission } from "@/src/lib/redux/features/rbac/rbacSelectors";
 import { useAppDispatch, useAppSelector } from "@/src/lib/redux/hooks";
-import { IColorway } from "@/src/types/colorway";
+import { getColorwayDisplayCode, IColorway } from "@/src/types/colorway";
 import { IGenericErrorResponse, IListMeta } from "@/src/types/common/common";
 import { getApiErrorMessage, getApiFieldErrors } from "@/src/utils/apiError";
 import { yupResolver } from "@hookform/resolvers/yup";
@@ -96,7 +96,7 @@ export default function ColorwaysPage() {
   const onSubmit = (data: ColorwayFormType) => {
     createColorway(toCreatePayload(data) as unknown as Record<string, unknown>)
       .then((created) => {
-        toast.success(`Colorway ${created?.code ?? ""} created`);
+        toast.success(`Colorway ${getColorwayDisplayCode(created)} created`);
         methods.reset(toFormValues());
         setIsFormOpen(false);
       })
@@ -153,7 +153,7 @@ export default function ColorwaysPage() {
     if (!target) return;
 
     deleteColorway({ url: colorwayEndpoint(target.id) })
-      .then(() => toast.success(`Colorway ${target.code} deleted`))
+      .then(() => toast.success(`Colorway ${getColorwayDisplayCode(target)} deleted`))
       .catch((err) => {
         // useDelete already toasts the backend message.
         if (statusOf(err) === 404) invalidateAll();
@@ -207,7 +207,7 @@ export default function ColorwaysPage() {
         images={preview.item?.images ?? []}
         title={
           preview.item
-            ? `${preview.item.code} · ${preview.item.marketingName}`
+            ? `${getColorwayDisplayCode(preview.item)} · ${preview.item.marketingName}`
             : undefined
         }
         alt={preview.item?.marketingName}
@@ -224,7 +224,7 @@ export default function ColorwaysPage() {
         onClose={() => setDeleteItem(undefined)}
         onConfirm={onConfirmDelete}
         title="Delete colorway?"
-        description={`Delete "${deleteItem?.code ?? ""} · ${
+        description={`Delete "${getColorwayDisplayCode(deleteItem)} · ${
           deleteItem?.marketingName ?? ""
         }" permanently? Its images are removed too. This can't be undone.`}
       />

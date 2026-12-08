@@ -1,4 +1,12 @@
-import { CarePurpose, CareType, ICareLabel } from "@/src/types/careLabel";
+import {
+  CareLanguage,
+  careLabelLanguages,
+  CarePurpose,
+  CareType,
+  EXTRA_CARE_LANGUAGES,
+  ExtraCareLanguage,
+  ICareLabel,
+} from "@/src/types/careLabel";
 import { CareInfoFormType } from "../Schema";
 
 /** Icon variants CareSymbol can draw, per care type. */
@@ -41,20 +49,39 @@ export const toFormValues = (item?: ICareLabel): CareInfoFormType => ({
   purpose: item?.purpose ?? "Text",
   careType: item?.careType ?? "Wash Text",
   symbol: item?.symbol ?? "",
+  image: item?.image ?? "",
+  languages: [...careLabelLanguages(item ?? {})],
   german: item?.german ?? "",
   english: item?.english ?? "",
+  translations: Object.fromEntries(
+    EXTRA_CARE_LANGUAGES.map((l) => [l, item?.translations?.[l] ?? ""])
+  ) as Record<ExtraCareLanguage, string>,
 });
+
+/** Only picked extra languages with text are stored. */
+const toTranslations = (d: CareInfoFormType, languages: CareLanguage[]) =>
+  Object.fromEntries(
+    EXTRA_CARE_LANGUAGES.filter((l) => languages.includes(l))
+      .map((l) => [l, d.translations[l]?.trim() ?? ""])
+      .filter(([, v]) => v)
+  ) as Partial<Record<ExtraCareLanguage, string>>;
 
 export const toCareLabel = (d: CareInfoFormType): Omit<ICareLabel, "id" | "code"> => {
   const purpose = d.purpose as CarePurpose;
   const careType = d.careType as CareType;
+  const languages = d.languages as CareLanguage[];
   return {
     name: d.name.trim(),
     purpose,
     careType,
     symbol: purpose === "Icon" ? d.symbol || (SYMBOLS[careType]?.[0]?.value ?? "") : "",
-    german: d.german.trim(),
-    english: d.english.trim() || d.name.trim(),
+    image: d.image || undefined,
+    languages,
+    // Unpicked German is cleared; English always falls back to the Info text
+    // (BOM → Care & Composition shows it).
+    german: languages.includes("German") ? d.german.trim() : "",
+    english: (languages.includes("English") && d.english.trim()) || d.name.trim(),
+    translations: toTranslations(d, languages),
     active: true,
   };
 };

@@ -3,6 +3,7 @@ import { Playfair_Display, Poppins } from "next/font/google";
 import "./globals.css";
 
 import LoginModal from "../components/auth/LoginModal/LoginModal";
+import FileDropZones from "../components/shared/FileDropZones";
 import ToastProvider from "../components/shared/Toast/ToastProvider";
 import { siteConfig } from "../config/siteConfig";
 import GoogleAuthClientProvider from "../lib/google-auth/GoogleAuthClientProvider";
@@ -42,6 +43,8 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <body className="antialiased" suppressHydrationWarning>
+        {/* Drag & drop files onto any image upload control. */}
+        <FileDropZones />
         <StoreProvider>
           <QueryProvider>
             <GoogleAuthClientProvider>

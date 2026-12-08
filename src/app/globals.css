@@ -370,3 +370,11 @@ td [data-cell-image="contain"] img {
   object-fit: contain;
   padding: 0.25rem;
 }
+
+/* Upload box while a file is dragged over it (see FileDropZones). */
+[data-drop-active="true"] {
+  outline: 2px dashed var(--primary);
+  outline-offset: 2px;
+  border-radius: 0.5rem;
+  background-color: color-mix(in srgb, var(--primary) 6%, transparent);
+}

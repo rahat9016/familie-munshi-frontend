@@ -114,7 +114,7 @@ export interface DataTableProps<T> {
 }
 
 /** Tracks whether the table's horizontal scroller can move left / right. */
-function useHorizontalScroll(enabled: boolean) {
+export function useHorizontalScroll(enabled: boolean) {
   const wrapperRef = useRef<HTMLDivElement>(null);
   const scrollerRef = useRef<HTMLElement | null>(null);
   const [edges, setEdges] = useState({ left: false, right: false });
@@ -154,7 +154,7 @@ function useHorizontalScroll(enabled: boolean) {
 }
 
 /** Edge arrow: full-height overlay strip; the button sticks mid-viewport. */
-function ScrollEdgeButton({ side, onClick }: { side: "left" | "right"; onClick: () => void }) {
+export function ScrollEdgeButton({ side, onClick }: { side: "left" | "right"; onClick: () => void }) {
   const Icon = side === "left" ? ChevronLeft : ChevronRight;
   return (
     <div

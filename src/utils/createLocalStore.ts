@@ -39,10 +39,24 @@ export function createLocalStore<S extends object>(storageKey: string, seed: S) 
     listeners.forEach((l) => l());
   };
 
+  // Another tab wrote the same key → reload so every open tab stays in sync.
+  const onStorage = (e: StorageEvent) => {
+    if (e.key !== storageKey) return;
+    state = null;
+    load();
+    listeners.forEach((l) => l());
+  };
+
   const subscribe = (listener: () => void) => {
+    if (listeners.size === 0 && typeof window !== "undefined") {
+      window.addEventListener("storage", onStorage);
+    }
     listeners.add(listener);
     return () => {
       listeners.delete(listener);
+      if (listeners.size === 0 && typeof window !== "undefined") {
+        window.removeEventListener("storage", onStorage);
+      }
     };
   };
 

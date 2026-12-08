@@ -2,6 +2,7 @@ import {
   Building2,
   FolderTree,
   LayoutDashboard,
+  MessagesSquare,
   Shirt,
   Users,
   type LucideIcon,
@@ -102,6 +103,10 @@ export function getMenuItems(): MenuItem[] {
         },
       ],
     },
+
+    // Customer support chat (storefront Assistant ↔ admin). Local data, no
+    // backend permission yet — visible to every admin.
+    { label: "Chat", icon: MessagesSquare, href: "/admin/chat" },
   ];
 }
 

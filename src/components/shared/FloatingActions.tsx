@@ -1,12 +1,23 @@
 "use client";
 
+import { notify } from "@/src/components/layout/dashboardLayout/Notifications/hooks/useNotifications";
+import { useAppSelector } from "@/src/lib/redux/hooks";
 import { ArrowUp, Bot, Send, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { chatActions, useConversations } from "./SupportChat/hooks/useSupportChat";
 
-interface Msg {
-  from: "bot" | "user";
-  text: string;
-}
+/** This browser's conversation with support (one per visitor). */
+const CONVERSATION_KEY = "supportChat.myConversation";
+
+const readConversationId = () => {
+  try {
+    return window.localStorage.getItem(CONVERSATION_KEY) ?? "";
+  } catch {
+    return "";
+  }
+};
+
+const WELCOME = "Hi! 👋 I'm your shopping assistant. How can I help?";
 
 const QUICK = ["Track my order", "Return policy", "Find my size"];
 
@@ -15,10 +26,24 @@ export default function FloatingActions() {
   const [chatOpen, setChatOpen] = useState(false);
   const [showTop, setShowTop] = useState(false);
   const [input, setInput] = useState("");
-  const [messages, setMessages] = useState<Msg[]>([
-    { from: "bot", text: "Hi! 👋 I'm your shopping assistant. How can I help?" },
-  ]);
+  const [conversationId, setConversationId] = useState("");
+  const conversations = useConversations();
+  const conversation = conversations.find((c) => c.id === conversationId);
+  const messages = conversation?.messages ?? [];
+  const unread = conversation?.unreadForCustomer ?? 0;
+  const { firstName, lastName, email } = useAppSelector((state) => state.auth.userInformation);
   const endRef = useRef<HTMLDivElement>(null);
+
+  // Restore this visitor's conversation after mount (localStorage is client-only).
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setConversationId(readConversationId());
+  }, []);
+
+  // Replies count as seen while the panel is open.
+  useEffect(() => {
+    if (chatOpen && conversationId && unread) chatActions.markReadByCustomer(conversationId);
+  }, [chatOpen, conversationId, unread]);
 
   useEffect(() => {
     const onScroll = () => setShowTop(window.scrollY > 400);
@@ -29,16 +54,29 @@ export default function FloatingActions() {
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, chatOpen]);
+  }, [messages.length, chatOpen]);
 
   const send = (text: string) => {
     const t = text.trim();
     if (!t) return;
-    setMessages((m) => [
-      ...m,
-      { from: "user", text: t },
-      { from: "bot", text: "Thanks! A team member will follow up shortly. Meanwhile, check Help & contact." },
-    ]);
+    let id = conversationId;
+    if (!id || !conversation) {
+      const name = [firstName, lastName].filter(Boolean).join(" ") || "Guest";
+      id = chatActions.start(name, email || "");
+      try {
+        window.localStorage.setItem(CONVERSATION_KEY, id);
+      } catch {
+        /* storage blocked — the chat still works for this visit */
+      }
+      setConversationId(id);
+    }
+    chatActions.sendFromCustomer(id, t);
+    notify({
+      title: "New customer message",
+      message: `${[firstName, lastName].filter(Boolean).join(" ") || "Guest"}: ${t.slice(0, 90)}`,
+      source: "Chat",
+      href: `/admin/chat?c=${id}`,
+    });
     setInput("");
   };
 
@@ -63,11 +101,17 @@ export default function FloatingActions() {
           </div>
 
           <div className="flex-1 space-y-2 overflow-y-auto bg-light p-3">
-            {messages.map((m, i) => (
-              <div key={i} className={`flex ${m.from === "user" ? "justify-end" : "justify-start"}`}>
+            <div className="flex justify-start">
+              <span className="max-w-[80%] rounded-2xl rounded-bl-sm bg-white px-3 py-2 text-sm text-secondary shadow-sm">
+                {WELCOME}
+              </span>
+            </div>
+            {messages.map((m) => (
+              <div key={m.id} className={`flex flex-col ${m.from === "customer" ? "items-end" : "items-start"}`}>
+                {m.from === "admin" && <span className="mb-0.5 px-1 text-[10px] font-medium text-secondary-gary">Support</span>}
                 <span
-                  className={`max-w-[80%] rounded-2xl px-3 py-2 text-sm ${
-                    m.from === "user"
+                  className={`max-w-[80%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm [overflow-wrap:anywhere] ${
+                    m.from === "customer"
                       ? "rounded-br-sm bg-primary text-white"
                       : "rounded-bl-sm bg-white text-secondary shadow-sm"
                   }`}
@@ -123,6 +167,11 @@ export default function FloatingActions() {
           className="fixed bottom-32 right-4 z-50 cursor-pointer rounded-2xl bg-primary/20 px-2.5 py-1 text-center text-sm font-semibold leading-tight text-primary backdrop-blur-md transition-transform hover:scale-105 hover:bg-primary/30"
         >
           Shopping <br /> Consultant
+          {unread > 0 && (
+            <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-white">
+              {unread}
+            </span>
+          )}
         </button>
       )}
 

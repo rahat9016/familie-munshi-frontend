@@ -87,6 +87,15 @@ export function useWorkspace(articleId: string): IStyleWorkspace {
   return stored ? resolve(state, articleId) : seedFor(articleId);
 }
 
+/** Looks a style document up in the saved state (viewer tab, outside render). */
+export const findStyleDocument = (id: string): IStyleDocument | undefined => {
+  for (const ws of Object.values(store.getState().byArticle)) {
+    const doc = ws.documents?.find((d) => d.id === id);
+    if (doc) return doc;
+  }
+  return undefined;
+};
+
 export const useCanvasUploads = () => store.useStore().uploads;
 
 /** Apply `updater` to one article's workspace and persist it. */

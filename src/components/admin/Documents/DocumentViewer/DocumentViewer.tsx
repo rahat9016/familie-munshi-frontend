@@ -6,21 +6,27 @@ import { useEffect, useState } from "react";
 import { DOCUMENTS_ROUTE, saveBlobAs } from "../utils/documentUtils";
 import DocumentPreview from "./DocumentPreview";
 import DocumentViewerHeader from "./DocumentViewerHeader";
-import { DocumentViewState } from "./types";
+import { DocumentViewMode, DocumentViewState } from "./types";
 import { loadDocumentView } from "./utils/loadDocumentView";
 import ViewerMessage from "./ViewerMessage";
 
 /**
- * New-tab reader for a Company / Personnel document: PDFs open in the
+ * New-tab reader for a Company / Personnel / style document: PDFs open in the
  * browser's PDF viewer (no auto-download); Download is a separate button.
  */
-export default function DocumentViewerPage({ documentId }: { documentId: string }) {
+export default function DocumentViewerPage({
+  documentId,
+  mode = "file",
+}: {
+  documentId: string;
+  mode?: DocumentViewMode;
+}) {
   const [view, setView] = useState<DocumentViewState>({ status: "loading" });
 
   useEffect(() => {
     let cancelled = false;
     let url: string | undefined;
-    loadDocumentView(documentId).then((loaded) => {
+    loadDocumentView(documentId, mode).then((loaded) => {
       if (cancelled) return;
       if (!loaded) {
         setView({ status: "not-found" });
@@ -34,7 +40,7 @@ export default function DocumentViewerPage({ documentId }: { documentId: string 
       cancelled = true;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [documentId]);
+  }, [documentId, mode]);
 
   // Tab title = file name.
   const title = view.status === "ready" ? view.found.document.name : undefined;
@@ -45,7 +51,8 @@ export default function DocumentViewerPage({ documentId }: { documentId: string 
   const ready = view.status === "ready" ? view : undefined;
   const blob = ready?.blob;
   const file = ready?.found.document.file;
-  const download = blob && file ? () => saveBlobAs(blob, file.name) : undefined;
+  // In image mode the blob is the picture, not the file.
+  const download = blob && file && mode === "file" ? () => saveBlobAs(blob, file.name) : undefined;
 
   return (
     <div className="flex h-dvh flex-col bg-[#525659]">

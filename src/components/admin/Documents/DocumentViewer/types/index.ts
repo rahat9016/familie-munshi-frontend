@@ -1,9 +1,18 @@
+import { IStyleDocument } from "@/src/types/styleWorkspace";
 import { FoundDocument } from "../../hooks/useDocumentStore";
 import { DocumentPreviewKind } from "../../utils/documentUtils";
 
+/** `image` shows the preview picture instead of the file itself. */
+export type DocumentViewMode = "file" | "image";
+
+/** Library document, or one uploaded on a style. */
+export type ViewerDocument =
+  | FoundDocument
+  | { section: "style"; document: IStyleDocument };
+
 /** What the viewer tab loaded for one document id. */
 export interface LoadedDocument {
-  found: FoundDocument;
+  found: ViewerDocument;
   kind: DocumentPreviewKind;
   /** `null` → no file body stored yet. */
   blob: Blob | null;
@@ -17,7 +26,7 @@ export type DocumentViewState =
   | ({ status: "ready"; url?: string } & LoadedDocument);
 
 export interface DocumentViewerHeaderProps {
-  found?: FoundDocument;
+  found?: ViewerDocument;
   onDownload?: () => void;
 }
 

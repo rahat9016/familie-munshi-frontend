@@ -1,3 +1,5 @@
+import { ICellComment } from "@/src/types/common/cellComment";
+
 /**
  * Style (article) workspace domain — everything that hangs off one article:
  * samples, review canvases, sourcing, issues, specification, documents.
@@ -395,6 +397,20 @@ export const CLAIM_DECISIONS = [
   "Pending",
 ] as const;
 
+/** Designations offered in "Claimed by". */
+export const CLAIM_DESIGNATIONS = [
+  "Designer",
+  "Developer",
+  "Merchandiser",
+  "Technician",
+  "Pattern Maker",
+  "Quality Inspector",
+  "Sourcing Manager",
+  "Branch Manager",
+  "Customer Service",
+  "Customer",
+] as const;
+
 export interface IIssue {
   id: string;
   issue: string;
@@ -408,7 +424,12 @@ export interface IIssue {
   claimDecision: string;
   claimClassification: string;
   comment: string;
+  /** Designation of who raised the claim, e.g. "Designer". */
   claimedBy: string;
+  /** Arrival date used until a PO is selected (then each PO's own date). */
+  actualTa?: string;
+  /** Cell comments keyed by column. */
+  cellComments?: Record<string, ICellComment>;
   branch: string;
   supplier: string;
   division: string;
@@ -599,5 +620,8 @@ export interface IStyleDocument {
   revisionCreated: string;
   revisionDescription: string;
   file: { name: string; type: string; size: number };
+  /** Table thumbnail; the full-size image is in IndexedDB. */
   image?: string;
+  /** Cell comments keyed by column. */
+  cellComments?: Record<string, ICellComment>;
 }

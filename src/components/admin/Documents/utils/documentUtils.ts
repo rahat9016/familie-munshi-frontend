@@ -175,6 +175,10 @@ export const downloadDocument = async (doc: LibraryDocument) => {
 export const documentViewerHref = (id: string) =>
   `${DOCUMENT_VIEWER_ROUTE}/${id}`;
 
+/** Same viewer, showing the document's picture (click to zoom). */
+export const documentImageHref = (id: string) =>
+  `${documentViewerHref(id)}?view=image`;
+
 /** Document name → read it in a new tab (PDF, image, video, text); no download. */
 export const openDocument = (id: string) => {
   window.open(documentViewerHref(id), "_blank", "noopener");

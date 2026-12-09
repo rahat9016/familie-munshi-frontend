@@ -1,4 +1,4 @@
-import { IIssue } from "@/src/types/styleWorkspace";
+import { IIssue, ISupplierPo } from "@/src/types/styleWorkspace";
 import { newLocalId, nowIso } from "@/src/utils/createLocalStore";
 import { IssueFormType } from "../Schema";
 
@@ -22,7 +22,7 @@ const base = (d: IssueFormType): Omit<IIssue, "id" | "createdAt" | "productColor
   claimDecision: "",
   claimClassification: "",
   comment: "",
-  claimedBy: "Developer",
+  claimedBy: "",
   branch: "Dhaka, BD01",
   supplier: "Texeurop (BD) Ltd.",
   division: "Men",
@@ -48,3 +48,11 @@ export const toIssuePatch = (d: IssueFormType): Partial<IIssue> => ({
   productColors: d.productColors,
   sizes: d.sizes,
 });
+
+/** Arrival dates shown for an issue: its POs' dates, else its own date. */
+export const actualTaDates = (issue: IIssue, pos: ISupplierPo[]) => {
+  const linked = pos.filter((p) => issue.pos.includes(p.po));
+  return (
+    linked.length ? linked.map((p) => p.actualTa) : [issue.actualTa ?? ""]
+  ).filter(Boolean);
+};

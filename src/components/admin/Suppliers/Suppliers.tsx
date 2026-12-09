@@ -92,7 +92,7 @@ export default function SuppliersPage() {
         </Button>
       </div>
 
-      <div className="overflow-hidden rounded-lg border border-light-dark bg-white">
+      <div className="overflow-clip rounded-lg border border-light-dark bg-white">
         <div className="flex items-center justify-between gap-3 border-b border-light-dark p-4">
           <label className="flex h-11 w-full items-center gap-2 rounded-md border border-light-dark px-3 lg:w-[26rem]">
             <Search className="size-4 text-[#BDBDBD]" />

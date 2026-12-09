@@ -15,11 +15,16 @@ export interface CommentGridColumn<T> {
   key: string;
   header: string;
   render: (row: T) => ReactNode;
-  /** Text used by the "All" filter under the header; omit for no filter. */
-  filterValue?: (row: T) => string;
+  /**
+   * Text used by the "All" filter under the header; omit for no filter.
+   * Return a list when a cell holds several values (any match counts).
+   */
+  filterValue?: (row: T) => string | string[];
   align?: "left" | "center" | "right";
   /** Tailwind min-width class, e.g. "min-w-48". */
   minWidth?: string;
+  /** Content fills the whole cell, edge to edge (images). */
+  noPadding?: boolean;
   /** False for cells that can't carry a comment (actions). */
   commentable?: boolean;
 }
@@ -70,7 +75,7 @@ export default function CommentGrid<
     columns.forEach((c) => {
       if (c.filterValue)
         map[c.key] = [
-          ...new Set(rows.map((r) => c.filterValue!(r)).filter(Boolean)),
+          ...new Set(rows.flatMap((r) => c.filterValue!(r)).filter(Boolean)),
         ].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
     });
     return map;
@@ -84,7 +89,7 @@ export default function CommentGrid<
           return (
             !picked?.length ||
             !c.filterValue ||
-            picked.includes(c.filterValue(r))
+            [c.filterValue(r)].flat().some((v) => picked.includes(v))
           );
         })
       ),
@@ -223,6 +228,8 @@ export default function CommentGrid<
                         "group/cell relative border-b border-r border-light-dark px-3 py-2.5 align-top text-secondary-gary last:border-r-0",
                         "whitespace-pre-wrap [overflow-wrap:anywhere]",
                         i === 0 && onMove && "pl-6",
+                        // h-px lets the content's 100% height follow the row.
+                        c.noPadding && "h-px p-0",
                         alignClass(c.align)
                       )}
                     >

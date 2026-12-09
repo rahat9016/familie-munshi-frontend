@@ -14,7 +14,8 @@ export default function DocumentViewerHeader({
   onDownload,
 }: DocumentViewerHeaderProps) {
   const doc = found?.document;
-  const backHref = found?.section === "personnel" ? PERSONNEL_ROUTE : DOCUMENTS_ROUTE;
+  const backHref =
+    found?.section === "personnel" ? PERSONNEL_ROUTE : DOCUMENTS_ROUTE;
   const meta = [
     doc?.documentType,
     found?.section === "personnel" ? found.document.personName : undefined,
@@ -24,15 +25,20 @@ export default function DocumentViewerHeader({
 
   return (
     <header className="flex shrink-0 items-center gap-3 border-b border-light-dark bg-white px-3 py-2 sm:px-5">
-      <Link
-        href={backHref}
-        title="Back to Documents"
-        className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-sm text-secondary-gary transition-colors hover:bg-light hover:text-secondary"
-      >
-        <ArrowLeft className="size-4" />
-        <span className="hidden sm:inline">Documents</span>
-      </Link>
-      <span className="h-6 w-px shrink-0 bg-light-dark" />
+      {/* A style's tab stays open behind this one, so it needs no link back. */}
+      {found?.section !== "style" && (
+        <>
+          <Link
+            href={backHref}
+            title="Back to Documents"
+            className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-sm text-secondary-gary transition-colors hover:bg-light hover:text-secondary"
+          >
+            <ArrowLeft className="size-4" />
+            <span className="hidden sm:inline">Documents</span>
+          </Link>
+          <span className="h-6 w-px shrink-0 bg-light-dark" />
+        </>
+      )}
       <FileText className="size-5 shrink-0 text-primary" />
       <div className="min-w-0 flex-1">
         <h1
@@ -42,7 +48,9 @@ export default function DocumentViewerHeader({
           {doc?.name ?? "Document"}
         </h1>
         {meta.length > 0 && (
-          <p className="truncate text-xs text-secondary-gary">{meta.join(" · ")}</p>
+          <p className="truncate text-xs text-secondary-gary">
+            {meta.join(" · ")}
+          </p>
         )}
       </div>
       {onDownload && (

@@ -1,91 +1,209 @@
+import { CommentGridColumn } from "@/src/components/admin/shared/CommentGrid/CommentGrid";
 import InlineTextCell from "@/src/components/admin/SizeChart/shared/InlineTextCell";
 import RowActionsMenu from "@/src/components/shared/RowActionsMenu/RowActionsMenu";
-import { ColumnDef } from "@/src/components/ui/data-table";
-import { CLAIM_CLASSIFICATIONS, CLAIM_DECISIONS, CLAIM_STATUSES, IIssue } from "@/src/types/styleWorkspace";
+import { cn } from "@/src/lib/utils";
+import {
+  CLAIM_CLASSIFICATIONS,
+  CLAIM_DECISIONS,
+  CLAIM_DESIGNATIONS,
+  CLAIM_STATUSES,
+  IIssue,
+  ISupplierPo,
+} from "@/src/types/styleWorkspace";
 import { Copy, Pencil, Trash2 } from "lucide-react";
+import SelectCell from "../../shared/SelectCell";
+import { shortDate } from "../../utils/workspaceUtils";
+import { actualTaDates } from "../utils/issueFormData";
+import { ActualTaCell, PoCell } from "./IssueCells";
+
+type Column = CommentGridColumn<IIssue>;
+
+/** String fields of an issue that a cell can show or edit. */
+type TextKey = {
+  [K in keyof IIssue]-?: IIssue[K] extends string ? K : never;
+}[keyof IIssue];
 
 export interface IssueRowActions {
   articleId: string;
-  actualTa: string[];
-  poNumbers: string[];
+  pos: ISupplierPo[];
   onPatch: (item: IIssue, patch: Partial<IIssue>) => void;
+  onPosChange: (item: IIssue, pos: string[]) => void;
+  onPoDate: (poId: string, date: string) => void;
   onEdit?: (item: IIssue) => void;
   onDuplicate?: (item: IIssue) => void;
   onDelete?: (item: IIssue) => void;
 }
 
-const t = (v: unknown) => <span className="text-xs text-secondary">{String(v ?? "")}</span>;
-const lines = (v: string[]) => <span className="block min-w-24 text-xs text-secondary">{v.join(" / ")}</span>;
+const text = (
+  key: TextKey,
+  header: string,
+  minWidth: string,
+  accent = false
+): Column => ({
+  key,
+  header,
+  minWidth,
+  filterValue: (r) => r[key],
+  render: (r) => (
+    <span className={cn("text-xs", accent ? "text-primary" : "text-secondary")}>
+      {r[key]}
+    </span>
+  ),
+});
 
-const Select = ({ value, options, onChange, label }: { value: string; options: readonly string[]; onChange: (v: string) => void; label: string }) => (
-  <select
-    aria-label={label}
-    value={value}
-    onChange={(e) => onChange(e.target.value)}
-    className="h-8 w-44 rounded border border-light-dark bg-white px-1 text-xs"
-  >
-    <option value="">—</option>
-    {options.map((o) => <option key={o} value={o}>{o}</option>)}
-  </select>
-);
+const list = (key: "sizes" | "productColors", header: string): Column => ({
+  key,
+  header,
+  minWidth: "min-w-32",
+  filterValue: (r) => r[key],
+  render: (r) => (
+    <span className="text-xs text-secondary">{r[key].join(", ")}</span>
+  ),
+});
 
-export const GetIssueColumns = ({ articleId, actualTa, poNumbers, onPatch, onEdit, onDuplicate, onDelete }: IssueRowActions): ColumnDef<IIssue>[] => [
-  { header: "Actual TA", accessorKey: "createdAt", cell: () => lines(actualTa) },
-  { header: "Claim SubType", accessorKey: "claimSubType", cell: t },
-  { header: "Style", accessorKey: "id", cell: () => <span className="text-xs text-primary">{articleId}</span> },
-  {
-    header: "PO",
-    accessorKey: "pos",
-    cell: (_v, r) => (
-      <select
-        aria-label="PO"
-        multiple
-        value={r.pos}
-        onChange={(e) => onPatch(r, { pos: Array.from(e.target.selectedOptions).map((o) => o.value) })}
-        className="h-16 w-28 rounded border border-light-dark bg-white text-xs text-primary"
-      >
-        {poNumbers.map((p) => <option key={p}>{p}</option>)}
-      </select>
-    ),
-  },
-  { header: "Sizes", accessorKey: "sizes", cell: (v) => lines(v as string[]) },
-  { header: "Product Colors", accessorKey: "productColors", cell: (v) => lines(v as string[]) },
-  { header: "Issue", accessorKey: "issue", wrap: true, cell: (v) => <span className="text-xs text-primary">{v as string}</span> },
-  {
-    header: "Description",
-    accessorKey: "description",
-    noPadding: true,
-    cell: (_v, r) => <InlineTextCell value={r.description} placeholder="Describe the problem…" maxLength={500} className="min-w-52 text-xs" onCommit={(description) => onPatch(r, { description })} />,
-  },
-  { header: "Claim Status", accessorKey: "claimStatus", cell: (_v, r) => <Select label="Claim status" value={r.claimStatus} options={CLAIM_STATUSES} onChange={(claimStatus) => onPatch(r, { claimStatus })} /> },
-  { header: "Claim Decision", accessorKey: "claimDecision", cell: (_v, r) => <Select label="Claim decision" value={r.claimDecision} options={CLAIM_DECISIONS} onChange={(claimDecision) => onPatch(r, { claimDecision })} /> },
-  { header: "Claim Classification", accessorKey: "claimClassification", cell: (_v, r) => <Select label="Claim classification" value={r.claimClassification} options={CLAIM_CLASSIFICATIONS} onChange={(claimClassification) => onPatch(r, { claimClassification })} /> },
-  {
-    header: "Comment",
-    accessorKey: "comment",
-    noPadding: true,
-    cell: (_v, r) => <InlineTextCell value={r.comment} placeholder="Add comment…" maxLength={500} className="min-w-52 text-xs" onCommit={(comment) => onPatch(r, { comment })} />,
-  },
-  { header: "Claimed by", accessorKey: "claimedBy", cell: t },
-  { header: "Owner", accessorKey: "owner", cell: t },
-  { header: "Branch", accessorKey: "branch", cell: t },
-  { header: "Supplier", accessorKey: "supplier", cell: (v) => <span className="text-xs text-primary">{v as string}</span> },
-  { header: "Division", accessorKey: "division", cell: (v) => <span className="text-xs text-primary">{v as string}</span> },
-  { header: "Season", accessorKey: "season", cell: (v) => <span className="text-xs text-primary">{v as string}</span> },
-  { header: "Category", accessorKey: "category", cell: t },
-  {
-    header: "Actions",
-    accessorKey: "owner",
-    align: "right",
-    cell: (_v, r) => (
-      <RowActionsMenu
-        label={`Actions for ${r.issue}`}
-        actions={[
-          { key: "edit", label: "Edit", icon: Pencil, onSelect: () => onEdit?.(r), hidden: !onEdit },
-          { key: "dup", label: "Duplicate", icon: Copy, onSelect: () => onDuplicate?.(r), hidden: !onDuplicate },
-          { key: "delete", label: "Delete", icon: Trash2, variant: "danger", onSelect: () => onDelete?.(r), hidden: !onDelete },
-        ]}
+/** Issue columns (PDF "Review of Issues" 09.12.26). */
+export const GetIssueColumns = ({
+  articleId,
+  pos,
+  onPatch,
+  onPosChange,
+  onPoDate,
+  onEdit,
+  onDuplicate,
+  onDelete,
+}: IssueRowActions): Column[] => {
+  const longText = (
+    key: "description" | "comment",
+    header: string,
+    placeholder: string
+  ): Column => ({
+    key,
+    header,
+    minWidth: "min-w-72",
+    filterValue: (r) => r[key],
+    render: (r) => (
+      <InlineTextCell
+        multiline
+        value={r[key]}
+        placeholder={placeholder}
+        maxLength={5000}
+        ariaLabel={header}
+        className="text-xs"
+        onCommit={(v) => onPatch(r, { [key]: v })}
       />
     ),
-  },
-];
+  });
+
+  const select = (
+    key: TextKey,
+    header: string,
+    options: readonly string[],
+    minWidth: string
+  ): Column => ({
+    key,
+    header,
+    minWidth,
+    filterValue: (r) => r[key],
+    render: (r) => (
+      <SelectCell
+        label={header}
+        value={r[key]}
+        options={options}
+        onChange={(v) => onPatch(r, { [key]: v })}
+      />
+    ),
+  });
+
+  return [
+    {
+      key: "actualTa",
+      header: "Actual TA",
+      minWidth: "min-w-40",
+      filterValue: (r) => actualTaDates(r, pos).map(shortDate),
+      render: (r) => (
+        <ActualTaCell
+          issue={r}
+          pos={pos}
+          onIssueDate={(actualTa) => onPatch(r, { actualTa })}
+          onPoDate={onPoDate}
+        />
+      ),
+    },
+    text("claimSubType", "Claim SubType", "min-w-32"),
+    {
+      key: "style",
+      header: "Style",
+      minWidth: "min-w-28",
+      filterValue: () => articleId,
+      render: () => <span className="text-xs text-primary">{articleId}</span>,
+    },
+    {
+      key: "pos",
+      header: "PO",
+      minWidth: "min-w-36",
+      filterValue: (r) => r.pos,
+      render: (r) => (
+        <PoCell
+          selected={r.pos}
+          options={pos.map((p) => p.po)}
+          onChange={(next) => onPosChange(r, next)}
+        />
+      ),
+    },
+    list("sizes", "Sizes"),
+    list("productColors", "Product Colors"),
+    text("issue", "Issue", "min-w-44", true),
+    longText("description", "Description", "Describe the problem…"),
+    select("claimStatus", "Claim Status", CLAIM_STATUSES, "min-w-40"),
+    select("claimDecision", "Claim Decision", CLAIM_DECISIONS, "min-w-44"),
+    select(
+      "claimClassification",
+      "Claim Classification",
+      CLAIM_CLASSIFICATIONS,
+      "min-w-56"
+    ),
+    longText("comment", "Comment", "Add comment…"),
+    select("claimedBy", "Claimed by", CLAIM_DESIGNATIONS, "min-w-40"),
+    text("owner", "Owner", "min-w-40"),
+    text("branch", "Branch", "min-w-32"),
+    text("supplier", "Supplier", "min-w-40", true),
+    text("division", "Division", "min-w-28", true),
+    text("season", "Season", "min-w-44", true),
+    text("category", "Category", "min-w-28"),
+    {
+      key: "actions",
+      header: "Actions",
+      align: "right",
+      commentable: false,
+      render: (r) => (
+        <RowActionsMenu
+          label={`Actions for ${r.issue}`}
+          actions={[
+            {
+              key: "edit",
+              label: "Edit",
+              icon: Pencil,
+              onSelect: () => onEdit?.(r),
+              hidden: !onEdit,
+            },
+            {
+              key: "duplicate",
+              label: "Duplicate",
+              icon: Copy,
+              onSelect: () => onDuplicate?.(r),
+              hidden: !onDuplicate,
+            },
+            {
+              key: "delete",
+              label: "Delete",
+              icon: Trash2,
+              variant: "danger",
+              onSelect: () => onDelete?.(r),
+              hidden: !onDelete,
+            },
+          ]}
+        />
+      ),
+    },
+  ];
+};

@@ -1,12 +1,10 @@
 import { Button } from "@/src/components/ui/button";
 import { Download, FileQuestion, FileWarning } from "lucide-react";
 import Link from "next/link";
-import {
-  DOCUMENTS_ROUTE,
-  PERSONNEL_ROUTE,
-} from "../utils/documentUtils";
+import { DOCUMENTS_ROUTE, PERSONNEL_ROUTE } from "../utils/documentUtils";
 import { DocumentPreviewProps } from "./types";
 import ViewerMessage from "./ViewerMessage";
+import ZoomableImage from "./ZoomableImage";
 
 /** Shows the file the way the browser can: PDF reader, image, video, text. */
 export default function DocumentPreview({
@@ -24,12 +22,14 @@ export default function DocumentPreview({
           On the Documents page, open this row&apos;s menu → Edit and upload the
           file. It opens here afterwards.
         </p>
-        <Link
-          href={section === "personnel" ? PERSONNEL_ROUTE : DOCUMENTS_ROUTE}
-          className="mt-2 text-sm font-medium text-primary hover:underline"
-        >
-          Go to Documents
-        </Link>
+        {section !== "style" && (
+          <Link
+            href={section === "personnel" ? PERSONNEL_ROUTE : DOCUMENTS_ROUTE}
+            className="mt-2 text-sm font-medium text-primary hover:underline"
+          >
+            Go to Documents
+          </Link>
+        )}
       </ViewerMessage>
     );
 
@@ -43,16 +43,7 @@ export default function DocumentPreview({
     );
 
   if (kind === "image" && url)
-    return (
-      <div className="flex size-full items-center justify-center overflow-auto p-4 sm:p-8">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={url}
-          alt={doc.name}
-          className="max-h-full max-w-full object-contain shadow-2xl"
-        />
-      </div>
-    );
+    return <ZoomableImage src={url} alt={doc.name} />;
 
   if (kind === "video" && url)
     return (

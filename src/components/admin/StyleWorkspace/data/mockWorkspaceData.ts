@@ -61,7 +61,6 @@ const sample = (
   receivedDate: "",
   reviewDate: "",
   responsibleUsers: "",
-  interfaceTrigger: false,
   createdAt: SEED_DATE,
   ...data,
 });

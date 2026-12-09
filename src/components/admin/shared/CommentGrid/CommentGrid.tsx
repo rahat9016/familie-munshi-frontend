@@ -37,6 +37,8 @@ interface CommentGridProps<
   emptyMessage?: string;
   /** Move `ids` before/after `targetId` (drag & drop). */
   onMove?: (ids: string[], targetId: string, after: boolean) => void;
+  /** Drop column `key` before/after `targetKey` (drag a header). */
+  onColumnMove?: (key: string, targetKey: string, after: boolean) => void;
   onEditComment: (row: T, column: CommentGridColumn<T>) => void;
   onResetComment: (row: T, column: CommentGridColumn<T>) => void;
 }
@@ -60,6 +62,7 @@ export default function CommentGrid<
   rows,
   emptyMessage = "No data found",
   onMove,
+  onColumnMove,
   onEditComment,
   onResetComment,
 }: CommentGridProps<T>) {
@@ -67,6 +70,8 @@ export default function CommentGrid<
   const [selected, setSelected] = useState<string[]>([]);
   const [dragIds, setDragIds] = useState<string[]>([]);
   const [dropAt, setDropAt] = useState<{ id: string; after: boolean }>();
+  const [dragCol, setDragCol] = useState<string>();
+  const [colDrop, setColDrop] = useState<{ key: string; after: boolean }>();
   // Left / right arrows when columns overflow (same as the other tables).
   const { wrapperRef, edges, scroll } = useHorizontalScroll(true);
 
@@ -150,13 +155,55 @@ export default function CommentGrid<
               {columns.map((c) => (
                 <th
                   key={c.key}
+                  onDragOver={(e) => {
+                    // The actions column (no comments) stays where it is.
+                    if (!dragCol || c.commentable === false) return;
+                    e.preventDefault();
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    setColDrop({
+                      key: c.key,
+                      after: e.clientX > rect.left + rect.width / 2,
+                    });
+                  }}
+                  onDrop={() => {
+                    if (dragCol && colDrop && dragCol !== colDrop.key)
+                      onColumnMove?.(dragCol, colDrop.key, colDrop.after);
+                    setDragCol(undefined);
+                    setColDrop(undefined);
+                  }}
                   className={cn(
+                    dragCol === c.key && "opacity-50",
+                    dragCol &&
+                      colDrop?.key === c.key &&
+                      (colDrop.after
+                        ? "shadow-[inset_-3px_0_0_#facc15]"
+                        : "shadow-[inset_3px_0_0_#facc15]"),
                     "border-r border-white/30 px-3 py-3 text-xs font-semibold last:border-r-0",
                     alignClass(c.align),
                     c.minWidth
                   )}
                 >
-                  {c.header}
+                  {/* Only the label drags: the border is the resize handle. */}
+                  {onColumnMove && c.commentable !== false ? (
+                    <span
+                      draggable
+                      title="Drag to move this column"
+                      onDragStart={(e) => {
+                        e.dataTransfer.effectAllowed = "move";
+                        e.dataTransfer.setData("text/plain", c.key);
+                        setDragCol(c.key);
+                      }}
+                      onDragEnd={() => {
+                        setDragCol(undefined);
+                        setColDrop(undefined);
+                      }}
+                      className="cursor-grab active:cursor-grabbing"
+                    >
+                      {c.header}
+                    </span>
+                  ) : (
+                    c.header
+                  )}
                 </th>
               ))}
             </tr>

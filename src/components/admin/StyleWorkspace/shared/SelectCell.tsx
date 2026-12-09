@@ -2,6 +2,7 @@
 
 import { cn } from "@/src/lib/utils";
 import { ChevronDown } from "lucide-react";
+import StatusPill from "./StatusPill";
 
 /**
  * Dropdown cell that always shows its full, wrapped value: the native select
@@ -13,6 +14,7 @@ export default function SelectCell({
   label,
   onChange,
   clearable = true,
+  pill = false,
 }: {
   value: string;
   options: readonly string[];
@@ -20,12 +22,18 @@ export default function SelectCell({
   onChange: (value: string) => void;
   /** Offer "—" to empty the cell. */
   clearable?: boolean;
+  /** Show the value as a coloured status badge. */
+  pill?: boolean;
 }) {
   return (
     <span className="relative flex min-h-8 items-start justify-between gap-1 rounded-md px-1 py-1.5 text-xs text-secondary hover:bg-light focus-within:ring-2 focus-within:ring-primary/30">
-      <span className={cn(!value && "text-secondary-gary/60")}>
-        {value || "Select"}
-      </span>
+      {pill && value ? (
+        <StatusPill value={value} />
+      ) : (
+        <span className={cn(!value && "text-secondary-gary/60")}>
+          {value || "Select"}
+        </span>
+      )}
       <ChevronDown className="mt-0.5 size-3 shrink-0 text-secondary-gary" />
       <select
         aria-label={label}

@@ -32,7 +32,7 @@ export type SampleType = (typeof SAMPLE_TYPES)[number];
 export const SAMPLE_REQUEST_STATUSES = ["Requested", "Completed", "Cancelled"] as const;
 export type SampleRequestStatus = (typeof SAMPLE_REQUEST_STATUSES)[number];
 
-export const SAMPLE_APPROVAL_STATUSES = ["", "Approved", "Rejected", "Pending"] as const;
+export const SAMPLE_APPROVAL_STATUSES = ["", "Approved", "Rejected & Resubmitted", "Rejected"] as const;
 export type SampleApprovalStatus = (typeof SAMPLE_APPROVAL_STATUSES)[number];
 
 export interface ISample {
@@ -54,7 +54,10 @@ export interface ISample {
   receivedDate: string;
   reviewDate: string;
   responsibleUsers: string;
-  interfaceTrigger: boolean;
+  actualHandoverDate?: string;
+  delayReason?: string;
+  /** Review comments per column key. */
+  cellComments?: Record<string, ICellComment>;
   createdAt: string;
 }
 
@@ -106,11 +109,41 @@ export interface ICanvasElement {
   textAlign?: "left" | "center" | "right";
   color?: string;
   src?: string;
+  flipH?: boolean;
+  flipV?: boolean;
+  dash?: CanvasDash;
+  /** 100–900; falls back to `bold`. */
+  fontWeight?: number;
+  paragraph?: CanvasParagraph;
+  verticalAlign?: "top" | "middle" | "bottom";
+  /** Text box height follows its text. */
+  autoSize?: boolean;
+  listType?: "none" | "bullet" | "ordered";
+  /** Indentation steps. */
+  indent?: number;
+  link?: string;
+  /** Image: visible part, as fractions of the uncropped box. */
+  crop?: ICanvasCrop;
+  /** Image: how the picture fills its (uncropped) box. */
+  fit?: "contain" | "cover" | "fill";
+}
+
+export type CanvasDash = "solid" | "dashed" | "dotted" | "dashdot";
+export type CanvasParagraph = "normal" | "h1" | "h2" | "h3";
+
+export interface ICanvasCrop {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
 }
 
 export interface ICanvasNote {
   id: string;
+  /** Rich text (HTML). Notes written before rich text are plain text. */
   text: string;
+  author?: string;
+  createdAt?: string;
 }
 
 export interface ICanvasPage {
@@ -137,7 +170,8 @@ export interface IStyleReview {
   sampleId: string;
   /** e.g. "Salesman Sample Comment" */
   name: string;
-  state: "Draft" | "Final";
+  /** "Final" is the old name of a finished draft; only "Approved" is locked. */
+  state: "Draft" | "Final" | "Approved";
   canvas: ICanvasDoc | null;
   createdAt: string;
 }

@@ -13,11 +13,13 @@ import {
   ArrowUpRight,
   ChevronDown,
   Copy,
+  FileDown,
   FilePlus2,
   Maximize2,
   MousePointer2,
   PenLine,
   Redo2,
+  Printer,
   Save,
   Slash,
   Trash2,
@@ -25,6 +27,7 @@ import {
   Undo2,
 } from "lucide-react";
 import { ReactNode } from "react";
+import StatusPill from "../shared/StatusPill";
 import { CanvasToolbarProps } from "./types";
 import { ZOOMS } from "./utils/canvasDoc";
 import { SHAPE_KINDS, shapePath } from "./utils/canvasShapes";
@@ -69,8 +72,24 @@ export const ShapeIcon = ({ kind }: { kind: (typeof SHAPE_KINDS)[number]["kind"]
 export default function CanvasToolbar(p: CanvasToolbarProps) {
   return (
     <div className="flex flex-wrap items-center gap-1 border-b border-light-dark bg-white px-3 py-2">
+      {p.approved ? (
+        <>
+          <StatusPill value="Approved" />
+          <Button type="button" size="sm" variant="outline" onClick={p.onBackToDraft} className="h-8">
+            Move to Draft
+          </Button>
+          <Button type="button" size="sm" variant="ghost" onClick={p.onCancel} className="h-8 text-sky-700">
+            Close
+          </Button>
+          <span className="text-xs text-secondary-gary">Approved canvases can’t be edited.</span>
+        </>
+      ) : (
+        <>
       <Button type="button" size="sm" onClick={p.onSaveFinish} className="h-8 bg-sky-600 text-white hover:bg-sky-700">
         Save &amp; Finish
+      </Button>
+      <Button type="button" size="sm" onClick={p.onApprove} className="h-8 bg-emerald-600 text-white hover:bg-emerald-700">
+        Approve
       </Button>
       <ToolBtn title="Save" onClick={p.onSave}>
         <Save className="size-4" />
@@ -138,6 +157,8 @@ export default function CanvasToolbar(p: CanvasToolbarProps) {
       <ToolBtn title="Text (T)" active={p.tool === "text"} onClick={() => p.onTool("text")}>
         <Type className="size-4" />
       </ToolBtn>
+        </>
+      )}
 
       <div className="ml-auto flex items-center gap-2 text-xs text-secondary">
         <label className="flex items-center gap-1">
@@ -158,6 +179,7 @@ export default function CanvasToolbar(p: CanvasToolbarProps) {
           Paper Size:
           <select
             value={p.paper}
+            disabled={p.approved}
             onChange={(e) => p.onPaper(e.target.value as PaperSize)}
             className="h-8 rounded-md border border-light-dark bg-white px-1"
           >
@@ -166,6 +188,12 @@ export default function CanvasToolbar(p: CanvasToolbarProps) {
             ))}
           </select>
         </label>
+        <Button type="button" size="sm" variant="outline" disabled={p.busy} onClick={p.onPdf} className="h-8 gap-1">
+          <FileDown className="size-4" /> PDF
+        </Button>
+        <Button type="button" size="sm" variant="outline" disabled={p.busy} onClick={p.onPrint} className="h-8 gap-1">
+          <Printer className="size-4" /> Print
+        </Button>
         <ToolBtn title="Full screen" onClick={p.onFullscreen}>
           <Maximize2 className="size-4" />
         </ToolBtn>

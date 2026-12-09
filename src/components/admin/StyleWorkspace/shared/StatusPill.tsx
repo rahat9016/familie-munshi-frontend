@@ -13,6 +13,7 @@ const TONES: Record<string, string> = {
   BANNED: "bg-rose-100 text-rose-700",
   CANCELLED: "bg-rose-100 text-rose-700",
   FAILED: "bg-rose-100 text-rose-700",
+  "REJECTED & RESUBMITTED": "bg-orange-100 text-orange-700",
   REJECTED: "bg-rose-100 text-rose-700",
 };
 

@@ -66,7 +66,7 @@ export const allDataSheets = (base: IDataSheetRef[], reviews: IStyleReview[]): I
     description: "",
     type: "Style Review" as const,
     phase: "" as const,
-    state: r.state === "Final" ? ("APPROVED" as const) : ("DRAFT" as const),
+    state: r.state === "Approved" ? ("APPROVED" as const) : ("DRAFT" as const),
     modifiedAt: r.canvas?.updatedAt ?? r.createdAt,
     modifiedBy: "Md Shah Miran Munshi",
   })),

@@ -45,11 +45,30 @@ export default function CanvasEditor({ route, reviewId }: { route: ArticleRouteP
   const save = (next: ICanvasDoc, finish: boolean) => {
     const canvas = { ...next, updatedAt: nowIso() };
     updateWorkspace(route.articleId, (ws) => ({
-      reviews: patchById(ws.reviews, review.id, { canvas, state: finish ? "Final" : "Draft" }),
+      reviews: patchById(ws.reviews, review.id, { canvas, state: "Draft" }),
     }));
     toast.success(finish ? `"${review.name}" saved & finished` : `"${review.name}" saved`);
     if (finish) router.push(back);
   };
+
+  const approve = (next: ICanvasDoc) => {
+    updateWorkspace(route.articleId, (ws) => ({
+      reviews: patchById(ws.reviews, review.id, {
+        canvas: { ...next, updatedAt: nowIso() },
+        state: "Approved",
+      }),
+    }));
+    toast.success(`"${review.name}" approved`);
+  };
+
+  const backToDraft = () => {
+    updateWorkspace(route.articleId, (ws) => ({
+      reviews: patchById(ws.reviews, review.id, { state: "Draft" }),
+    }));
+    toast.info(`"${review.name}" is a draft again`);
+  };
+
+  const approved = review.state === "Approved";
 
   const dataRows = [
     { label: "Style", value: route.articleId },
@@ -82,10 +101,14 @@ export default function CanvasEditor({ route, reviewId }: { route: ArticleRouteP
         <CanvasWorkspace
           key={review.id}
           initialDoc={doc}
-          header={{ left: route.articleId, center: review.name, right: review.state }}
+          header={{ left: route.articleId, center: review.name, right: approved ? "Approved" : "Draft" }}
+          fileName={`${route.articleId} ${review.name}`}
+          approved={approved}
           itemImages={ARTICLE_IMAGES}
           dataRows={dataRows}
           onSave={save}
+          onApprove={approve}
+          onBackToDraft={backToDraft}
           onCancel={() => router.push(back)}
         />
       ) : (

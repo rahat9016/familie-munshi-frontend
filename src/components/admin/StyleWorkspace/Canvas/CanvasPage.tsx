@@ -3,8 +3,10 @@
 import { CanvasElementKind, ICanvasElement, ICanvasPage } from "@/src/types/styleWorkspace";
 import { PointerEvent, useRef } from "react";
 import CanvasElementView from "./CanvasElementView";
-import { CanvasPageProps } from "./types";
+import CanvasCropOverlay from "./CanvasCropOverlay";
+import { CanvasHeader, CanvasPageProps } from "./types";
 import { HEADER_H, makeElement } from "./utils/canvasDoc";
+import { safeLink } from "./utils/textLayout";
 
 type Corner = "nw" | "ne" | "sw" | "se";
 
@@ -16,6 +18,25 @@ type Gesture =
 
 const MIN = 6;
 
+/** Band across the top of every page. */
+export function CanvasPageHeader({ paper, header }: { paper: { w: number; h: number }; header: CanvasHeader }) {
+  const text = { y: 17, fontSize: 10, fontWeight: 700, fill: "#1F2A44", fontFamily: "Arial" };
+  return (
+    <>
+      <rect width={paper.w} height={HEADER_H} fill="#E2E8F0" />
+      <text x={10} {...text}>
+        {header.left}
+      </text>
+      <text x={paper.w / 2} {...text} textAnchor="middle">
+        {header.center}
+      </text>
+      <text x={paper.w - 10} {...text} textAnchor="end">
+        {header.right}
+      </text>
+    </>
+  );
+}
+
 /** One editable page: SVG with header band, elements, selection handles. */
 export default function CanvasPage({
   page,
@@ -25,14 +46,18 @@ export default function CanvasPage({
   shapeKind,
   drawStyle,
   header,
+  readOnly,
   selectedIds,
   editingId,
+  croppingId,
+  onCrop,
   onSelect,
   onEditText,
   onToolDone,
   updateElements,
   commit,
   onDropImage,
+  onDropFiles,
 }: CanvasPageProps) {
   const svgRef = useRef<SVGSVGElement>(null);
   const gesture = useRef<Gesture | null>(null);
@@ -49,7 +74,7 @@ export default function CanvasPage({
     updateElements((els) => els.map((el) => (el.id === id ? { ...el, ...p } : el)), "preview");
 
   const onPointerDown = (e: PointerEvent<SVGSVGElement>) => {
-    if (e.button !== 0 || editingId) return;
+    if (e.button !== 0 || editingId || readOnly) return;
     const target = e.target as Element;
     const handle = target.closest("[data-handle]")?.getAttribute("data-handle") as Corner | null;
     const elId = target.closest("[data-el]")?.getAttribute("data-el") ?? null;
@@ -181,6 +206,7 @@ export default function CanvasPage({
   };
 
   const single = selectedIds.length === 1 ? page.elements.find((e) => e.id === selectedIds[0]) : undefined;
+  const cropping = readOnly ? undefined : page.elements.find((e) => e.id === croppingId);
   const handleSize = 8 / (zoom / 100);
 
   return (
@@ -189,7 +215,7 @@ export default function CanvasPage({
       width={(paper.w * zoom) / 100}
       height={(paper.h * zoom) / 100}
       viewBox={`0 0 ${paper.w} ${paper.h}`}
-      className={tool === "select" ? "touch-none select-none bg-white" : "touch-none select-none bg-white cursor-crosshair"}
+      className={readOnly ? "bg-white" : tool === "select" ? "touch-none select-none bg-white" : "touch-none select-none bg-white cursor-crosshair"}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
@@ -197,30 +223,33 @@ export default function CanvasPage({
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
+        if (readOnly) return;
+        const p = pt(e);
         const src = e.dataTransfer.getData("text/canvas-image");
-        if (src) {
-          const p = pt(e);
-          onDropImage(src, p.x, p.y);
-        }
+        if (src) onDropImage(src, p.x, p.y);
+        else if (e.dataTransfer.files.length) onDropFiles(e.dataTransfer.files, p.x, p.y);
+      }}
+      onDoubleClick={(e) => {
+        if (readOnly || tool !== "select") return;
+        // Pointer capture can retarget the event to the svg, so hit-test.
+        const id = document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-el]")?.getAttribute("data-el");
+        const el = page.elements.find((x) => x.id === id);
+        if (el?.kind === "text" || el?.kind === "callout") onEditText(el.id);
+        if (el?.kind === "image") onCrop(el.id);
       }}
     >
-      <rect width={paper.w} height={HEADER_H} fill="#E2E8F0" />
-      <text x={10} y={17} fontSize={10} fontWeight={700} fill="#1F2A44" fontFamily="Arial">
-        {header.left}
-      </text>
-      <text x={paper.w / 2} y={17} fontSize={10} fontWeight={700} fill="#1F2A44" fontFamily="Arial" textAnchor="middle">
-        {header.center}
-      </text>
-      <text x={paper.w - 10} y={17} fontSize={10} fontWeight={700} fill="#1F2A44" fontFamily="Arial" textAnchor="end">
-        {header.right}
-      </text>
+      <CanvasPageHeader paper={paper} header={header} />
 
       {page.elements.map((el) => (
         <g
           key={el.id}
           data-el={el.id}
-          className={tool === "select" ? "cursor-move" : undefined}
-          onDoubleClick={() => (el.kind === "text" || el.kind === "callout") && onEditText(el.id)}
+          visibility={el.id === croppingId ? "hidden" : undefined}
+          className={readOnly ? (el.link ? "cursor-pointer" : undefined) : tool === "select" ? "cursor-move" : undefined}
+          onClick={() => {
+            const url = readOnly && el.link ? safeLink(el.link) : "";
+            if (url) window.open(url, "_blank", "noopener");
+          }}
         >
           {/* Wide transparent hit area for thin lines. */}
           {(el.kind === "line" || el.kind === "arrow" || el.kind === "pen") && (
@@ -242,7 +271,7 @@ export default function CanvasPage({
       ))}
 
       {page.elements
-        .filter((el) => selectedIds.includes(el.id))
+        .filter((el) => !readOnly && !croppingId && selectedIds.includes(el.id))
         .map((el) => (
           <rect
             key={`sel-${el.id}`}
@@ -259,7 +288,7 @@ export default function CanvasPage({
           />
         ))}
 
-      {single && tool === "select" && !editingId &&
+      {single && tool === "select" && !editingId && !readOnly && !croppingId &&
         (["nw", "ne", "sw", "se"] as Corner[]).map((c) => (
           <rect
             key={c}
@@ -274,6 +303,18 @@ export default function CanvasPage({
             className={c === "nw" || c === "se" ? "cursor-nwse-resize" : "cursor-nesw-resize"}
           />
         ))}
+
+      {cropping && (
+        <CanvasCropOverlay
+          key={cropping.id}
+          el={cropping}
+          zoom={zoom}
+          onDone={(change) => {
+            if (change) updateElements((els) => els.map((x) => (x.id === cropping.id ? { ...x, ...change } : x)), "set");
+            onCrop(null);
+          }}
+        />
+      )}
     </svg>
   );
 }

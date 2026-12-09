@@ -10,6 +10,7 @@ import { ARTICLE_IMAGES, SELECTED_SIZES } from "../../../data/mockWorkspaceData"
 import { createPdf, decorate, NAVY, ORANGE, storePdf } from "../../../utils/pdfUtils";
 import { shortDate } from "../../../utils/workspaceUtils";
 import { DISCLAIMER } from "./supplierRequestFormData";
+import { noteText } from "../../../Canvas/utils/noteHtml";
 
 interface TechPackInput {
   articleId: string;
@@ -157,7 +158,7 @@ export async function buildTechPackPdf({ articleId, sr, samples, sheets, materia
         review?.canvas?.pages.flatMap((p, i) => [
           `Page ${i + 1}`,
           ...p.elements.filter((e) => e.text).map((e) => `• ${e.text}`),
-          ...p.notes.filter((n) => n.text).map((n) => `Note: ${n.text}`),
+          ...p.notes.map((n) => noteText(n.text)).filter(Boolean).map((t) => `Note: ${t}`),
         ]) ?? ["No canvas comments yet."];
       pdf.setFontSize(9);
       pdf.setTextColor(40);

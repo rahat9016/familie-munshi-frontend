@@ -45,7 +45,6 @@ export const toNewSamples = (data: SampleFormType, articleId: string): ISample[]
       receivedDate: "",
       reviewDate: "",
       responsibleUsers: "",
-      interfaceTrigger: false,
       createdAt: nowIso(),
     }))
   );

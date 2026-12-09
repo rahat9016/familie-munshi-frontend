@@ -1,10 +1,35 @@
+import { CommentGridColumn } from "@/src/components/admin/shared/CommentGrid/CommentGrid";
 import InlineTextCell from "@/src/components/admin/SizeChart/shared/InlineTextCell";
-import { Checkbox } from "@/src/components/ui/checkbox";
-import { ColumnDef } from "@/src/components/ui/data-table";
-import { ISample, IStyleReview } from "@/src/types/styleWorkspace";
+import RowActionsMenu from "@/src/components/shared/RowActionsMenu/RowActionsMenu";
+import { cn } from "@/src/lib/utils";
+import {
+  ISample,
+  IStyleReview,
+  SAMPLE_APPROVAL_STATUSES,
+  SAMPLE_REQUEST_STATUSES,
+  SampleApprovalStatus,
+  SampleRequestStatus,
+} from "@/src/types/styleWorkspace";
 import { MessageSquarePlus, Pencil, Trash2 } from "lucide-react";
-import StatusPill from "../../shared/StatusPill";
+import SelectCell from "../../shared/SelectCell";
 import { shortDate } from "../../utils/workspaceUtils";
+
+type Column = CommentGridColumn<ISample>;
+
+type TextKey =
+  | "name"
+  | "type"
+  | "supplierRequest"
+  | "colorway"
+  | "size"
+  | "supplierPo"
+  | "responsibleUsers";
+
+type DateKey =
+  | "planHandoverDate"
+  | "receivedDate"
+  | "reviewDate"
+  | "actualHandoverDate";
 
 export interface SampleRowActions {
   reviewsOf: (sample: ISample) => IStyleReview[];
@@ -15,35 +40,22 @@ export interface SampleRowActions {
   onPatch: (sample: ISample, patch: Partial<ISample>) => void;
 }
 
-const text = (v: unknown) => <span className="text-xs text-secondary">{(v as string) || ""}</span>;
-
-const IconBtn = ({
-  title,
-  onClick,
-  children,
-  tone = "default",
-}: {
-  title: string;
-  onClick: () => void;
-  children: React.ReactNode;
-  tone?: "default" | "danger" | "accent";
-}) => (
-  <button
-    type="button"
-    title={title}
-    aria-label={title}
-    onClick={onClick}
-    className={
-      tone === "danger"
-        ? "inline-flex size-7 items-center justify-center rounded text-secondary-gary hover:bg-rose-50 hover:text-rose-500"
-        : tone === "accent"
-          ? "inline-flex size-7 items-center justify-center rounded bg-yellow-300 text-secondary hover:bg-yellow-400"
-          : "inline-flex size-7 items-center justify-center rounded text-secondary-gary hover:bg-light hover:text-primary"
-    }
-  >
-    {children}
-  </button>
-);
+const text = (
+  key: TextKey,
+  header: string,
+  minWidth: string,
+  accent = false
+): Column => ({
+  key,
+  header,
+  minWidth,
+  filterValue: (r) => r[key],
+  render: (r) => (
+    <span className={cn("text-xs", accent ? "text-primary" : "text-secondary")}>
+      {r[key]}
+    </span>
+  ),
+});
 
 export const GetSampleColumns = ({
   reviewsOf,
@@ -52,98 +64,173 @@ export const GetSampleColumns = ({
   onEdit,
   onDelete,
   onPatch,
-}: SampleRowActions): ColumnDef<ISample>[] => [
-  {
-    header: "Sample",
-    accessorKey: "name",
-    wrap: true,
-    cell: (v) => <span className="block min-w-40 text-xs font-medium text-primary">{v as string}</span>,
-  },
-  {
-    header: "Sample Interface Trigger",
-    accessorKey: "interfaceTrigger",
-    align: "center",
-    cell: (_v, row) => (
-      <Checkbox
-        checked={row.interfaceTrigger}
-        onCheckedChange={(c) => onPatch(row, { interfaceTrigger: c === true })}
-        aria-label="Sample interface trigger"
+}: SampleRowActions): Column[] => {
+  const date = (key: DateKey, header: string): Column => ({
+    key,
+    header,
+    minWidth: "min-w-36",
+    filterValue: (r) => shortDate(r[key]),
+    render: (r) => (
+      <input
+        type="date"
+        aria-label={header}
+        value={r[key] ?? ""}
+        onChange={(e) => onPatch(r, { [key]: e.target.value })}
+        className="h-8 w-full min-w-0 rounded-md border border-transparent bg-transparent px-1 text-xs text-secondary outline-none hover:border-light-dark focus:border-primary focus:bg-white"
       />
     ),
-  },
-  { header: "Supplier ID", accessorKey: "supplierId", cell: text },
-  { header: "Type", accessorKey: "type", wrap: true, cell: text },
-  {
-    header: "Sample Request Status",
-    accessorKey: "requestStatus",
-    cell: (v) => <StatusPill value={v as string} />,
-  },
-  { header: "Supplier Request", accessorKey: "supplierRequest", wrap: true, cell: (v) => <span className="text-xs text-primary">{v as string}</span> },
-  { header: "Colorway", accessorKey: "colorway", cell: (v) => <span className="text-xs text-primary">{v as string}</span> },
-  { header: "Size", accessorKey: "size", cell: text },
-  { header: "Requested Qty", accessorKey: "quantity", align: "right", cell: text },
-  {
-    header: "Special Instructions",
-    accessorKey: "specialInstructions",
-    noPadding: true,
-    cell: (_v, row) => (
+  });
+
+  const longText = (
+    key: "specialInstructions" | "delayReason",
+    header: string,
+    placeholder: string
+  ): Column => ({
+    key,
+    header,
+    minWidth: "min-w-52",
+    filterValue: (r) => r[key] ?? "",
+    render: (r) => (
       <InlineTextCell
-        value={row.specialInstructions}
-        placeholder="Type instructions…"
-        maxLength={300}
-        className="min-w-48 text-xs"
-        ariaLabel={`Special instructions for ${row.name}`}
-        onCommit={(specialInstructions) => onPatch(row, { specialInstructions })}
+        multiline
+        value={r[key] ?? ""}
+        placeholder={placeholder}
+        maxLength={500}
+        className="text-xs"
+        ariaLabel={header}
+        onCommit={(value) => onPatch(r, { [key]: value })}
       />
     ),
-  },
-  { header: "Supplier PO", accessorKey: "supplierPo", cell: text },
-  { header: "Plan Handover Date", accessorKey: "planHandoverDate", cell: (v) => text(shortDate(v as string)) },
-  { header: "Sample Approval Status", accessorKey: "approvalStatus", cell: (v) => <StatusPill value={v as string} /> },
-  { header: "Received Date", accessorKey: "receivedDate", cell: (v) => text(shortDate(v as string)) },
-  { header: "Review Date", accessorKey: "reviewDate", cell: (v) => text(shortDate(v as string)) },
-  { header: "Responsible Users", accessorKey: "responsibleUsers", cell: text },
-  {
-    header: "Data Sheets",
-    accessorKey: "id",
-    wrap: true,
-    cell: (_v, row) => (
-      <div className="flex min-w-36 flex-col items-start gap-1">
-        {reviewsOf(row).map((r) => (
-          <button
-            key={r.id}
-            type="button"
-            onClick={() => onOpenReview(r)}
-            className="rounded bg-yellow-200 px-1.5 py-0.5 text-left text-xs font-medium text-secondary hover:bg-yellow-300"
-          >
-            {r.name}
-          </button>
-        ))}
-      </div>
-    ),
-  },
-  {
-    header: "Actions",
-    accessorKey: "createdAt",
-    align: "right",
-    cell: (_v, row) => (
-      <div className="flex justify-end gap-1">
-        {onEdit && (
-          <IconBtn title="Edit sample" onClick={() => onEdit(row)}>
-            <Pencil className="size-3.5" />
-          </IconBtn>
-        )}
-        {onAddReview && (
-          <IconBtn title="Add Data Sheet comment" tone="accent" onClick={() => onAddReview(row)}>
-            <MessageSquarePlus className="size-3.5" />
-          </IconBtn>
-        )}
-        {onDelete && (
-          <IconBtn title="Delete sample" tone="danger" onClick={() => onDelete(row)}>
-            <Trash2 className="size-3.5" />
-          </IconBtn>
-        )}
-      </div>
-    ),
-  },
-];
+  });
+
+  return [
+    text("name", "Sample", "min-w-48", true),
+    text("type", "Type", "min-w-36"),
+    {
+      key: "requestStatus",
+      header: "Sample Request Status",
+      minWidth: "min-w-40",
+      filterValue: (r) => r.requestStatus,
+      render: (r) => (
+        <SelectCell
+          pill
+          clearable={false}
+          label="Sample request status"
+          value={r.requestStatus}
+          options={SAMPLE_REQUEST_STATUSES}
+          onChange={(v) =>
+            onPatch(r, { requestStatus: v as SampleRequestStatus })
+          }
+        />
+      ),
+    },
+    text("supplierRequest", "Supplier Request", "min-w-40", true),
+    text("colorway", "Colorway", "min-w-28", true),
+    text("size", "Size", "min-w-24"),
+    {
+      key: "quantity",
+      header: "Requested Qty",
+      align: "right",
+      minWidth: "min-w-28",
+      filterValue: (r) => String(r.quantity),
+      render: (r) => <span className="text-xs text-secondary">{r.quantity}</span>,
+    },
+    longText("specialInstructions", "Special Instructions", "Type instructions…"),
+    text("supplierPo", "Supplier PO", "min-w-32"),
+    date("planHandoverDate", "Plan Handover Date"),
+    {
+      key: "approvalStatus",
+      header: "Sample Approval Status",
+      minWidth: "min-w-44",
+      filterValue: (r) => r.approvalStatus,
+      render: (r) => (
+        <SelectCell
+          pill
+          label="Sample approval status"
+          value={r.approvalStatus}
+          options={SAMPLE_APPROVAL_STATUSES.filter(Boolean)}
+          onChange={(v) =>
+            onPatch(r, { approvalStatus: v as SampleApprovalStatus })
+          }
+        />
+      ),
+    },
+    date("receivedDate", "Received Date"),
+    date("reviewDate", "Review Date"),
+    text("responsibleUsers", "Responsible Users", "min-w-36"),
+    {
+      key: "dataSheets",
+      header: "Data Sheets",
+      minWidth: "min-w-48",
+      filterValue: (r) => reviewsOf(r).map((v) => v.name),
+      render: (r) => (
+        <div className="flex flex-col items-start gap-1">
+          {reviewsOf(r).map((v) => (
+            <button
+              key={v.id}
+              type="button"
+              title="Open canvas"
+              onClick={() => onOpenReview(v)}
+              className={cn(
+                "rounded px-1.5 py-0.5 text-left text-xs font-medium text-secondary",
+                v.state === "Approved"
+                  ? "bg-emerald-200 hover:bg-emerald-300"
+                  : "bg-yellow-200 hover:bg-yellow-300"
+              )}
+            >
+              {v.name}
+            </button>
+          ))}
+        </div>
+      ),
+    },
+    {
+      key: "dataSheetType",
+      header: "Data Sheet Type",
+      minWidth: "min-w-32",
+      filterValue: (r) => (reviewsOf(r).length ? "Style Review" : ""),
+      render: (r) => (
+        <span className="text-xs text-secondary">
+          {reviewsOf(r).length > 0 && "Style Review"}
+        </span>
+      ),
+    },
+    date("actualHandoverDate", "Actual Handover Date"),
+    longText("delayReason", "Delay Reason", "Add reason…"),
+    {
+      key: "actions",
+      header: "Actions",
+      align: "right",
+      commentable: false,
+      render: (r) => (
+        <RowActionsMenu
+          label={`Actions for ${r.name}`}
+          actions={[
+            {
+              key: "edit",
+              label: "Edit",
+              icon: Pencil,
+              onSelect: () => onEdit?.(r),
+              hidden: !onEdit,
+            },
+            {
+              key: "review",
+              label: "Add Data Sheet comment",
+              icon: MessageSquarePlus,
+              onSelect: () => onAddReview?.(r),
+              hidden: !onAddReview,
+            },
+            {
+              key: "delete",
+              label: "Delete",
+              icon: Trash2,
+              variant: "danger",
+              onSelect: () => onDelete?.(r),
+              hidden: !onDelete,
+            },
+          ]}
+        />
+      ),
+    },
+  ];
+};

@@ -5,28 +5,40 @@ import {
   CanvasShapeKind,
   ICanvasDoc,
   ICanvasElement,
+  ICanvasNote,
   PAPER_SIZES,
 } from "@/src/types/styleWorkspace";
 import { newLocalId } from "@/src/utils/createLocalStore";
-import { Plus, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "react-toastify";
 import { addCanvasUpload, removeCanvasUpload, useCanvasUploads } from "../hooks/useWorkspaceStore";
 import { dateTime } from "../utils/workspaceUtils";
 import CanvasAssetsPanel from "./CanvasAssetsPanel";
 import CanvasFormatPanel from "./CanvasFormatPanel";
-import CanvasPage, { CanvasPageThumb } from "./CanvasPage";
+import CanvasPage from "./CanvasPage";
+import CanvasPagesRail from "./CanvasPagesRail";
 import CanvasToolbar from "./CanvasToolbar";
+import Splitter from "./Splitter";
+import CanvasNotes from "./Notes/CanvasNotes";
 import { useCanvasHistory } from "./hooks/useCanvasHistory";
-import { AlignMode, ArrangeMode, CanvasTool, DrawStyle, ElementsUpdater } from "./types";
+import { useCanvasLayout } from "./hooks/useCanvasLayout";
+import { AlignMode, ArrangeMode, CanvasHeader, CanvasTool, DrawStyle, ElementsUpdater } from "./types";
 import { HEADER_H, bounds, makeElement, newPage, toCanvasUpload } from "./utils/canvasDoc";
+import { cropPatch, imageRatio, ratioCrop, FULL_CROP } from "./utils/imageCrop";
+import { fitAutoSize } from "./utils/textLayout";
 
 interface CanvasWorkspaceProps {
   initialDoc: ICanvasDoc;
-  header: { left: string; center: string; right: string };
+  header: CanvasHeader;
+  /** Name of the downloaded PDF. */
+  fileName: string;
+  /** Approved canvases are locked until moved back to Draft. */
+  approved: boolean;
   itemImages: { src: string; label: string }[];
   dataRows: { label: string; value: string }[];
   onSave: (doc: ICanvasDoc, finish: boolean) => void;
+  onApprove: (doc: ICanvasDoc) => void;
+  onBackToDraft: () => void;
   onCancel: () => void;
 }
 
@@ -35,19 +47,27 @@ const TOOL_KEYS: Record<string, CanvasTool> = { v: "select", l: "line", a: "arro
 export default function CanvasWorkspace({
   initialDoc,
   header,
+  fileName,
+  approved,
   itemImages,
   dataRows,
   onSave,
+  onApprove,
+  onBackToDraft,
   onCancel,
 }: CanvasWorkspaceProps) {
   const history = useCanvasHistory(initialDoc);
   const { doc, set, preview, commit, undo, redo } = history;
   const uploads = useCanvasUploads();
-  const rootRef = useRef<HTMLDivElement>(null);
+  const pasteRef = useRef<(files: File[]) => void>(() => {});
 
   const [pageIndex, setPageIndex] = useState(0);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [croppingId, setCroppingId] = useState<string | null>(null);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const layout = useCanvasLayout();
   const [tool, setTool] = useState<CanvasTool>("select");
   const [shapeKind, setShapeKind] = useState<CanvasShapeKind>("rect");
   const [zoom, setZoom] = useState(100);
@@ -61,7 +81,7 @@ export default function CanvasWorkspace({
     (fn: ElementsUpdater, mode: "set" | "preview") => {
       const apply = (d: ICanvasDoc): ICanvasDoc => ({
         ...d,
-        pages: d.pages.map((p) => (p.id === page.id ? { ...p, elements: fn(p.elements) } : p)),
+        pages: d.pages.map((p) => (p.id === page.id ? { ...p, elements: fitAutoSize(p.elements, fn(p.elements)) } : p)),
       });
       if (mode === "set") set(apply);
       else preview(apply);
@@ -134,6 +154,8 @@ export default function CanvasWorkspace({
       const d = mode === "rotateLeft" ? -15 : 15;
       return updateElements((els) => els.map((e) => (selectedIds.includes(e.id) ? { ...e, rotation: (e.rotation + d + 360) % 360 } : e)), "set");
     }
+    if (mode === "flipH" || mode === "flipV")
+      return updateElements((els) => els.map((e) => (selectedIds.includes(e.id) ? { ...e, [mode]: !e[mode] } : e)), "set");
     updateElements((els) => {
       const picked = els.filter((e) => selectedIds.includes(e.id));
       const rest = els.filter((e) => !selectedIds.includes(e.id));
@@ -186,10 +208,77 @@ export default function CanvasWorkspace({
     }
   };
 
-  const setNotes = (notes: ICanvasDoc["pages"][number]["notes"], record: boolean) => {
-    const apply = (d: ICanvasDoc) => ({ ...d, pages: d.pages.map((p) => (p.id === page.id ? { ...p, notes } : p)) });
+  /** Picture files dropped or pasted straight onto the page. */
+  const insertFiles = async (files: File[], x?: number, y?: number) => {
+    for (const f of files.filter((file) => file.type.startsWith("image/"))) {
+      try {
+        insertImage(await toCanvasUpload(f), x, y);
+      } catch (e) {
+        toast.error((e as Error).message);
+      }
+    }
+  };
+
+  // ── Image options (single selected image) ──
+  const image = selected.length === 1 && selected[0].kind === "image" ? selected[0] : undefined;
+
+  const cropToRatio = (ratio: number | null) => {
+    if (image) patchSelected(cropPatch(image, ratio ? ratioCrop(image, ratio) : FULL_CROP));
+  };
+
+  const replaceImage = async (files: FileList | null) => {
+    const file = files?.[0];
+    if (!file || !image) return;
+    try {
+      const src = await toCanvasUpload(file);
+      const ratio = await imageRatio(src);
+      patchSelected({ src, crop: undefined, h: image.w / ratio });
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  };
+
+  const resetImage = async () => {
+    if (!image?.src) return;
+    try {
+      const ratio = await imageRatio(image.src);
+      const w = image.w / (image.crop?.w ?? 1);
+      updateElements(
+        (els) =>
+          els.map((e) =>
+            e.id === image.id
+              ? { ...e, w, h: w / ratio, crop: undefined, fit: undefined, flipH: undefined, flipV: undefined, dash: undefined, rotation: 0, stroke: "none", fill: "none" }
+              : e
+          ),
+        "set"
+      );
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  };
+
+  const updateNotes = (fn: (notes: ICanvasNote[]) => ICanvasNote[], record: boolean) => {
+    const apply = (d: ICanvasDoc) => ({ ...d, pages: d.pages.map((p) => (p.id === page.id ? { ...p, notes: fn(p.notes) } : p)) });
     if (record) set(apply);
     else preview(apply);
+  };
+
+  const openPage = (index: number) => {
+    commit();
+    setPageIndex(index);
+    setSelectedIds([]);
+    setEditingId(null);
+    setCroppingId(null);
+  };
+
+  const movePage = (id: string, targetId: string, after: boolean) => {
+    const moving = doc.pages.find((p) => p.id === id);
+    if (!moving) return;
+    const pages = doc.pages.filter((p) => p.id !== id);
+    pages.splice(pages.findIndex((p) => p.id === targetId) + (after ? 1 : 0), 0, moving);
+    set((d) => ({ ...d, pages }));
+    // Stay on the page that was open.
+    setPageIndex(pages.findIndex((p) => p.id === page.id));
   };
 
   const addPage = () => {
@@ -202,7 +291,7 @@ export default function CanvasWorkspace({
   const removePage = (index: number) => {
     if (doc.pages.length === 1) return;
     set((d) => ({ ...d, pages: d.pages.filter((_, i) => i !== index) }));
-    setPageIndex((i) => Math.max(0, Math.min(i, doc.pages.length - 2)));
+    setPageIndex((i) => Math.max(0, Math.min(index < i ? i - 1 : i, doc.pages.length - 2)));
     setSelectedIds([]);
   };
 
@@ -210,7 +299,7 @@ export default function CanvasWorkspace({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
-      if (editingId || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName)) return;
+      if (approved || editingId || t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName)) return;
       const mod = e.metaKey || e.ctrlKey;
       if (mod && e.key.toLowerCase() === "z") {
         e.preventDefault();
@@ -240,7 +329,31 @@ export default function CanvasWorkspace({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [editingId, selectedIds, undo, redo, deleteSelected, duplicateSelected, updateElements]);
+  }, [approved, editingId, selectedIds, undo, redo, deleteSelected, duplicateSelected, updateElements]);
+
+  // Ctrl+V: pictures copied from elsewhere (Snip tool, browser, …).
+  useEffect(() => {
+    pasteRef.current = (files) => void insertFiles(files);
+  });
+  useEffect(() => {
+    if (approved) return;
+    const onPaste = (e: ClipboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (t.isContentEditable || ["INPUT", "TEXTAREA"].includes(t.tagName)) return;
+      const files = Array.from(e.clipboardData?.files ?? []).filter((f) => f.type.startsWith("image/"));
+      if (!files.length) return;
+      e.preventDefault();
+      pasteRef.current(files);
+    };
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  }, [approved]);
+
+  useEffect(() => {
+    const onChange = () => setFullscreen(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
 
   // Warn before leaving with unsaved changes.
   useEffect(() => {
@@ -256,8 +369,42 @@ export default function CanvasWorkspace({
     history.markSaved();
   };
 
+  const approve = () => {
+    commit();
+    onApprove(doc);
+    history.markSaved();
+    setSelectedIds([]);
+    setEditingId(null);
+    setCroppingId(null);
+    setTool("select");
+  };
+
+  const pageHeader = { ...header, right: `${header.right} ${dateTime(doc.updatedAt)}` };
+
+  const exportAs = async (kind: "pdf" | "print") => {
+    setBusy(true);
+    try {
+      const { downloadCanvasPdf, printCanvas } = await import("./utils/canvasExport");
+      if (kind === "pdf") await downloadCanvasPdf(doc, pageHeader, fileName);
+      else await printCanvas(doc, pageHeader);
+    } catch {
+      toast.error(
+        kind === "pdf"
+          ? "This browser could not make the PDF — use Print and choose “Save as PDF”."
+          : "Could not open the print dialog."
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
-    <div ref={rootRef} className="flex h-[calc(100vh-11rem)] min-h-[34rem] flex-col overflow-hidden rounded-lg border border-orange-300 bg-white">
+    <div
+      className={cn(
+        "flex flex-col overflow-hidden border border-orange-300 bg-white",
+        fullscreen ? "fixed inset-0 z-45" : "h-[calc(100vh-11rem)] min-h-[34rem] rounded-lg"
+      )}
+    >
       <CanvasToolbar
         tool={tool}
         shapeKind={shapeKind}
@@ -283,54 +430,35 @@ export default function CanvasWorkspace({
         onCancel={() => {
           if (!history.dirty || window.confirm("Discard unsaved canvas changes?")) onCancel();
         }}
+        approved={approved}
+        busy={busy}
+        onApprove={approve}
+        onBackToDraft={onBackToDraft}
+        onPdf={() => void exportAs("pdf")}
+        onPrint={() => void exportAs("print")}
         onFullscreen={() => {
           if (document.fullscreenElement) void document.exitFullscreen();
-          else void rootRef.current?.requestFullscreen();
+          else void document.documentElement.requestFullscreen();
         }}
       />
 
-      <div className="grid min-h-0 flex-1 grid-cols-[7.5rem_minmax(0,1fr)_15rem]">
-        {/* Pages rail */}
-        <aside className="overflow-y-auto border-r border-light-dark bg-light/50 p-2">
-          {doc.pages.map((p, i) => (
-            <div key={p.id} className="group relative mb-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setPageIndex(i);
-                  setSelectedIds([]);
-                }}
-                className={cn("flex w-full gap-1 text-left", i === pageIndex ? "text-sky-700" : "text-secondary-gary")}
-              >
-                <span className="w-3 text-xs font-semibold">{i + 1}</span>
-                <span className={cn("flex-1 overflow-hidden rounded border", i === pageIndex ? "border-sky-500 ring-2 ring-sky-200" : "border-light-dark")}>
-                  <CanvasPageThumb page={p} paper={paper} />
-                </span>
-              </button>
-              {doc.pages.length > 1 && (
-                <button
-                  type="button"
-                  aria-label={`Delete page ${i + 1}`}
-                  onClick={() => removePage(i)}
-                  className="absolute right-1 top-1 hidden size-5 items-center justify-center rounded bg-white text-rose-500 shadow group-hover:flex"
-                >
-                  <Trash2 className="size-3" />
-                </button>
-              )}
-            </div>
-          ))}
-          <button
-            type="button"
-            onClick={addPage}
-            className="ml-4 flex w-[calc(100%-1rem)] items-center justify-center gap-1 rounded border border-dashed border-light-dark py-2 text-xs text-secondary-gary hover:border-sky-500 hover:text-sky-700"
-          >
-            <Plus className="size-3" /> Page
-          </button>
+      <div className="flex min-h-0 flex-1">
+        <aside className="shrink-0" style={{ width: layout.rail }}>
+          <CanvasPagesRail
+            pages={doc.pages}
+            paper={paper}
+            pageIndex={pageIndex}
+            readOnly={approved}
+            onSelect={openPage}
+            onAdd={addPage}
+            onRemove={removePage}
+            onMove={movePage}
+          />
         </aside>
+        <Splitter label="Drag to resize the page list" onDrag={(dx) => layout.resize("rail", dx)} onEnd={layout.save} />
 
-        {/* Page + notes */}
-        <div className="overflow-auto bg-[#EEF1F6] p-4">
-          <div className="mx-auto flex w-max gap-3">
+        <div className="min-w-40 flex-1 overflow-auto bg-[#EEF1F6] p-4">
+          <div className="mx-auto w-max">
             <div className="shadow-md">
               <CanvasPage
                 page={page}
@@ -339,58 +467,49 @@ export default function CanvasWorkspace({
                 tool={tool}
                 shapeKind={shapeKind}
                 drawStyle={drawStyle}
-                header={{ ...header, right: `${header.right} ${dateTime(doc.updatedAt)}` }}
+                header={pageHeader}
+                readOnly={approved}
                 selectedIds={selectedIds}
                 editingId={editingId}
+                croppingId={croppingId}
+                onCrop={setCroppingId}
                 onSelect={setSelectedIds}
                 onEditText={setEditingId}
                 onToolDone={() => setTool("select")}
                 updateElements={updateElements}
                 commit={commit}
                 onDropImage={(src, x, y) => insertImage(src, x, y)}
+                onDropFiles={(files, x, y) => void insertFiles(Array.from(files), x, y)}
               />
-            </div>
-            <div className="w-56 shrink-0 self-start rounded-md bg-white p-2 shadow-md" style={{ minHeight: (paper.h * zoom) / 100 }}>
-              <p className="mb-2 text-xs font-semibold text-secondary">Notes · page {pageIndex + 1}</p>
-              {page.notes.map((n, i) => (
-                <div key={n.id} className="relative mb-2">
-                  <textarea
-                    value={n.text}
-                    placeholder={`Note ${i + 1}`}
-                    onChange={(e) => setNotes(page.notes.map((x) => (x.id === n.id ? { ...x, text: e.target.value } : x)), false)}
-                    onBlur={commit}
-                    className="h-20 w-full resize-y rounded border border-yellow-300 bg-yellow-50 p-2 pr-6 text-xs text-secondary outline-none focus:border-sky-500"
-                  />
-                  <button
-                    type="button"
-                    aria-label="Remove note"
-                    onClick={() => setNotes(page.notes.filter((x) => x.id !== n.id), true)}
-                    className="absolute right-1 top-1 text-secondary-gary hover:text-rose-500"
-                  >
-                    <X className="size-3.5" />
-                  </button>
-                </div>
-              ))}
-              <button
-                type="button"
-                onClick={() => setNotes([...page.notes, { id: newLocalId("note"), text: "" }], true)}
-                className="text-xs font-medium text-sky-700 hover:underline"
-              >
-                + Add Note
-              </button>
             </div>
           </div>
         </div>
 
+        <Splitter label="Drag to resize the notes" onDrag={(dx) => layout.resize("notes", -dx)} onEnd={layout.save} />
+        <div className="shrink-0" style={{ width: layout.notes }}>
+          <CanvasNotes
+            key={page.id}
+            notes={page.notes}
+            pageNumber={pageIndex + 1}
+            readOnly={approved}
+            onChange={updateNotes}
+            onCommit={commit}
+          />
+        </div>
+
         {/* Right panel */}
-        <aside className="overflow-y-auto border-l border-light-dark bg-white">
+        {!approved && (
+        <aside className="w-60 shrink-0 overflow-y-auto border-l border-light-dark bg-white">
           {selected.length > 0 ? (
             <CanvasFormatPanel
               selected={selected}
-              paper={paper}
               onChange={patchSelected}
               onAlign={align}
               onArrange={arrange}
+              onCrop={() => image && setCroppingId(image.id)}
+              onCropRatio={cropToRatio}
+              onReplaceImage={(files) => void replaceImage(files)}
+              onResetImage={() => void resetImage()}
             />
           ) : (
             <CanvasAssetsPanel
@@ -404,6 +523,7 @@ export default function CanvasWorkspace({
             />
           )}
         </aside>
+        )}
       </div>
     </div>
   );

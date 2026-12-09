@@ -16,18 +16,6 @@ export const FONT_FAMILIES = ["Arial", "Georgia", "Courier New", "Verdana", "Tim
 export const FONT_SIZES = [10, 12, 14, 16, 18, 20, 24, 28, 32, 40, 48];
 export const STROKE_WIDTHS = [1, 2, 3, 4, 6, 8];
 export const ZOOMS = [50, 75, 100, 125, 150, 200];
-export const SWATCHES = [
-  "#E11D48",
-  "#F07A1C",
-  "#EAB308",
-  "#16A34A",
-  "#0284C7",
-  "#7C3AED",
-  "#1F2A44",
-  "#6B7280",
-  "#FFFFFF",
-  "#000000",
-];
 
 export const newPage = (elements: ICanvasElement[] = []): ICanvasPage => ({
   id: newLocalId("pg"),

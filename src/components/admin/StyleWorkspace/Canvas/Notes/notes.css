@@ -1,0 +1,19 @@
+.canvas-note .tiptap {
+  min-height: 3rem;
+  outline: none;
+  overflow-wrap: anywhere;
+}
+.canvas-note .tiptap p { margin: 0; }
+.canvas-note h1 { font-size: 1.6em; font-weight: 700; }
+.canvas-note h2 { font-size: 1.35em; font-weight: 700; }
+.canvas-note h3 { font-size: 1.15em; font-weight: 700; }
+.canvas-note ul { list-style: disc; padding-left: 1.25rem; }
+.canvas-note ol { list-style: decimal; padding-left: 1.25rem; }
+.canvas-note a { color: #0369a1; text-decoration: underline; }
+.canvas-note p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: #9ca3af;
+  pointer-events: none;
+}

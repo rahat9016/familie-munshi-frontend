@@ -2,18 +2,24 @@
 
 import { useCareLabelStore } from "@/src/components/admin/CareLabelInfo/hooks/useCareLabelStore";
 import CareSymbol from "@/src/components/admin/CareLabelInfo/shared/CareSymbol";
+import RearrangeMenu from "@/src/components/admin/Materials/MaterialGrid/RearrangeMenu";
+import CommentGrid from "@/src/components/admin/shared/CommentGrid/CommentGrid";
+import { useColumnOrder } from "@/src/components/admin/shared/CommentGrid/useColumnOrder";
+import { commentText } from "@/src/components/shared/CellComment/commentColors";
+import CommentModal from "@/src/components/shared/CellComment/CommentModal";
 import { ICareLabel } from "@/src/types/careLabel";
+import { ICellComment } from "@/src/types/common/cellComment";
 import { IBomPlacement, IStyleBom, TRANSLATION_LANGUAGES } from "@/src/types/styleWorkspace";
 import { MinusCircle, Plus } from "lucide-react";
 import { useState } from "react";
 import PickerModal from "../../../shared/PickerModal";
 import SectionCard from "../../../shared/SectionCard";
+import { moveIds, withComment } from "../utils/bomUtils";
+import { CareRow, GetCareLabelColumns } from "./CareLabelColumns";
 
-const TH = "border-b border-light-dark px-3 py-2 text-left text-xs font-semibold text-secondary";
-const TD = "border-b border-light-dark/60 px-3 py-2 text-xs text-secondary";
 
 const AddBtn = ({ label, onClick, disabled }: { label: string; onClick: () => void; disabled?: boolean }) => (
-  <button type="button" disabled={disabled} onClick={onClick} className="inline-flex h-8 items-center gap-1 rounded-md bg-sky-600 px-3 text-xs font-semibold text-white hover:bg-sky-700 disabled:opacity-40">
+  <button type="button" disabled={disabled} onClick={onClick} className="inline-flex h-11 items-center gap-1 rounded-md bg-sky-600 px-3 text-sm font-semibold text-white hover:bg-sky-700 disabled:opacity-40">
     <Plus className="size-3.5" /> {label}
   </button>
 );
@@ -26,46 +32,54 @@ export default function CareComposition({ bom, locked, onChange }: { bom: IStyle
   const { labels } = useCareLabelStore();
   const [picker, setPicker] = useState<"care" | "composition" | "translation">();
   const selected = labels.filter((l) => bom.careLabelIds.includes(l.id));
-  const groups: { title: string; rows: ICareLabel[] }[] = [
-    { title: "Icon", rows: selected.filter((l) => l.purpose === "Icon") },
-    { title: "Text", rows: selected.filter((l) => l.purpose === "Text") },
-  ];
+  const [commenting, setCommenting] = useState<{ id: string; key: string; header: string }>();
+  // Rows in the saved order (drag to change it).
+  const rows: CareRow[] = bom.careLabelIds
+    .map((id) => selected.find((l) => l.id === id))
+    .filter((l): l is ICareLabel => !!l)
+    .map((l) => ({ ...l, cellComments: bom.careComments?.[l.id] }));
+
+  const setComment = (id: string, key: string, comment: ICellComment | null) =>
+    onChange({ careComments: { ...bom.careComments, [id]: withComment(bom.careComments?.[id], key, comment) } });
+
+  const allColumns = GetCareLabelColumns({
+    locked,
+    onRemove: (l) => onChange({ careLabelIds: bom.careLabelIds.filter((x) => x !== l.id) }),
+  });
+  const movable = allColumns.filter((c) => c.key !== "actions");
+  const layout = useColumnOrder("bom-care-labels", movable.map((c) => c.key));
+  const columns = [...layout.order, "actions"].flatMap((k) => allColumns.filter((c) => c.key === k));
+  const commented = rows.find((r) => r.id === commenting?.id);
 
   return (
     <div className="space-y-4">
-      <SectionCard title="Care Labels" actions={<AddBtn label="Select Care Labels" disabled={locked} onClick={() => setPicker("care")} />}>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[56rem] border-collapse">
-            <thead className="bg-[#E3E8F2]">
-              <tr>{["Image", "Care Type", "Care Label", "Type", "Purpose", "Code", "Active", "German", "English", ""].map((h) => <th key={h} className={TH}>{h}</th>)}</tr>
-            </thead>
-            <tbody>
-              {groups.map((g) => [
-                <tr key={g.title} className="bg-light/70"><td colSpan={10} className="px-3 py-1.5 text-xs font-semibold">{g.title} ({g.rows.length})</td></tr>,
-                ...g.rows.map((l) => (
-                  <tr key={l.id}>
-                    <td className={TD}>{l.purpose === "Icon" ? <CareSymbol careType={l.careType} symbol={l.symbol} className="size-8" /> : null}</td>
-                    <td className={TD}>{l.careType}</td>
-                    <td className={`${TD} text-primary`}>{l.name}</td>
-                    <td className={TD}>Care Label</td>
-                    <td className={TD}>{l.purpose}</td>
-                    <td className={TD}>{l.code}</td>
-                    <td className={TD}><input type="checkbox" checked={l.active} readOnly aria-label="Active" /></td>
-                    <td className={TD}>{l.german}</td>
-                    <td className={TD}>{l.english}</td>
-                    <td className={TD}>
-                      {!locked && (
-                        <button type="button" aria-label={`Remove ${l.name}`} onClick={() => onChange({ careLabelIds: bom.careLabelIds.filter((x) => x !== l.id) })} className="text-secondary-gary hover:text-rose-500">
-                          <MinusCircle className="size-4" />
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                )),
-              ])}
-            </tbody>
-          </table>
-        </div>
+      <SectionCard
+        title="Care Labels"
+        actions={
+          <div className="flex items-center gap-2">
+            <RearrangeMenu
+              order={layout.order}
+              labels={Object.fromEntries(movable.map((c) => [c.key, c.header]))}
+              onChange={layout.setOrder}
+              onReset={layout.reset}
+            />
+            <AddBtn label="Select Care Labels" disabled={locked} onClick={() => setPicker("care")} />
+          </div>
+        }
+      >
+        <CommentGrid
+          columns={columns}
+          rows={rows}
+          groups={[
+            { key: "Icon", label: "Icon" },
+            { key: "Text", label: "Text" },
+          ]}
+          groupOf={(l) => l.purpose}
+          onMove={locked ? undefined : (ids, targetId, after) => onChange({ careLabelIds: moveIds(rows, ids, targetId, after).map((l) => l.id) })}
+          onColumnMove={layout.move}
+          onEditComment={(row, column) => setCommenting({ id: row.id, key: column.key, header: column.header })}
+          onResetComment={(row, column) => setComment(row.id, column.key, null)}
+        />
       </SectionCard>
 
       <SectionCard title="Composition" actions={<AddBtn label="Select Composition" disabled={locked} onClick={() => setPicker("composition")} />} bodyClassName="flex flex-wrap gap-3 p-4">
@@ -99,6 +113,19 @@ export default function CareComposition({ bom, locked, onChange }: { bom: IStyle
           </span>
         ))}
       </SectionCard>
+
+      {commenting && commented && (
+        <CommentModal
+          key={`${commenting.id}-${commenting.key}`}
+          context={`${commenting.header} · ${commented.name}`}
+          initial={commented.cellComments?.[commenting.key]}
+          onSave={(c) => {
+            setComment(commenting.id, commenting.key, commentText(c.html) || c.color ? c : null);
+            setCommenting(undefined);
+          }}
+          onClose={() => setCommenting(undefined)}
+        />
+      )}
 
       {picker === "care" && (
         <PickerModal

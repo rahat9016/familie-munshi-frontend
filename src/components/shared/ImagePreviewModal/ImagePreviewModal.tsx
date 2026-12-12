@@ -8,7 +8,7 @@ import {
   DialogTitle,
 } from "@/src/components/ui/dialog";
 import { cn } from "@/src/lib/utils";
-import { ChevronLeft, ChevronRight, ImageIcon } from "lucide-react";
+import { ChevronLeft, ChevronRight, ImageIcon, Trash2 } from "lucide-react";
 import { KeyboardEvent, MouseEvent, useState } from "react";
 import { ImagePreviewModalProps } from "./types";
 
@@ -26,6 +26,8 @@ export default function ImagePreviewModal({
   alt = "Image",
   size = "default",
   onClose,
+  onRename,
+  onRemove,
 }: ImagePreviewModalProps) {
   const large = size === "large";
   const [index, setIndex] = useState(initialIndex);
@@ -43,7 +45,9 @@ export default function ImagePreviewModal({
   }
 
   const count = images.length;
-  const current = images[Math.min(index, Math.max(0, count - 1))];
+  const currentIndex = Math.min(index, Math.max(0, count - 1));
+  const current = images[currentIndex];
+  const hasCaptionRow = !!current && (!!onRename || !!onRemove || !!current.name);
 
   const goTo = (next: number) => {
     if (count === 0) return;
@@ -62,8 +66,8 @@ export default function ImagePreviewModal({
   };
 
   const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key === "ArrowLeft") goTo(index - 1);
-    if (e.key === "ArrowRight") goTo(index + 1);
+    if (e.key === "ArrowLeft") goTo(currentIndex - 1);
+    if (e.key === "ArrowRight") goTo(currentIndex + 1);
   };
 
   return (
@@ -85,10 +89,44 @@ export default function ImagePreviewModal({
           </DialogDescription>
         </DialogHeader>
 
+        {hasCaptionRow && (
+          <div className="flex items-center gap-2">
+            {onRename ? (
+              <input
+                key={current.id}
+                defaultValue={current.name ?? ""}
+                placeholder="Name this picture (e.g. the fault)"
+                aria-label="Picture name"
+                maxLength={80}
+                onBlur={(e) => {
+                  const next = e.target.value.trim();
+                  if (next !== (current.name ?? "")) onRename(currentIndex, next);
+                }}
+                onKeyDown={(e) => {
+                  e.stopPropagation();
+                  if (e.key === "Enter") e.currentTarget.blur();
+                }}
+                className="h-9 min-w-0 flex-1 rounded-md border border-light-dark px-3 text-sm text-secondary outline-none focus:border-primary"
+              />
+            ) : (
+              <p className="flex-1 text-sm font-semibold text-secondary">{current.name}</p>
+            )}
+            {onRemove && (
+              <button
+                type="button"
+                onClick={() => onRemove(currentIndex)}
+                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-md border border-red-200 px-3 text-sm text-red-600 hover:bg-red-50"
+              >
+                <Trash2 className="size-4" /> Remove
+              </button>
+            )}
+          </div>
+        )}
+
         <div
           className={cn(
             "relative flex items-center justify-center overflow-hidden rounded-md bg-light",
-            large ? "h-[78vh]" : "h-[60vh]"
+            large ? (hasCaptionRow ? "h-[66vh]" : "h-[78vh]") : hasCaptionRow ? "h-[52vh]" : "h-[60vh]"
           )}
         >
           {current ? (
@@ -96,7 +134,7 @@ export default function ImagePreviewModal({
             <img
               key={current.id}
               src={current.url}
-              alt={`${alt} ${index + 1}`}
+              alt={current.name || `${alt} ${currentIndex + 1}`}
               draggable={false}
               onClick={(e) => {
                 setOrigin(originFrom(e));
@@ -124,7 +162,7 @@ export default function ImagePreviewModal({
               <button
                 type="button"
                 aria-label="Previous image"
-                onClick={() => goTo(index - 1)}
+                onClick={() => goTo(currentIndex - 1)}
                 className="absolute left-3 top-1/2 -translate-y-1/2 cursor-pointer rounded-full bg-black/50 p-2 text-white transition-colors hover:bg-black/70"
               >
                 <ChevronLeft className="size-5" />
@@ -132,13 +170,13 @@ export default function ImagePreviewModal({
               <button
                 type="button"
                 aria-label="Next image"
-                onClick={() => goTo(index + 1)}
+                onClick={() => goTo(currentIndex + 1)}
                 className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer rounded-full bg-black/50 p-2 text-white transition-colors hover:bg-black/70"
               >
                 <ChevronRight className="size-5" />
               </button>
               <span className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-black/60 px-3 py-1 text-xs font-semibold text-white">
-                {index + 1} / {count}
+                {currentIndex + 1} / {count}
               </span>
             </>
           )}
@@ -154,7 +192,7 @@ export default function ImagePreviewModal({
                 aria-label={`Show image ${i + 1}`}
                 className={cn(
                   "size-16 shrink-0 cursor-pointer overflow-hidden rounded-md border-2 transition-colors",
-                  i === index
+                  i === currentIndex
                     ? "border-primary"
                     : "border-transparent opacity-70 hover:opacity-100"
                 )}
@@ -162,7 +200,8 @@ export default function ImagePreviewModal({
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={image.url}
-                  alt={`${alt} ${i + 1}`}
+                  alt={image.name || `${alt} ${i + 1}`}
+                  title={image.name}
                   className="size-full object-cover"
                 />
               </button>

@@ -14,6 +14,7 @@ import {
   ISupplierQuote,
   ISupplierRequest,
 } from "@/src/types/styleWorkspace";
+import { ICellComment } from "@/src/types/common/cellComment";
 import { createLocalStore } from "@/src/utils/createLocalStore";
 import {
   seedInspections,
@@ -39,6 +40,10 @@ export interface IStyleWorkspace {
   boms: IStyleBom[];
   specSheets: ISpecSheet[];
   documents: IStyleDocument[];
+  /** Style → Colorways: cell comments per colorway code, then column key. */
+  colorwayComments: Record<string, Record<string, ICellComment>>;
+  /** Style → Colorways: row order (colorway codes) set by dragging. */
+  colorwayOrder: string[];
 }
 
 interface WorkspaceState {
@@ -70,6 +75,8 @@ const seedFor = (articleId: string): IStyleWorkspace => {
       boms: seedBoms(),
       specSheets: seedSpecSheets(),
       documents: [],
+      colorwayComments: {},
+      colorwayOrder: [],
     };
     seeds.set(articleId, ws);
   }

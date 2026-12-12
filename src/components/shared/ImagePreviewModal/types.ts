@@ -1,6 +1,8 @@
 export interface PreviewImage {
   id: string;
   url: string;
+  /** Caption, e.g. the fault shown in the picture. */
+  name?: string;
 }
 
 export interface ImagePreviewModalProps {
@@ -14,4 +16,8 @@ export interface ImagePreviewModalProps {
   /** "large" fills most of the screen (document images). */
   size?: "default" | "large";
   onClose: () => void;
+  /** Makes the caption editable (e.g. naming the fault in each photo). */
+  onRename?: (index: number, name: string) => void;
+  /** Adds a remove button for the current image. */
+  onRemove?: (index: number) => void;
 }

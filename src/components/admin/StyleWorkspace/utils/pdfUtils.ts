@@ -6,9 +6,9 @@ import { toast } from "react-toastify";
 
 const key = (id: string) => `ws-pdf:${id}`;
 
-export const createPdf = async () => {
+export const createPdf = async (orientation: "portrait" | "landscape" = "portrait") => {
   const [{ jsPDF }, { default: autoTable }] = await Promise.all([import("jspdf"), import("jspdf-autotable")]);
-  return { pdf: new jsPDF({ unit: "mm", format: "a4" }), autoTable };
+  return { pdf: new jsPDF({ unit: "mm", format: "a4", orientation }), autoTable };
 };
 
 export const ORANGE: [number, number, number] = [240, 122, 28];

@@ -16,7 +16,7 @@ export default function SectionCard({
   bodyClassName?: string;
 }) {
   return (
-    <section className={cn("overflow-hidden rounded-lg border border-light-dark bg-white", className)}>
+    <section className={cn("overflow-clip rounded-lg border border-light-dark bg-white", className)}>
       {(title || actions) && (
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-light-dark px-4 py-3">
           {title && <h2 className="text-base font-semibold text-secondary">{title}</h2>}

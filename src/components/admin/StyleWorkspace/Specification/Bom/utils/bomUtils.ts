@@ -1,5 +1,6 @@
 import { IMaterial } from "@/src/components/admin/Materials/types";
 import { BomSection, IBomPlacement, IStyleBom } from "@/src/types/styleWorkspace";
+import { ICellComment } from "@/src/types/common/cellComment";
 import { newLocalId, nowIso } from "@/src/utils/createLocalStore";
 import { placement } from "../../../data/mockSpecificationData";
 
@@ -19,7 +20,6 @@ export const newBom = (name: string, colorways: string[], from?: IStyleBom): ISt
   state: "DRAFT",
   careChecked: false,
   inspectionRelevant: false,
-  interfaceTrigger: false,
   sections: from?.sections ?? [],
   placements: from ? from.placements.map((p) => ({ ...p, id: newLocalId("pl") })) : [],
   careLabelIds: from?.careLabelIds ?? [],
@@ -43,6 +43,32 @@ export const fromMaterial = (code: string, materials: IMaterial[]): Partial<IBom
     weightUnit: m.weightUnit,
     sizeUnit: m.consumptionUnit || m.sizeUnitOfMeasure,
   };
+};
+
+/** BOM colorways a row is used for ("" = all of them). */
+export const productColorsOf = (row: IBomPlacement, colorways: string[]) => {
+  const picked = row.onlyForProductColors.split(",").map((c) => c.trim()).filter(Boolean);
+  return picked.length ? colorways.filter((c) => picked.includes(c)) : colorways;
+};
+
+/** Comment map with one cell set (or removed when `comment` is null). */
+export const withComment = (
+  map: Record<string, ICellComment> | undefined,
+  key: string,
+  comment: ICellComment | null
+) => {
+  const next = { ...map };
+  if (comment) next[key] = comment;
+  else delete next[key];
+  return next;
+};
+
+/** Move `ids` before / after `targetId`. */
+export const moveIds = <T extends { id: string }>(list: T[], ids: string[], targetId: string, after: boolean) => {
+  const moving = list.filter((x) => ids.includes(x.id));
+  const rest = list.filter((x) => !ids.includes(x.id));
+  const at = rest.findIndex((x) => x.id === targetId) + (after ? 1 : 0);
+  return [...rest.slice(0, at), ...moving, ...rest.slice(at)];
 };
 
 export const STATE_BANNER = { APPROVED: "Approved", FREEZED: "Freezed", DRAFT: "Draft" } as const;

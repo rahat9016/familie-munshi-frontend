@@ -53,7 +53,6 @@ export const seedBoms = (): IStyleBom[] => [
     state: "APPROVED",
     careChecked: true,
     inspectionRelevant: true,
-    interfaceTrigger: false,
     sections: ["Fabric", "Lining", "Interlining"],
     placements: [
       placement({

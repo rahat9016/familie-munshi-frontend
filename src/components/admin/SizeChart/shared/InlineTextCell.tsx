@@ -15,6 +15,10 @@ interface InlineTextCellProps {
   align?: "left" | "center";
   /** Long text wraps and the cell (row) grows to show all of it. */
   multiline?: boolean;
+  /** Suggestions (id of a <datalist>); single-line only. */
+  list?: string;
+  /** Show the value but don't allow edits. */
+  disabled?: boolean;
 }
 
 const BASE =
@@ -34,6 +38,8 @@ export default function InlineTextCell({
   ariaLabel,
   align = "left",
   multiline = false,
+  list,
+  disabled = false,
 }: InlineTextCellProps) {
   const [draft, setDraft] = useState(value);
   // Sync when the stored value changes from outside (e.g. auto grading).
@@ -91,6 +97,7 @@ export default function InlineTextCell({
       <textarea
         ref={areaRef}
         rows={1}
+        readOnly={disabled}
         value={draft}
         aria-label={ariaLabel}
         placeholder={placeholder}
@@ -110,6 +117,8 @@ export default function InlineTextCell({
   return (
     <input
       value={draft}
+      list={list}
+      readOnly={disabled}
       aria-label={ariaLabel}
       placeholder={placeholder}
       maxLength={maxLength}

@@ -14,6 +14,9 @@ export const articleRoute = (p: ArticleRouteParams, tab?: string) =>
     tab ? `?tab=${encodeURIComponent(tab)}` : ""
   }`;
 
+export const colorwayRoute = (p: ArticleRouteParams, code: string) =>
+  `${ARTICLE_BASE}/${p.seasonId}/${p.departmentId}/${p.categoryId}/${p.articleId}/colorway/${encodeURIComponent(code)}`;
+
 export const canvasRoute = (p: ArticleRouteParams, reviewId: string) =>
   `${ARTICLE_BASE}/${p.seasonId}/${p.departmentId}/${p.categoryId}/${p.articleId}/canvas/${reviewId}`;
 

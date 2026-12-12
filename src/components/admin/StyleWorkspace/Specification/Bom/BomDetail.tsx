@@ -11,7 +11,7 @@ import {
 } from "@/src/components/ui/dropdown-menu";
 import { cn } from "@/src/lib/utils";
 import { BOM_SECTION_INFO, BOM_SECTIONS, BomSection, IStyleBom } from "@/src/types/styleWorkspace";
-import { ArrowLeft, ChevronDown, Lock, Plus } from "lucide-react";
+import { ArrowLeft, ChevronDown, Lock } from "lucide-react";
 import { useState } from "react";
 import { toast } from "react-toastify";
 import PickerModal from "../../shared/PickerModal";
@@ -88,16 +88,7 @@ export default function BomDetail({
 
       {tab === "TDS" ? (
         <>
-          <SectionCard
-            title="Placements"
-            actions={
-              <button type="button" disabled={locked} onClick={() => setPickSections(true)} className="inline-flex h-8 items-center gap-1 rounded-md bg-sky-600 px-3 text-xs font-semibold text-white hover:bg-sky-700 disabled:opacity-40">
-                <Plus className="size-3.5" /> Create <ChevronDown className="size-3" />
-              </button>
-            }
-          >
-            <TdsTable bom={bom} locked={locked} onChange={onChange} />
-          </SectionCard>
+          <TdsTable articleId={articleId} bom={bom} locked={locked} onChange={onChange} onCreate={() => setPickSections(true)} />
           <SectionCard title="Composition" bodyClassName="flex flex-wrap gap-6 p-4 text-xs">
             {bom.compositions.length === 0 && <p className="text-secondary-gary">Select compositions on the Care &amp; Composition tab.</p>}
             {bom.compositions.map((c) => (

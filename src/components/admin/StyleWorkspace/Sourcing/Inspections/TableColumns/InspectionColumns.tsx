@@ -1,0 +1,156 @@
+import { CommentGridColumn } from "@/src/components/admin/shared/CommentGrid/CommentGrid";
+import InlineTextCell from "@/src/components/admin/SizeChart/shared/InlineTextCell";
+import RowActionsMenu from "@/src/components/shared/RowActionsMenu/RowActionsMenu";
+import { cn } from "@/src/lib/utils";
+import { IInspection } from "@/src/types/styleWorkspace";
+import { Pencil, Trash2 } from "lucide-react";
+import SelectCell from "../../../shared/SelectCell";
+import StatusPill from "../../../shared/StatusPill";
+import { dateTime } from "../../../utils/workspaceUtils";
+import InspectionImagesCell from "../InspectionImagesCell";
+import { TEST_RESULTS } from "../utils/inspectionFormData";
+
+type Column = CommentGridColumn<IInspection>;
+
+type TextKey = "inspectedBy" | "productType" | "branch" | "supplier" | "colorway" | "sizes" | "batch";
+type TestKey = "washTest" | "opticalTest" | "msmtTest";
+
+export interface InspectionRowActions {
+  isSelected: (inspection: IInspection) => boolean;
+  onToggleSelect: (inspection: IInspection) => void;
+  onPatch: (inspection: IInspection, patch: Partial<IInspection>) => void;
+  onEdit?: (inspection: IInspection) => void;
+  onDelete?: (inspection: IInspection) => void;
+}
+
+const text = (key: TextKey, header: string, minWidth: string, accent = false): Column => ({
+  key,
+  header,
+  minWidth,
+  filterValue: (r) => r[key],
+  render: (r) => (
+    <span className={cn("text-xs break-words", accent ? "text-primary" : "text-secondary")}>{r[key]}</span>
+  ),
+});
+
+export const GetInspectionColumns = ({
+  isSelected,
+  onToggleSelect,
+  onPatch,
+  onEdit,
+  onDelete,
+}: InspectionRowActions): Column[] => {
+  const test = (key: TestKey, header: string): Column => ({
+    key,
+    header,
+    minWidth: "min-w-36",
+    filterValue: (r) => r[key],
+    render: (r) => (
+      <SelectCell pill label={header} value={r[key]} options={TEST_RESULTS} onChange={(v) => onPatch(r, { [key]: v })} />
+    ),
+  });
+
+  return [
+    {
+      key: "date",
+      header: "Inspection Date",
+      minWidth: "min-w-36",
+      filterValue: (r) => dateTime(r.date),
+      render: (r) => <span className="text-xs text-secondary">{dateTime(r.date)}</span>,
+    },
+    text("inspectedBy", "Inspected By", "min-w-36", true),
+    {
+      key: "articlePoColor",
+      header: "Article-PO-Color",
+      minWidth: "min-w-52",
+      filterValue: (r) => r.articlePoColor,
+      render: (r) => (
+        <label className="flex cursor-pointer items-start gap-2 text-xs text-primary">
+          <input
+            type="checkbox"
+            checked={isSelected(r)}
+            onChange={() => onToggleSelect(r)}
+            aria-label={`Show quality checkpoints of ${r.articlePoColor}`}
+            className="mt-0.5 size-3.5 accent-primary"
+          />
+          <span className="break-all">{r.articlePoColor}</span>
+        </label>
+      ),
+    },
+    text("productType", "Product Type", "min-w-32"),
+    text("branch", "Branch", "min-w-28"),
+    text("supplier", "Supplier Name", "min-w-44"),
+    text("colorway", "Colorway", "min-w-24", true),
+    text("sizes", "Sizes", "min-w-36"),
+    {
+      key: "state",
+      header: "State",
+      minWidth: "min-w-28",
+      filterValue: (r) => r.state,
+      render: (r) => <StatusPill value={r.state} />,
+    },
+    text("batch", "Inspection Batches", "min-w-32", true),
+    {
+      key: "passedColorways",
+      header: "Passed Colorways (FGI)",
+      minWidth: "min-w-32",
+      filterValue: (r) => (r.state === "PASSED" ? r.colorway : ""),
+      render: (r) => <span className="text-xs text-secondary">{r.state === "PASSED" ? r.colorway : ""}</span>,
+    },
+    test("washTest", "Wash Test Result"),
+    test("opticalTest", "Optical Test Result"),
+    test("msmtTest", "MSMT Test Result"),
+    {
+      key: "images",
+      header: "Image",
+      minWidth: "min-w-44",
+      filterValue: (r) => (r.images ?? []).map((i) => i.name).join(", "),
+      render: (r) => (
+        <InspectionImagesCell
+          images={r.images ?? []}
+          label={`Pictures · ${r.articlePoColor}`}
+          onChange={(images) => onPatch(r, { images })}
+        />
+      ),
+    },
+    {
+      key: "comment",
+      header: "Comment",
+      minWidth: "min-w-64",
+      filterValue: (r) => r.comment ?? "",
+      render: (r) => (
+        <InlineTextCell
+          multiline
+          value={r.comment ?? ""}
+          placeholder="Add comment…"
+          maxLength={2000}
+          className="text-xs"
+          ariaLabel="Comment"
+          onCommit={(comment) => onPatch(r, { comment })}
+        />
+      ),
+    },
+    {
+      key: "actions",
+      header: "Action",
+      align: "right",
+      commentable: false,
+      render: (r) => (
+        <RowActionsMenu
+          label={`Actions for ${r.articlePoColor}`}
+          actions={[
+            { key: "edit", label: "Edit", icon: Pencil, onSelect: () => onEdit?.(r), hidden: !onEdit },
+            {
+              key: "delete",
+              label: "Delete",
+              icon: Trash2,
+              variant: "danger",
+              onSelect: () => onDelete?.(r),
+              hidden: !onDelete,
+            },
+          ]}
+        />
+      ),
+    },
+  ];
+};

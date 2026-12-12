@@ -8,8 +8,18 @@ import {
 } from "@/src/components/ui/data-table";
 import { cn } from "@/src/lib/utils";
 import { ICellComment } from "@/src/types/common/cellComment";
-import { GripVertical } from "lucide-react";
-import { DragEvent, MouseEvent, ReactNode, useMemo, useState } from "react";
+import { ChevronDown, ChevronRight, GripVertical } from "lucide-react";
+import {
+  CSSProperties,
+  DragEvent,
+  Fragment,
+  MouseEvent,
+  ReactNode,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 export interface CommentGridColumn<T> {
   key: string;
@@ -27,6 +37,18 @@ export interface CommentGridColumn<T> {
   noPadding?: boolean;
   /** False for cells that can't carry a comment (actions). */
   commentable?: boolean;
+  /** Extra classes for one body cell (e.g. greyed-out locked cells). */
+  cellClassName?: (row: T) => string | false | undefined;
+}
+
+/** Collapsible block of rows (e.g. BOM sections). */
+export interface CommentGridGroup {
+  key: string;
+  label: ReactNode;
+  /** Shown next to the label (e.g. remove section). */
+  actions?: ReactNode;
+  /** Last row of the group (e.g. "+ row"). */
+  footer?: ReactNode;
 }
 
 interface CommentGridProps<
@@ -41,6 +63,11 @@ interface CommentGridProps<
   onColumnMove?: (key: string, targetKey: string, after: boolean) => void;
   onEditComment: (row: T, column: CommentGridColumn<T>) => void;
   onResetComment: (row: T, column: CommentGridColumn<T>) => void;
+  /** The first N columns stay visible while scrolling sideways. */
+  frozen?: number;
+  /** Show rows in these groups (in this order); `groupOf` says where a row goes. */
+  groups?: CommentGridGroup[];
+  groupOf?: (row: T) => string;
 }
 
 const DRAG_HINT =
@@ -65,6 +92,9 @@ export default function CommentGrid<
   onColumnMove,
   onEditComment,
   onResetComment,
+  frozen = 0,
+  groups,
+  groupOf,
 }: CommentGridProps<T>) {
   const [filters, setFilters] = useState<Record<string, string[]>>({});
   const [selected, setSelected] = useState<string[]>([]);
@@ -72,6 +102,36 @@ export default function CommentGrid<
   const [dropAt, setDropAt] = useState<{ id: string; after: boolean }>();
   const [dragCol, setDragCol] = useState<string>();
   const [colDrop, setColDrop] = useState<{ key: string; after: boolean }>();
+  const [collapsed, setCollapsed] = useState<string[]>([]);
+
+  // Frozen columns: each one sticks at the summed width of those before it.
+  const headRefs = useRef<(HTMLTableCellElement | null)[]>([]);
+  const [lefts, setLefts] = useState<number[]>([]);
+  const frozenKeys = columns.slice(0, frozen).map((c) => c.key).join("|");
+  useLayoutEffect(() => {
+    if (!frozen) return;
+    const ths = headRefs.current.slice(0, frozen).filter((t): t is HTMLTableCellElement => !!t);
+    const measure = () => {
+      let x = 0;
+      const next = ths.map((th) => {
+        const left = x;
+        x += th.offsetWidth;
+        return left;
+      });
+      setLefts((prev) =>
+        prev.length === next.length && prev.every((v, i) => v === next[i]) ? prev : next
+      );
+    };
+    const observer = new ResizeObserver(measure);
+    ths.forEach((th) => observer.observe(th));
+    return () => observer.disconnect();
+  }, [frozen, frozenKeys]);
+
+  const sticky = (i: number): CSSProperties | undefined =>
+    i < frozen ? { position: "sticky", left: lefts[i] ?? 0, zIndex: 2 } : undefined;
+  const lastFrozen = (i: number) =>
+    i === frozen - 1 && "shadow-[2px_0_0_rgba(15,23,42,0.12)]";
+
   // Left / right arrows when columns overflow (same as the other tables).
   const { wrapperRef, edges, scroll } = useHorizontalScroll(true);
 
@@ -100,6 +160,13 @@ export default function CommentGrid<
       ),
     [rows, columns, filters]
   );
+
+  const sections = groups
+    ? groups.map((group) => ({
+        group,
+        rows: visible.filter((r) => groupOf?.(r) === group.key),
+      }))
+    : [{ group: undefined, rows: visible }];
 
   const toggleSelect = (e: MouseEvent, id: string) => {
     if (e.shiftKey && selected.length) {
@@ -152,9 +219,13 @@ export default function CommentGrid<
         <table className="w-full border-collapse text-sm">
           <thead>
             <tr className="bg-[#5098D5] text-white">
-              {columns.map((c) => (
+              {columns.map((c, i) => (
                 <th
                   key={c.key}
+                  ref={(el) => {
+                    headRefs.current[i] = el;
+                  }}
+                  style={sticky(i)}
                   onDragOver={(e) => {
                     // The actions column (no comments) stays where it is.
                     if (!dragCol || c.commentable === false) return;
@@ -179,6 +250,8 @@ export default function CommentGrid<
                         ? "shadow-[inset_-3px_0_0_#facc15]"
                         : "shadow-[inset_3px_0_0_#facc15]"),
                     "border-r border-white/30 px-3 py-3 text-xs font-semibold last:border-r-0",
+                    i < frozen && "bg-[#5098D5]",
+                    lastFrozen(i),
                     alignClass(c.align),
                     c.minWidth
                   )}
@@ -208,10 +281,15 @@ export default function CommentGrid<
               ))}
             </tr>
             <tr className="bg-[#F5F1EC]">
-              {columns.map((c) => (
+              {columns.map((c, i) => (
                 <td
                   key={c.key}
-                  className="border-b border-r border-light-dark px-3 py-2 text-xs last:border-r-0"
+                  style={sticky(i)}
+                  className={cn(
+                    "border-b border-r border-light-dark px-3 py-2 text-xs last:border-r-0",
+                    i < frozen && "bg-[#F5F1EC]",
+                    lastFrozen(i)
+                  )}
                 >
                   {c.filterValue && (
                     <ColumnFilterSelect
@@ -227,7 +305,7 @@ export default function CommentGrid<
             </tr>
           </thead>
           <tbody>
-            {visible.length === 0 && (
+            {(groups ? groups.length === 0 : visible.length === 0) && (
               <tr>
                 <td
                   colSpan={columns.length}
@@ -237,7 +315,44 @@ export default function CommentGrid<
                 </td>
               </tr>
             )}
-            {visible.map((row) => (
+            {sections.map(({ group, rows: groupRows }) => {
+              const open = !group || !collapsed.includes(group.key);
+              return (
+                <Fragment key={group?.key ?? "all"}>
+                  {group && (
+                    <tr className="bg-light/80">
+                      <td
+                        colSpan={columns.length}
+                        className="border-b border-light-dark px-3 py-1.5"
+                      >
+                        {/* Sticky so the label stays in view while scrolling sideways. */}
+                        <div className="sticky left-3 inline-flex items-center gap-3">
+                          <button
+                            type="button"
+                            aria-expanded={open}
+                            onClick={() =>
+                              setCollapsed((c) =>
+                                c.includes(group.key)
+                                  ? c.filter((k) => k !== group.key)
+                                  : [...c, group.key]
+                              )
+                            }
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-secondary"
+                          >
+                            {open ? (
+                              <ChevronDown className="size-3.5" />
+                            ) : (
+                              <ChevronRight className="size-3.5" />
+                            )}
+                            {group.label} ({groupRows.length})
+                          </button>
+                          {group.actions}
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+                  {open &&
+                    groupRows.map((row) => (
               <tr
                 key={row.id}
                 onDragOver={(e) => {
@@ -266,18 +381,20 @@ export default function CommentGrid<
                   return (
                     <td
                       key={c.key}
-                      style={
-                        comment?.color
-                          ? { backgroundColor: comment.color }
-                          : undefined
-                      }
+                      style={{
+                        ...sticky(i),
+                        ...(comment?.color ? { backgroundColor: comment.color } : {}),
+                      }}
                       className={cn(
                         "group/cell relative border-b border-r border-light-dark px-3 py-2.5 align-top text-secondary-gary last:border-r-0",
                         "whitespace-pre-wrap [overflow-wrap:anywhere]",
                         i === 0 && onMove && "pl-6",
                         // h-px lets the content's 100% height follow the row.
                         c.noPadding && "h-px p-0",
-                        alignClass(c.align)
+                        alignClass(c.align),
+                        i < frozen && "bg-white",
+                        lastFrozen(i),
+                        c.cellClassName?.(row)
                       )}
                     >
                       {i === 0 && onMove && (
@@ -310,7 +427,17 @@ export default function CommentGrid<
                   );
                 })}
               </tr>
-            ))}
+                    ))}
+                  {open && group?.footer && (
+                    <tr>
+                      <td colSpan={columns.length} className="border-b border-light-dark px-3 py-1.5">
+                        <div className="sticky left-3 inline-flex">{group.footer}</div>
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              );
+            })}
           </tbody>
         </table>
       </div>

@@ -9,6 +9,7 @@ const TONES: Record<string, string> = {
   REQUESTED: "bg-sky-100 text-sky-700",
   DRAFT: "bg-amber-100 text-amber-700",
   PENDING: "bg-amber-100 text-amber-700",
+  MARGINAL: "bg-amber-100 text-amber-700",
   FREEZED: "bg-rose-100 text-rose-700",
   BANNED: "bg-rose-100 text-rose-700",
   CANCELLED: "bg-rose-100 text-rose-700",

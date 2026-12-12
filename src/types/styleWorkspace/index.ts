@@ -383,7 +383,25 @@ export interface IInspection {
   msmtTest: string;
   checks: Partial<Record<InspectionCheck, CheckResult>>;
   readyToShip: boolean;
-  bulkAccepted: boolean;
+  /** Legacy on/off flag — read through `bulkAcceptOf`, write `bulkAccept`. */
+  bulkAccepted?: boolean;
+  /** Set by a branch manager: "Accepted" (green) or "Conditional" (golden). */
+  bulkAccept?: BulkAccept;
+  /** Details kept next to a golden Bulk Accept. */
+  bulkComment?: ICellComment;
+  /** Fault photos; `name` is the fault the inspector typed. */
+  images?: IInspectionImage[];
+  comment?: string;
+  cellComments?: Record<string, ICellComment>;
+}
+
+export type BulkAccept = "" | "Accepted" | "Conditional";
+
+export interface IInspectionImage {
+  /** Key of the full-size picture in the IndexedDB image store. */
+  id: string;
+  thumbnail: string;
+  name: string;
 }
 
 // ── Issues (customer claims) ───────────────────────────────────────────
@@ -563,8 +581,14 @@ export interface IBomPlacement {
   usage: string;
   /** Material color per garment colorway. */
   colors: Record<string, string>;
+  /** Comma list of the BOM colorways this row is used for; "" = all of them. */
   onlyForProductColors: string;
   trackingChange: boolean;
+  /** Color for every product color at once. */
+  commonColor?: string;
+  trackingComments?: string;
+  /** Review comments per column key. */
+  cellComments?: Record<string, ICellComment>;
 }
 
 export interface IBomComposition {
@@ -585,13 +609,16 @@ export interface IStyleBom {
   state: DocState;
   careChecked: boolean;
   inspectionRelevant: boolean;
-  interfaceTrigger: boolean;
   sections: BomSection[];
   placements: IBomPlacement[];
   careLabelIds: string[];
   compositions: IBomComposition[];
   translations: string[];
   modifiedAt: string;
+  /** Review comments on the BOM list row, per column key. */
+  cellComments?: Record<string, ICellComment>;
+  /** Review comments on the Care Labels table: care label id → column key. */
+  careComments?: Record<string, Record<string, ICellComment>>;
 }
 
 export const TRANSLATION_LANGUAGES = [

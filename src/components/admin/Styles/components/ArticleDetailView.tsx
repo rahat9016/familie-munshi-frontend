@@ -28,7 +28,7 @@ import { useState } from "react";
 import WorkspaceSections from "../../StyleWorkspace/WorkspaceSections";
 import WorkspaceTabs from "../../StyleWorkspace/WorkspaceTabs";
 import { toast } from "react-toastify";
-import ColorwaysTab from "./ColorwaysTab";
+import StyleColorways from "../../StyleWorkspace/Colorways/Colorways";
 import PropertyDetailsView from "./PropertyDetailsView";
 
 interface ArticleDetailViewProps {
@@ -524,7 +524,7 @@ export default function ArticleDetailView({
         </div>
       )}
 
-      {activeSubTab === "Colorways" && <ColorwaysTab articleId={articleId} />}
+      {activeSubTab === "Colorways" && <StyleColorways route={route} />}
 
       {activeSubTab !== "Properties" && activeSubTab !== "Colorways" && (
         <WorkspaceSections tab={activeSubTab} route={route} />

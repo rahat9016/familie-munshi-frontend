@@ -1,7 +1,13 @@
 "use client";
 
 import { useCareLabelStore } from "@/src/components/admin/CareLabelInfo/hooks/useCareLabelStore";
-import CareSymbol from "@/src/components/admin/CareLabelInfo/shared/CareSymbol";
+import RearrangeMenu from "@/src/components/admin/Materials/MaterialGrid/RearrangeMenu";
+import CommentGrid from "@/src/components/admin/shared/CommentGrid/CommentGrid";
+import { useColumnOrder } from "@/src/components/admin/shared/CommentGrid/useColumnOrder";
+import { commentText } from "@/src/components/shared/CellComment/commentColors";
+import CommentModal from "@/src/components/shared/CellComment/CommentModal";
+import DeleteConfirmDialog from "@/src/components/shared/DeleteConfirmDialog";
+import { useAppSelector } from "@/src/lib/redux/hooks";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -10,28 +16,29 @@ import {
 } from "@/src/components/ui/dropdown-menu";
 import { IStyleBom } from "@/src/types/styleWorkspace";
 import { newLocalId, nowIso, patchById } from "@/src/utils/createLocalStore";
-import { ChevronDown, Copy, Plus, X } from "lucide-react";
+import { ChevronDown, Plus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "react-toastify";
-import Thumb from "../../../SizeChart/shared/Thumb";
 import { BOM_TEMPLATES, OTHER_STYLE_BOMS } from "../../data/mockSpecificationData";
-import { ACTIVE_COLORWAYS, ARTICLE_IMAGES } from "../../data/mockWorkspaceData";
+import { ARTICLE_IMAGES } from "../../data/mockWorkspaceData";
 import { updateWorkspace, useWorkspace } from "../../hooks/useWorkspaceStore";
 import PickerModal from "../../shared/PickerModal";
 import SectionCard from "../../shared/SectionCard";
 import StatusPill from "../../shared/StatusPill";
 import BomDetail from "./BomDetail";
-import { newBom } from "./utils/bomUtils";
+import { GetBomColumns } from "./TableColumns/BomColumns";
+import { moveIds, newBom, withComment } from "./utils/bomUtils";
 
-const TH = "border-b border-light-dark px-3 py-2 text-left text-xs font-semibold text-secondary whitespace-nowrap";
-const TD = "border-b border-light-dark/60 px-3 py-2 text-xs text-secondary align-top";
 
-/** Specification → BOM list (PDF p.34). */
+/** Specification → BOM list (PDF p.34, review 10.12.26). */
 export default function BomsPage({ articleId }: { articleId: string }) {
   const { boms } = useWorkspace(articleId);
   const { labels } = useCareLabelStore();
   const [openId, setOpenId] = useState<string>();
   const [picker, setPicker] = useState<"style" | "template">();
+  const [deleting, setDeleting] = useState<IStyleBom>();
+  const [commenting, setCommenting] = useState<{ id: string; key: string; header: string }>();
+  const colorwayItems = useAppSelector((s) => s.colorway.items);
 
   const patch = (id: string, p: Partial<IStyleBom>) =>
     updateWorkspace(articleId, (ws) => ({ boms: patchById(ws.boms, id, { ...p, modifiedAt: nowIso() }) }));
@@ -40,77 +47,110 @@ export default function BomsPage({ articleId }: { articleId: string }) {
     setOpenId(bom.id);
   };
 
+
+  // New BOMs take the style's active colorways (Colorways tab).
+  const colorways = Object.values(colorwayItems)
+    .filter((c) => c.articleIds.includes(articleId) && c.active)
+    .map((c) => c.colorway);
+
+  const createBom = () => {
+    if (!colorways.length) toast.info("No active colorways on this style yet — add them on the Colorways tab.");
+    const base = `${articleId} - Imported BOM`;
+    const taken = new Set(boms.map((b) => b.name));
+    let name = base;
+    for (let n = 2; taken.has(name); n++) name = `${base} (${n})`;
+    updateWorkspace(articleId, (ws) => ({ boms: [...ws.boms, newBom(name, colorways)] }));
+    toast.success(`"${name}" created — click its name to open it`);
+  };
+
+  const allColumns = GetBomColumns({
+    imageSrc: ARTICLE_IMAGES[0].src,
+    careLabels: labels,
+    onOpen: (b) => setOpenId(b.id),
+    onPatch: (b, p) => patch(b.id, p),
+    onCopy: (b) =>
+      updateWorkspace(articleId, (ws) => ({
+        boms: [...ws.boms, { ...newBom(`${b.name} (copy)`, b.colorways, b), compositions: b.compositions }],
+      })),
+    onDelete: setDeleting,
+  });
+  const movable = allColumns.filter((c) => c.key !== "actions");
+  const layout = useColumnOrder("bom-list", movable.map((c) => c.key));
+  const columns = [...layout.order, "actions"].flatMap((k) => allColumns.filter((c) => c.key === k));
+  const commented = boms.find((b) => b.id === commenting?.id);
+
   const open = boms.find((b) => b.id === openId);
   if (open) return <BomDetail articleId={articleId} bom={open} onChange={(p) => patch(open.id, p)} onBack={() => setOpenId(undefined)} />;
-
-  const colorways = ACTIVE_COLORWAYS.slice(0, 2);
 
   return (
     <SectionCard
       title="Style BOMs"
       actions={
-        <div className="flex">
-          <button
-            type="button"
-            onClick={() => add(newBom(`${articleId} - BOM ${boms.length + 1}`, colorways))}
-            className="inline-flex h-9 items-center gap-1 rounded-l-md bg-primary px-3 text-xs font-semibold text-white hover:bg-primary/90"
-          >
-            <Plus className="size-3.5" /> New Style BOM
-          </button>
-          <DropdownMenu modal={false}>
-            <DropdownMenuTrigger asChild>
-              <button type="button" aria-label="More BOM options" className="inline-flex h-9 items-center rounded-r-md border-l border-white/30 bg-primary px-1.5 text-white hover:bg-primary/90">
-                <ChevronDown className="size-4" />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="bg-white">
-              <DropdownMenuItem onSelect={() => setPicker("style")}>New from Style BOM</DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setPicker("template")}>New From Template</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+        <div className="flex items-center gap-2">
+          <RearrangeMenu
+            order={layout.order}
+            labels={Object.fromEntries(movable.map((c) => [c.key, c.header]))}
+            onChange={layout.setOrder}
+            onReset={layout.reset}
+          />
+          <div className="flex">
+            <button
+              type="button"
+              onClick={createBom}
+              className="inline-flex h-11 items-center gap-1 rounded-l-md bg-primary px-3 text-sm font-semibold text-white hover:bg-primary/90"
+            >
+              <Plus className="size-4" /> New Style BOM
+            </button>
+            <DropdownMenu modal={false}>
+              <DropdownMenuTrigger asChild>
+                <button type="button" aria-label="More BOM options" className="inline-flex h-11 items-center rounded-r-md border-l border-white/30 bg-primary px-1.5 text-white hover:bg-primary/90">
+                  <ChevronDown className="size-4" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="bg-white">
+                <DropdownMenuItem onSelect={() => setPicker("style")}>New from Style BOM</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setPicker("template")}>New From Template</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </div>
       }
     >
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[72rem] border-collapse">
-          <thead className="bg-[#E3E8F2]">
-            <tr>{["Style BOM", "Subtype", "Image", "Description", "Colorways", "Current Revision", "Composition", "Care Labels Images", "Care Labels Checked", "Inspection Relevant", "BOM Interface Trigger", "Phase", "State", "Actions"].map((h) => <th key={h} className={TH}>{h}</th>)}</tr>
-          </thead>
-          <tbody>
-            {boms.length === 0 && <tr><td colSpan={14} className="p-10 text-center text-sm text-secondary-gary">No BOMs yet.</td></tr>}
-            {boms.map((b) => {
-              const icons = labels.filter((l) => b.careLabelIds.includes(l.id) && l.purpose === "Icon");
-              return (
-                <tr key={b.id}>
-                  <td className={TD}><button type="button" onClick={() => setOpenId(b.id)} className="text-left text-primary hover:underline">{b.name}</button></td>
-                  <td className={TD}>{b.subtype}</td>
-                  <td className={TD}><Thumb src={ARTICLE_IMAGES[0].src} alt="Style" className="size-10" /></td>
-                  <td className={TD}>{b.description}</td>
-                  <td className={`${TD} text-primary`}>{b.colorways.join(", ")}</td>
-                  <td className={TD}>{b.revision}</td>
-                  <td className={TD}>{[...new Set(b.placements.map((p) => p.keyMaterial).filter(Boolean))].join(", ")}</td>
-                  <td className={TD}>
-                    <div className="flex gap-1">{icons.map((l) => <CareSymbol key={l.id} careType={l.careType} symbol={l.symbol} className="size-7" />)}</div>
-                  </td>
-                  {(["careChecked", "inspectionRelevant", "interfaceTrigger"] as const).map((k) => (
-                    <td key={k} className={`${TD} text-center`}>
-                      <input type="checkbox" checked={b[k]} onChange={(e) => patch(b.id, { [k]: e.target.checked })} aria-label={k} />
-                    </td>
-                  ))}
-                  <td className={TD}>{b.phase}</td>
-                  <td className={TD}><StatusPill value={b.state} /></td>
-                  <td className={TD}>
-                    <div className="flex gap-1">
-                      <button type="button" title="Copy" onClick={() => updateWorkspace(articleId, (ws) => ({ boms: [...ws.boms, { ...newBom(`${b.name} (copy)`, b.colorways, b), compositions: b.compositions }] }))} className="text-secondary-gary hover:text-primary"><Copy className="size-4" /></button>
-                      <button type="button" title="Delete" onClick={() => updateWorkspace(articleId, (ws) => ({ boms: ws.boms.filter((x) => x.id !== b.id) }))} className="text-rose-500"><X className="size-4" /></button>
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      <CommentGrid
+        columns={columns}
+        rows={boms}
+        emptyMessage="No BOMs yet."
+        onMove={(ids, targetId, after) => updateWorkspace(articleId, (ws) => ({ boms: moveIds(ws.boms, ids, targetId, after) }))}
+        onColumnMove={layout.move}
+        onEditComment={(row, column) => setCommenting({ id: row.id, key: column.key, header: column.header })}
+        onResetComment={(row, column) => patch(row.id, { cellComments: withComment(row.cellComments, column.key, null) })}
+      />
+
+      {commenting && commented && (
+        <CommentModal
+          key={`${commenting.id}-${commenting.key}`}
+          context={`${commenting.header} · ${commented.name}`}
+          initial={commented.cellComments?.[commenting.key]}
+          onSave={(c) => {
+            patch(commented.id, {
+              cellComments: withComment(commented.cellComments, commenting.key, commentText(c.html) || c.color ? c : null),
+            });
+            setCommenting(undefined);
+          }}
+          onClose={() => setCommenting(undefined)}
+        />
+      )}
+
+      <DeleteConfirmDialog
+        isOpen={!!deleting}
+        onClose={() => setDeleting(undefined)}
+        onConfirm={() => {
+          if (deleting) updateWorkspace(articleId, (ws) => ({ boms: ws.boms.filter((x) => x.id !== deleting.id) }));
+          setDeleting(undefined);
+        }}
+        title="Delete BOM?"
+        description="The BOM with its placements, care labels and comments will be removed."
+      />
 
       {picker === "style" && (
         <PickerModal

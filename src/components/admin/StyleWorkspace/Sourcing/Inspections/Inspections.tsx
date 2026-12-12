@@ -1,182 +1,286 @@
 "use client";
 
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/src/components/ui/dialog";
-import { cn } from "@/src/lib/utils";
-import { CheckResult, IInspection, INSPECTION_CHECKS, InspectionCheck } from "@/src/types/styleWorkspace";
-import { patchById } from "@/src/utils/createLocalStore";
+import RearrangeMenu from "@/src/components/admin/Materials/MaterialGrid/RearrangeMenu";
+import CommentGrid from "@/src/components/admin/shared/CommentGrid/CommentGrid";
+import { useColumnOrder } from "@/src/components/admin/shared/CommentGrid/useColumnOrder";
+import { commentText } from "@/src/components/shared/CellComment/commentColors";
+import CommentModal from "@/src/components/shared/CellComment/CommentModal";
+import DeleteConfirmDialog from "@/src/components/shared/DeleteConfirmDialog";
+import { Button } from "@/src/components/ui/button";
+import { useAppSelector } from "@/src/lib/redux/hooks";
+import { ICellComment } from "@/src/types/common/cellComment";
+import { IInspection, INSPECTION_CHECKS, InspectionCheck } from "@/src/types/styleWorkspace";
 import { yupResolver } from "@hookform/resolvers/yup";
-import { Plus } from "lucide-react";
+import { FileText, Plus, Printer } from "lucide-react";
 import { useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import { toast } from "react-toastify";
+import { ACTIVE_COLORWAYS } from "../../data/mockWorkspaceData";
 import { updateWorkspace, useWorkspace } from "../../hooks/useWorkspaceStore";
-import SectionCard from "../../shared/SectionCard";
-import StatusPill from "../../shared/StatusPill";
-import { dateTime } from "../../utils/workspaceUtils";
-import InspectionForm from "./Form/InspectionForm";
+import InspectionFormModal from "./InspectionFormModal";
+import QualityCheckpoints from "./QualityCheckpoints";
 import { InspectionFormType, inspectionSchema } from "./Schema";
-import { stateFromChecks, toFormValues, toInspection } from "./utils/inspectionFormData";
+import { GetInspectionColumns } from "./TableColumns/InspectionColumns";
+import { InspectionCommentTarget, InspectionFormState } from "./types";
+import { stateFromChecks, toFormValues, toInspection, toInspectionPatch } from "./utils/inspectionFormData";
+import { buildInspectionPdf } from "./utils/inspectionPdf";
+import {
+  hasFailedCheck,
+  isBranchManager,
+  NEXT_RESULT,
+  nextBulkAccept,
+  readyToShipBlocker,
+  reconcile,
+} from "./utils/inspectionRules";
 
-const NEXT: Record<string, CheckResult> = { "": "Pass", Pass: "Marginal", Marginal: "Fail", Fail: "" };
-const TONE: Record<string, string> = {
-  Pass: "bg-emerald-500 text-white",
-  Marginal: "bg-amber-400 text-secondary",
-  Fail: "bg-rose-500 text-white",
-  "": "bg-light text-secondary",
-};
-
-const TH = "border-b border-light-dark px-3 py-2 text-left text-xs font-semibold text-secondary whitespace-nowrap";
-const TD = "border-b border-light-dark/60 px-3 py-2 text-xs text-secondary align-top";
-
-/** Sourcing → Inspections: final goods inspections with quality checkpoints (PDF p.31). */
+/** Sourcing → Inspections: final goods inspections with quality checkpoints. */
 export default function InspectionsPage({ articleId }: { articleId: string }) {
   const { inspections, pos } = useWorkspace(articleId);
-  const [selectedId, setSelectedId] = useState(inspections[0]?.id);
-  const [open, setOpen] = useState(false);
-  const methods = useForm<InspectionFormType>({ resolver: yupResolver(inspectionSchema), defaultValues: toFormValues() });
-  const selected = inspections.find((i) => i.id === selectedId) ?? inspections[0];
+  const role = useAppSelector((s) => s.auth.userInformation.role);
+  const colorwayItems = useAppSelector((s) => s.colorway.items);
+  const canBulkAccept = isBranchManager(role);
 
-  const patch = (id: string, p: Partial<IInspection>) =>
-    updateWorkspace(articleId, (ws) => ({ inspections: patchById(ws.inspections, id, p) }));
+  const [picked, setPicked] = useState<string[]>(() => (inspections[0] ? [inspections[0].id] : []));
+  const [formState, setFormState] = useState<InspectionFormState>({ open: false });
+  const [deleting, setDeleting] = useState<IInspection>();
+  const [commenting, setCommenting] = useState<InspectionCommentTarget>();
+  const [bulkCommentFor, setBulkCommentFor] = useState<string>();
+  const [exporting, setExporting] = useState(false);
 
-  const cycle = (check: InspectionCheck) => {
-    if (!selected) return;
-    const checks = { ...selected.checks, [check]: NEXT[selected.checks[check] ?? ""] };
-    patch(selected.id, { checks, state: stateFromChecks(checks, INSPECTION_CHECKS.length) });
+  const methods = useForm<InspectionFormType>({
+    resolver: yupResolver(inspectionSchema),
+    defaultValues: toFormValues(),
+  });
+
+  const articleColorways = Object.values(colorwayItems)
+    .filter((c) => c.articleIds.includes(articleId) && c.active)
+    .map((c) => c.colorway);
+  const colorwayOptions = articleColorways.length ? articleColorways : ACTIVE_COLORWAYS;
+
+  // Shown in table order, one after another.
+  const selected = inspections.filter((i) => picked.includes(i.id));
+
+  const patch = (id: string, p: Partial<IInspection> | ((i: IInspection) => Partial<IInspection>)) =>
+    updateWorkspace(articleId, (ws) => ({
+      inspections: ws.inspections.map((i) => (i.id === id ? { ...i, ...(typeof p === "function" ? p(i) : p) } : i)),
+    }));
+
+  const cycleCheck = (ins: IInspection, check: InspectionCheck) =>
+    patch(ins.id, (i) => {
+      const checks = { ...i.checks, [check]: NEXT_RESULT[i.checks[check] ?? ""] };
+      const next = { ...i, checks, state: stateFromChecks(checks, INSPECTION_CHECKS.length) };
+      return { checks, state: next.state, ...reconcile(next) };
+    });
+
+  const toggleReady = (ins: IInspection) => {
+    const blocker = readyToShipBlocker(ins);
+    if (!ins.readyToShip && blocker) {
+      toast.error(`Can't mark Ready to Ship: ${blocker}`);
+      return;
+    }
+    patch(ins.id, { readyToShip: !ins.readyToShip });
   };
+
+  const cycleBulk = (ins: IInspection) => {
+    if (hasFailedCheck(ins)) return toast.error("Bulk Accept stays red while a checkpoint is failed.");
+    if (!canBulkAccept) return toast.error("Only a branch manager can change Bulk Accept.");
+    patch(ins.id, { bulkAccept: nextBulkAccept(ins), bulkAccepted: undefined });
+  };
+
+  const setComment = (id: string, key: string, comment: ICellComment | null) =>
+    patch(id, (i) => {
+      const cellComments = { ...i.cellComments };
+      if (comment) cellComments[key] = comment;
+      else delete cellComments[key];
+      return { cellComments };
+    });
+
+  const move = (ids: string[], targetId: string, after: boolean) =>
+    updateWorkspace(articleId, (ws) => {
+      const moving = ws.inspections.filter((i) => ids.includes(i.id));
+      const rest = ws.inspections.filter((i) => !ids.includes(i.id));
+      const at = rest.findIndex((i) => i.id === targetId) + (after ? 1 : 0);
+      return { inspections: [...rest.slice(0, at), ...moving, ...rest.slice(at)] };
+    });
+
+  const openForm = (item?: IInspection) => {
+    methods.reset(toFormValues(item));
+    setFormState({ open: true, item });
+  };
+
+  const onSubmit = (d: InspectionFormType) => {
+    const editing = formState.item;
+    if (editing) {
+      patch(editing.id, toInspectionPatch(d, articleId));
+      toast.success("Inspection updated");
+    } else {
+      const created = toInspection(d, articleId);
+      updateWorkspace(articleId, (ws) => ({ inspections: [created, ...ws.inspections] }));
+      setPicked((p) => [...p, created.id]);
+      toast.success("Inspection created");
+    }
+    setFormState({ open: false });
+  };
+
+  const confirmDelete = () => {
+    if (!deleting) return;
+    updateWorkspace(articleId, (ws) => ({ inspections: ws.inspections.filter((i) => i.id !== deleting.id) }));
+    setPicked((p) => p.filter((id) => id !== deleting.id));
+    toast.success("Inspection deleted");
+    setDeleting(undefined);
+  };
+
+  /** PDF of the selected Article-PO-Colors in a new tab; `print` opens the print dialog. */
+  const openPdf = async (print: boolean) => {
+    if (!selected.length) {
+      toast.info("Tick at least one Article-PO-Color first.");
+      return;
+    }
+    // Open the tab right away — browsers block pop-ups opened after an await.
+    const tab = window.open("", "_blank");
+    setExporting(true);
+    try {
+      const pdf = await buildInspectionPdf(selected, articleId);
+      if (print) pdf.autoPrint();
+      if (tab) {
+        tab.location.href = String(pdf.output("bloburl"));
+      } else {
+        // Pop-ups blocked: download instead of leaving the page.
+        pdf.save(`Inspections-${articleId}.pdf`);
+        toast.info("Pop-ups are blocked, so the PDF was downloaded instead.");
+      }
+    } catch {
+      tab?.close();
+      toast.error("Couldn't create the PDF");
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const allColumns = GetInspectionColumns({
+    isSelected: (i) => picked.includes(i.id),
+    onToggleSelect: (i) => setPicked((p) => (p.includes(i.id) ? p.filter((id) => id !== i.id) : [...p, i.id])),
+    onPatch: (i, p) => patch(i.id, p),
+    onEdit: openForm,
+    onDelete: setDeleting,
+  });
+  // "Action" always stays last; every other column can be moved.
+  const movable = allColumns.filter((c) => c.key !== "actions");
+  const layout = useColumnOrder("inspections", movable.map((c) => c.key));
+  const columns = [...layout.order, "actions"].flatMap((key) => allColumns.filter((c) => c.key === key));
+
+  const commented = inspections.find((i) => i.id === commenting?.id);
+  const bulkCommented = inspections.find((i) => i.id === bulkCommentFor);
 
   return (
     <div className="space-y-4">
-      <SectionCard
-        title="Inspections"
-        actions={
-          <button
-            type="button"
-            onClick={() => {
-              methods.reset(toFormValues());
-              setOpen(true);
-            }}
-            className="inline-flex h-8 items-center gap-1 rounded-md bg-primary px-3 text-xs font-semibold text-white hover:bg-primary/90"
-          >
-            <Plus className="size-3.5" /> New Inspection
-          </button>
-        }
-      >
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[70rem] border-collapse">
-            <thead className="bg-[#E3E8F2]">
-              <tr>
-                {["Inspection Date", "Inspected By", "Article-PO-Color", "Product Type", "Branch", "Supplier Name", "Colorway", "Sizes", "State", "Inspection Batches", "Passed Colorways (FGI)", "Wash Test Result", "Optical Test Result", "MSMT Test Result"].map((h) => (
-                  <th key={h} className={TH}>{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {inspections.length === 0 && (
-                <tr><td colSpan={14} className="p-10 text-center text-sm text-secondary-gary">No inspections yet.</td></tr>
-              )}
-              {inspections.map((i) => (
-                <tr
-                  key={i.id}
-                  onClick={() => setSelectedId(i.id)}
-                  className={cn("cursor-pointer", selected?.id === i.id ? "bg-sky-50" : "hover:bg-light/40")}
-                >
-                  <td className={TD}>{dateTime(i.date)}</td>
-                  <td className={`${TD} text-primary`}>{i.inspectedBy}</td>
-                  <td className={`${TD} text-primary`}>{i.articlePoColor}</td>
-                  <td className={TD}>{i.productType}</td>
-                  <td className={TD}>{i.branch}</td>
-                  <td className={TD}>{i.supplier}</td>
-                  <td className={TD}>{i.colorway}</td>
-                  <td className={`${TD} max-w-40`}>{i.sizes}</td>
-                  <td className={TD}><StatusPill value={i.state} /></td>
-                  <td className={`${TD} text-primary`}>{i.batch}</td>
-                  <td className={TD}>{i.state === "PASSED" ? i.colorway : ""}</td>
-                  {(["washTest", "opticalTest", "msmtTest"] as const).map((k) => (
-                    <td key={k} className={TD} onClick={(e) => e.stopPropagation()}>
-                      <select
-                        aria-label={k}
-                        value={i[k]}
-                        onChange={(e) => patch(i.id, { [k]: e.target.value })}
-                        className="h-7 rounded border border-light-dark bg-white px-1 text-xs"
-                      >
-                        {["", "Passed", "Marginal", "Failed"].map((o) => (
-                          <option key={o} value={o}>{o || "—"}</option>
-                        ))}
-                      </select>
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </SectionCard>
+      {/* clip, not hidden: hidden would trap the sticky scroll arrows */}
+      <section className="overflow-clip rounded-lg border border-light-dark bg-white">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-light-dark px-4 py-3">
+          <h2 className="text-base font-semibold text-secondary">Inspections</h2>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              variant="outline"
+              disabled={exporting}
+              onClick={() => void openPdf(false)}
+              className="h-11 gap-1.5"
+              title="Open the selected quality checkpoints as a PDF in a new tab"
+            >
+              <FileText className="size-4" /> PDF
+            </Button>
+            <Button
+              variant="outline"
+              disabled={exporting}
+              onClick={() => void openPdf(true)}
+              className="h-11 gap-1.5"
+              title="Print the selected quality checkpoints"
+            >
+              <Printer className="size-4" /> Print
+            </Button>
+            <RearrangeMenu
+              order={layout.order}
+              labels={Object.fromEntries(movable.map((c) => [c.key, c.header]))}
+              onChange={layout.setOrder}
+              onReset={layout.reset}
+            />
+            <Button onClick={() => openForm()} className="h-11 gap-1.5 bg-primary text-white hover:bg-primary/90">
+              <Plus className="size-4" /> New Inspection
+            </Button>
+          </div>
+        </header>
+        <CommentGrid
+          columns={columns}
+          rows={inspections}
+          emptyMessage="No inspections yet"
+          onMove={move}
+          onColumnMove={layout.move}
+          onEditComment={(row, column) => setCommenting({ id: row.id, key: column.key, header: column.header })}
+          onResetComment={(row, column) => setComment(row.id, column.key, null)}
+        />
+      </section>
 
-      {selected && (
-        <SectionCard title={`Quality checkpoints · ${selected.articlePoColor}`} bodyClassName="space-y-4 p-4">
-          <p className="text-xs text-secondary-gary">Click a checkpoint to cycle Pass → Marginal → Fail → not checked.</p>
-          <div className="flex flex-wrap gap-2">
-            {INSPECTION_CHECKS.map((c) => {
-              const v = selected.checks[c] ?? "";
-              return (
-                <button
-                  key={c}
-                  type="button"
-                  onClick={() => cycle(c)}
-                  className={cn("rounded-md px-3 py-2 text-sm font-semibold shadow-sm transition-colors", TONE[v])}
-                >
-                  {c}
-                  {v && <span className="ml-1 text-xs opacity-80">· {v}</span>}
-                </button>
-              );
-            })}
-          </div>
-          <div className="mx-auto grid max-w-md gap-2">
-            <button
-              type="button"
-              onClick={() => patch(selected.id, { readyToShip: !selected.readyToShip })}
-              className={cn("rounded-md py-2.5 text-base font-semibold", selected.readyToShip ? "bg-emerald-500 text-white" : "bg-light text-secondary")}
-            >
-              Ready to Ship
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (!selected.bulkAccepted && selected.state === "FAILED") {
-                  toast.error("Failed inspection can't be bulk accepted");
-                  return;
-                }
-                patch(selected.id, { bulkAccepted: !selected.bulkAccepted });
-              }}
-              className={cn("rounded-md py-2.5 text-base font-semibold", selected.bulkAccepted ? "bg-amber-300 text-secondary" : "bg-light text-secondary")}
-            >
-              Bulk Accepted
-            </button>
-          </div>
-        </SectionCard>
+      {selected.length === 0 && inspections.length > 0 && (
+        <p className="rounded-lg border border-dashed border-light-dark p-6 text-center text-sm text-secondary-gary">
+          Tick an Article-PO-Color above to see its quality checkpoints.
+        </p>
+      )}
+      {selected.map((ins) => (
+        <QualityCheckpoints
+          key={ins.id}
+          inspection={ins}
+          canBulkAccept={canBulkAccept}
+          onCycle={(c) => cycleCheck(ins, c)}
+          onToggleReady={() => toggleReady(ins)}
+          onCycleBulk={() => cycleBulk(ins)}
+          onEditBulkComment={() => setBulkCommentFor(ins.id)}
+          onResetBulkComment={() => patch(ins.id, { bulkComment: undefined })}
+        />
+      ))}
+
+      {commenting && commented && (
+        <CommentModal
+          key={`${commenting.id}-${commenting.key}`}
+          context={`${commenting.header} · ${commented.articlePoColor}`}
+          initial={commented.cellComments?.[commenting.key]}
+          onSave={(c) => {
+            setComment(commenting.id, commenting.key, commentText(c.html) || c.color ? c : null);
+            setCommenting(undefined);
+          }}
+          onClose={() => setCommenting(undefined)}
+        />
       )}
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="bg-white sm:max-w-xl">
-          <DialogHeader>
-            <DialogTitle>New Inspection</DialogTitle>
-          </DialogHeader>
-          <FormProvider {...methods}>
-            <InspectionForm
-              poOptions={pos.map((p) => p.po)}
-              onCancel={() => setOpen(false)}
-              onSubmit={(d) => {
-                const created = toInspection(d, articleId);
-                updateWorkspace(articleId, (ws) => ({ inspections: [created, ...ws.inspections] }));
-                setSelectedId(created.id);
-                setOpen(false);
-                toast.success("Inspection created");
-              }}
-            />
-          </FormProvider>
-        </DialogContent>
-      </Dialog>
+      {bulkCommented && (
+        <CommentModal
+          key={`bulk-${bulkCommented.id}`}
+          context={`Bulk Accept · ${bulkCommented.articlePoColor}`}
+          initial={bulkCommented.bulkComment}
+          onSave={(c) => {
+            patch(bulkCommented.id, { bulkComment: commentText(c.html) || c.color ? c : undefined });
+            setBulkCommentFor(undefined);
+          }}
+          onClose={() => setBulkCommentFor(undefined)}
+        />
+      )}
+
+      <FormProvider {...methods}>
+        <InspectionFormModal
+          isOpen={formState.open}
+          isEdit={!!formState.item}
+          poOptions={pos.map((p) => p.po)}
+          colorwayOptions={colorwayOptions}
+          onSubmit={onSubmit}
+          onCancel={() => setFormState({ open: false })}
+        />
+      </FormProvider>
+
+      <DeleteConfirmDialog
+        isOpen={!!deleting}
+        onClose={() => setDeleting(undefined)}
+        onConfirm={confirmDelete}
+        title="Delete inspection?"
+        description={`${deleting?.articlePoColor ?? "This inspection"} and its pictures, comment and checkpoints will be removed.`}
+      />
     </div>
   );
 }

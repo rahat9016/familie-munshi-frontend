@@ -165,16 +165,6 @@ export default function ArticleDetailView({
     toast.success(`Action executed: ${btn} for Style #${articleId}`);
   };
 
-  if (createdProperty) {
-    return (
-      <PropertyDetailsView
-        property={createdProperty}
-        seasonName={seasonName}
-        deptName={deptName}
-        backHref={`/admin/product-development/${seasonId}/${departmentId}/${categoryId}`}
-      />
-    );
-  }
 
   const productImages = [
     {
@@ -327,7 +317,17 @@ export default function ArticleDetailView({
       <WorkspaceTabs tab={activeSubTab} onTab={setActiveSubTab} />
 
       {/* Toolbar + workflow actions */}
-      {activeSubTab === "Properties" && (
+      {/* Styles created via "New Style" keep their own property sheet. */}
+      {activeSubTab === "Properties" && createdProperty && (
+        <PropertyDetailsView
+          property={createdProperty}
+          seasonName={seasonName}
+          deptName={deptName}
+          backHref={`/admin/product-development/${seasonId}/${departmentId}/${categoryId}`}
+        />
+      )}
+
+      {activeSubTab === "Properties" && !createdProperty && (
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex flex-wrap items-center gap-2">
           {TOOLBAR_ICONS.map(({ icon: Icon, label }) => (
@@ -382,7 +382,7 @@ export default function ArticleDetailView({
       )}
 
       {/* Main Content Area Conditional Rendering */}
-      {activeSubTab === "Properties" && (
+      {activeSubTab === "Properties" && !createdProperty && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left Column: Technical Sketches & Preview */}
         <div className="lg:col-span-5 lg:self-start lg:sticky lg:top-4 bg-white p-3 border border-light-dark rounded-xl shadow-sm space-y-3">

@@ -1,4 +1,5 @@
 import { ICanvasCrop, ICanvasElement } from "@/src/types/styleWorkspace";
+import { placeBox } from "./geometry";
 
 export const FULL_CROP: ICanvasCrop = { x: 0, y: 0, w: 1, h: 1 };
 
@@ -20,30 +21,55 @@ export const fullBox = (el: ICanvasElement) => {
   return { x: el.x - c.x * w, y: el.y - c.y * h, w, h };
 };
 
+/** Crop (fractions as seen on the page) the way it is stored on the element. */
+const storedCrop = (el: ICanvasElement, visual: ICanvasCrop): ICanvasCrop | undefined =>
+  visual.w > 0.999 && visual.h > 0.999
+    ? undefined
+    : {
+        ...visual,
+        x: el.flipH ? 1 - visual.x - visual.w : visual.x,
+        y: el.flipV ? 1 - visual.y - visual.h : visual.y,
+      };
+
 /** Element patch that shows only `visual` (fractions of the full box). */
 export const cropPatch = (el: ICanvasElement, visual: ICanvasCrop): Partial<ICanvasElement> => {
   const full = fullBox(el);
-  const w = full.w * visual.w;
-  const h = full.h * visual.h;
-  const dx = full.x + visual.x * full.w + w / 2 - (el.x + el.w / 2);
-  const dy = full.y + visual.y * full.h + h / 2 - (el.y + el.h / 2);
-  // A rotated image turns around its centre, so move the new centre with it.
-  const a = (el.rotation * Math.PI) / 180;
-  const cx = el.x + el.w / 2 + dx * Math.cos(a) - dy * Math.sin(a);
-  const cy = el.y + el.h / 2 + dx * Math.sin(a) + dy * Math.cos(a);
-  const isFull = visual.w > 0.999 && visual.h > 0.999;
   return {
-    x: cx - w / 2,
-    y: cy - h / 2,
-    w,
-    h,
-    crop: isFull
-      ? undefined
-      : {
-          ...visual,
-          x: el.flipH ? 1 - visual.x - visual.w : visual.x,
-          y: el.flipV ? 1 - visual.y - visual.h : visual.y,
-        },
+    ...placeBox(el, {
+      x: full.x + visual.x * full.w,
+      y: full.y + visual.y * full.h,
+      w: full.w * visual.w,
+      h: full.h * visual.h,
+    }),
+    crop: storedCrop(el, visual),
+  };
+};
+
+/** Pictures that keep their own proportions ("Fit inside"). */
+export const keepsRatio = (el: ICanvasElement) => el.kind === "image" && (el.fit ?? "contain") === "contain";
+
+/**
+ * Shrinks a box that is wider or taller than its picture (`ratio` = w / h) so
+ * no empty space is left beside it. null = it already fits.
+ */
+export const hugPatch = (el: ICanvasElement, ratio: number): Partial<ICanvasElement> | null => {
+  const full = fullBox(el);
+  if (Math.abs(full.w / full.h / ratio - 1) < 0.01) return null;
+  const w = Math.min(full.w, full.h * ratio);
+  const h = w / ratio;
+  const drawn = { x: full.x + (full.w - w) / 2, y: full.y + (full.h - h) / 2, w, h };
+  const x = Math.max(el.x, drawn.x);
+  const y = Math.max(el.y, drawn.y);
+  const seen = {
+    x,
+    y,
+    w: Math.min(el.x + el.w, drawn.x + w) - x,
+    h: Math.min(el.y + el.h, drawn.y + h) - y,
+  };
+  if (seen.w <= 0 || seen.h <= 0) return null;
+  return {
+    ...placeBox(el, seen),
+    crop: storedCrop(el, { x: (x - drawn.x) / w, y: (y - drawn.y) / h, w: seen.w / w, h: seen.h / h }),
   };
 };
 

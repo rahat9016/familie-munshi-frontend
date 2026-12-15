@@ -1,6 +1,7 @@
 import { ISample, SampleType } from "@/src/types/styleWorkspace";
 import { newLocalId, nowIso } from "@/src/utils/createLocalStore";
 import { SUPPLIERS } from "../../data/mockWorkspaceData";
+import { joinList, splitList } from "../../utils/workspaceUtils";
 import { SampleFormType } from "../Schema";
 
 export const SUPPLIER_OPTIONS = SUPPLIERS.map((s) => ({ label: s.name, value: s.name }));
@@ -14,8 +15,8 @@ export const toFormValues = (item?: ISample): SampleFormType => ({
   type: item?.type ?? "Development Sample",
   alternateSizeRange: "",
   colorsSizesMode: item && !item.size ? "Colors only" : "Colors and Sizes",
-  colors: item ? [item.colorway] : [],
-  sizes: item?.size ? [item.size] : [],
+  colors: splitList(item?.colorway ?? ""),
+  sizes: splitList(item?.size ?? ""),
   quantity: item?.quantity ?? 1,
 });
 
@@ -52,13 +53,13 @@ export const toNewSamples = (data: SampleFormType, articleId: string): ISample[]
 
 export const toSamplePatch = (data: SampleFormType, articleId: string, item: ISample): Partial<ISample> => {
   const supplier = SUPPLIERS.find((s) => s.name === data.supplier);
-  const color = data.colors[0] ?? item.colorway;
+  const color = joinList(data.colors) || item.colorway;
   return {
     supplier: data.supplier,
     supplierId: supplier?.id ?? item.supplierId,
     type: data.type as SampleType,
     colorway: color,
-    size: data.colorsSizesMode === "Colors only" ? "" : (data.sizes[0] ?? item.size),
+    size: data.colorsSizesMode === "Colors only" ? "" : (joinList(data.sizes) || item.size),
     quantity: data.quantity,
     name: sampleName(data.type, articleId, data.supplier, color),
   };

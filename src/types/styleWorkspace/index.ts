@@ -170,7 +170,7 @@ export interface IStyleReview {
   sampleId: string;
   /** e.g. "Salesman Sample Comment" */
   name: string;
-  /** "Final" is the old name of a finished draft; only "Approved" is locked. */
+  /** "Final" = saved & finished (opens in view mode, can be edited again); only "Approved" is locked. */
   state: "Draft" | "Final" | "Approved";
   canvas: ICanvasDoc | null;
   createdAt: string;

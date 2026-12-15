@@ -10,13 +10,15 @@ interface CanvasNotesProps {
   notes: ICanvasNote[];
   pageNumber: number;
   readOnly: boolean;
+  /** No notes on this page: only a narrow strip with the add button. */
+  collapsed: boolean;
   /** `record` false = live typing (call `onCommit` when done). */
   onChange: (update: (notes: ICanvasNote[]) => ICanvasNote[], record: boolean) => void;
   onCommit: () => void;
 }
 
 /** Notes column beside the page. */
-export default function CanvasNotes({ notes, pageNumber, readOnly, onChange, onCommit }: CanvasNotesProps) {
+export default function CanvasNotes({ notes, pageNumber, readOnly, collapsed, onChange, onCommit }: CanvasNotesProps) {
   const { firstName, lastName } = useAppSelector((s) => s.auth.userInformation);
   const [newId, setNewId] = useState<string>();
 
@@ -30,6 +32,18 @@ export default function CanvasNotes({ notes, pageNumber, readOnly, onChange, onC
     onChange((list) => [...list, note], true);
     setNewId(note.id);
   };
+
+  if (collapsed)
+    return (
+      <button
+        type="button"
+        onClick={add}
+        title="Add a note to this page"
+        className="flex h-full w-full items-start justify-center border-l border-light-dark bg-[#F8FAFC] pt-3 text-xs font-medium text-sky-700 hover:bg-sky-50"
+      >
+        <span className="[writing-mode:vertical-rl]">+ Add Note</span>
+      </button>
+    );
 
   return (
     <div className="h-full overflow-y-auto bg-[#F8FAFC] p-2">
@@ -48,7 +62,6 @@ export default function CanvasNotes({ notes, pageNumber, readOnly, onChange, onC
           }}
         />
       ))}
-      {readOnly && notes.length === 0 && <p className="text-xs text-secondary-gary">No notes on this page.</p>}
       {!readOnly && (
         <button type="button" onClick={add} className="text-xs font-medium text-sky-700 hover:underline">
           + Add Note

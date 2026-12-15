@@ -1,5 +1,6 @@
 import { CanvasDash, CanvasParagraph, ICanvasElement } from "@/src/types/styleWorkspace";
 import { CSSProperties } from "react";
+import { placeBox } from "./geometry";
 
 /** Text layout shared by the page, the exports and the auto-size measuring. */
 
@@ -79,7 +80,7 @@ export const measureTextHeight = (el: ICanvasElement) => {
 export const fitAutoSize = (before: ICanvasElement[], after: ICanvasElement[]) =>
   after.map((el) => {
     if (el.kind !== "text" || !el.autoSize || before.includes(el)) return el;
-    return { ...el, h: measureTextHeight(el) };
+    return { ...el, ...placeBox(el, { x: el.x, y: el.y, w: el.w, h: measureTextHeight(el) }) };
   });
 
 export const dashArray = (dash: CanvasDash | undefined, width: number) => {

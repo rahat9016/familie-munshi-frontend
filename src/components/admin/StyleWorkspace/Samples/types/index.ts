@@ -7,6 +7,8 @@ export interface SampleFormProps {
   isPending?: boolean;
   isEdit?: boolean;
   articleId: string;
+  /** Active colorways of the style. */
+  colorwayOptions: string[];
   sizeRangeOptions: string[];
 }
 

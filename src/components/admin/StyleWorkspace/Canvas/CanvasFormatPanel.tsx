@@ -143,6 +143,7 @@ export default function CanvasFormatPanel({
   onArrange,
   onCrop,
   onCropRatio,
+  onFit,
   onReplaceImage,
   onResetImage,
 }: CanvasFormatPanelProps) {
@@ -185,10 +186,10 @@ export default function CanvasFormatPanel({
             Fit
             <select
               value={first.fit ?? "contain"}
-              onChange={(e) => onChange({ fit: e.target.value as "contain" | "cover" | "fill" })}
+              onChange={(e) => onFit(e.target.value as "contain" | "cover" | "fill")}
               className={SELECT}
             >
-              <option value="contain">Fit inside</option>
+              <option value="contain">Keep proportions</option>
               <option value="cover">Fill the box</option>
               <option value="fill">Stretch</option>
             </select>

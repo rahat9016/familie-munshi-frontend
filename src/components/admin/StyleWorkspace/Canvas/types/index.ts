@@ -7,6 +7,9 @@ import {
 
 export type CanvasTool = "select" | "line" | "arrow" | "pen" | "shape" | "text";
 
+/** Percentage, or "fit" = the page fills the available width. */
+export type CanvasZoom = number | "fit";
+
 export interface DrawStyle {
   stroke: string;
   fill: string;
@@ -29,7 +32,7 @@ export interface CanvasPageProps {
   shapeKind: CanvasShapeKind;
   drawStyle: DrawStyle;
   header: CanvasHeader;
-  /** Approved canvas: look, don't touch. */
+  /** Approved or finished canvas: look, don't touch. */
   readOnly: boolean;
   selectedIds: string[];
   editingId: string | null;
@@ -51,14 +54,14 @@ export interface CanvasPageProps {
 export interface CanvasToolbarProps {
   tool: CanvasTool;
   shapeKind: CanvasShapeKind;
-  zoom: number;
+  zoom: CanvasZoom;
   paper: PaperSize;
   canUndo: boolean;
   canRedo: boolean;
   hasSelection: boolean;
   onTool: (tool: CanvasTool) => void;
   onShape: (kind: CanvasShapeKind) => void;
-  onZoom: (zoom: number) => void;
+  onZoom: (zoom: CanvasZoom) => void;
   onPaper: (paper: PaperSize) => void;
   onUndo: () => void;
   onRedo: () => void;
@@ -70,6 +73,9 @@ export interface CanvasToolbarProps {
   onCancel: () => void;
   onFullscreen: () => void;
   approved: boolean;
+  /** Saved & finished: view only until Edit is pressed. */
+  finished: boolean;
+  onEdit: () => void;
   busy: boolean;
   onApprove: () => void;
   onBackToDraft: () => void;
@@ -85,6 +91,7 @@ export interface CanvasFormatPanelProps {
   /** Single selected image only. */
   onCrop: () => void;
   onCropRatio: (ratio: number | null) => void;
+  onFit: (fit: NonNullable<ICanvasElement["fit"]>) => void;
   onReplaceImage: (files: FileList | null) => void;
   onResetImage: () => void;
 }

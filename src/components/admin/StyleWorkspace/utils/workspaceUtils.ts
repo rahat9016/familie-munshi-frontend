@@ -35,3 +35,11 @@ export const dateTime = (value?: string) => {
 
 export const toOptions = (values: readonly string[]) =>
   values.map((v) => ({ label: v, value: v }));
+
+/** Several picked values kept in one text field: "S, M, L". */
+export const joinList = (values: string[]) => values.join(", ");
+export const splitList = (text: string) =>
+  text
+    .split(",")
+    .map((v) => v.trim())
+    .filter(Boolean);

@@ -9,21 +9,22 @@ import {
   SAMPLE_REQUEST_STATUSES,
   SampleApprovalStatus,
   SampleRequestStatus,
+  SR_TEMPLATES,
 } from "@/src/types/styleWorkspace";
 import { MessageSquarePlus, Pencil, Trash2 } from "lucide-react";
+import MultiSelectCell from "../../shared/MultiSelectCell";
 import SelectCell from "../../shared/SelectCell";
-import { shortDate } from "../../utils/workspaceUtils";
+import { shortDate, splitList } from "../../utils/workspaceUtils";
 
 type Column = CommentGridColumn<ISample>;
 
 type TextKey =
   | "name"
   | "type"
-  | "supplierRequest"
-  | "colorway"
-  | "size"
   | "supplierPo"
   | "responsibleUsers";
+
+type ListKey = "supplierRequest" | "colorway" | "size";
 
 type DateKey =
   | "planHandoverDate"
@@ -32,6 +33,9 @@ type DateKey =
   | "actualHandoverDate";
 
 export interface SampleRowActions {
+  /** Choices of the style itself. */
+  colorwayOptions: string[];
+  sizeOptions: string[];
   reviewsOf: (sample: ISample) => IStyleReview[];
   onOpenReview: (review: IStyleReview) => void;
   onAddReview?: (sample: ISample) => void;
@@ -58,6 +62,8 @@ const text = (
 });
 
 export const GetSampleColumns = ({
+  colorwayOptions,
+  sizeOptions,
   reviewsOf,
   onOpenReview,
   onAddReview,
@@ -77,6 +83,28 @@ export const GetSampleColumns = ({
         value={r[key] ?? ""}
         onChange={(e) => onPatch(r, { [key]: e.target.value })}
         className="h-8 w-full min-w-0 rounded-md border border-transparent bg-transparent px-1 text-xs text-secondary outline-none hover:border-light-dark focus:border-primary focus:bg-white"
+      />
+    ),
+  });
+
+  const list = (
+    key: ListKey,
+    header: string,
+    minWidth: string,
+    options: readonly string[],
+    accent = false
+  ): Column => ({
+    key,
+    header,
+    minWidth,
+    filterValue: (r) => splitList(r[key]),
+    render: (r) => (
+      <MultiSelectCell
+        label={header}
+        value={r[key]}
+        options={options}
+        accent={accent}
+        onChange={(value) => onPatch(r, { [key]: value })}
       />
     ),
   });
@@ -124,9 +152,9 @@ export const GetSampleColumns = ({
         />
       ),
     },
-    text("supplierRequest", "Supplier Request", "min-w-40", true),
-    text("colorway", "Colorway", "min-w-28", true),
-    text("size", "Size", "min-w-24"),
+    list("supplierRequest", "Supplier Request", "min-w-40", SR_TEMPLATES, true),
+    list("colorway", "Colorway", "min-w-28", colorwayOptions, true),
+    list("size", "Size", "min-w-24", sizeOptions),
     {
       key: "quantity",
       header: "Requested Qty",

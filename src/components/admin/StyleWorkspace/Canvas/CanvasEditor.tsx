@@ -45,10 +45,9 @@ export default function CanvasEditor({ route, reviewId }: { route: ArticleRouteP
   const save = (next: ICanvasDoc, finish: boolean) => {
     const canvas = { ...next, updatedAt: nowIso() };
     updateWorkspace(route.articleId, (ws) => ({
-      reviews: patchById(ws.reviews, review.id, { canvas, state: "Draft" }),
+      reviews: patchById(ws.reviews, review.id, { canvas, state: finish ? "Final" : "Draft" }),
     }));
     toast.success(finish ? `"${review.name}" saved & finished` : `"${review.name}" saved`);
-    if (finish) router.push(back);
   };
 
   const approve = (next: ICanvasDoc) => {
@@ -104,6 +103,7 @@ export default function CanvasEditor({ route, reviewId }: { route: ArticleRouteP
           header={{ left: route.articleId, center: review.name, right: approved ? "Approved" : "Draft" }}
           fileName={`${route.articleId} ${review.name}`}
           approved={approved}
+          finished={review.state === "Final"}
           itemImages={ARTICLE_IMAGES}
           dataRows={dataRows}
           onSave={save}

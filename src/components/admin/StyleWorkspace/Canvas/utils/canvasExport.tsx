@@ -3,6 +3,7 @@ import { dateTime } from "../../utils/workspaceUtils";
 import { CanvasPageHeader } from "../CanvasPage";
 import CanvasElementView from "../CanvasElementView";
 import { CanvasHeader } from "../types";
+import { visualBox } from "./geometry";
 import { noteHtml, noteText } from "./noteHtml";
 import { safeLink } from "./textLayout";
 
@@ -121,7 +122,7 @@ export const exportPages = async (doc: ICanvasDoc, header: CanvasHeader): Promis
         h: height,
         links: page.elements.flatMap((el) => {
           const url = el.link ? safeLink(el.link) : "";
-          return url ? [{ x: el.x, y: el.y, w: el.w, h: el.h, url }] : [];
+          return url ? [{ ...visualBox(el), url }] : [];
         }),
       });
     }
@@ -146,8 +147,8 @@ const rasterize = async ({ svg, w, h }: ExportedPage) => {
   return canvas.toDataURL("image/jpeg", 0.92);
 };
 
-/** Download the canvas as a PDF. */
-export const downloadCanvasPdf = async (doc: ICanvasDoc, header: CanvasHeader, fileName: string) => {
+/** The canvas as a PDF, one sheet per page. */
+export const buildCanvasPdf = async (doc: ICanvasDoc, header: CanvasHeader, title: string) => {
   const [{ jsPDF }, pages] = await Promise.all([import("jspdf"), exportPages(doc, header)]);
   const orientation = (p: ExportedPage) => (p.w > p.h ? "landscape" : "portrait");
   const pdf = new jsPDF({ unit: "pt", format: [pages[0].w, pages[0].h], orientation: orientation(pages[0]) });
@@ -156,7 +157,8 @@ export const downloadCanvasPdf = async (doc: ICanvasDoc, header: CanvasHeader, f
     pdf.addImage(await rasterize(p), "JPEG", 0, 0, p.w, p.h);
     p.links.forEach((l) => pdf.link(l.x, l.y, l.w, l.h, { url: l.url }));
   }
-  pdf.save(`${fileName.replace(/[\\/:*?"<>|]/g, "-")}.pdf`);
+  pdf.setProperties({ title });
+  return pdf;
 };
 
 /** Open the browser's print dialog with every page. */

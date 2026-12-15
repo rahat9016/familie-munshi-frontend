@@ -52,6 +52,9 @@ export function useCanvasHistory(initial: ICanvasDoc) {
      
   }, []);
 
+  /** Changes the document without an undo step or unsaved mark. */
+  const replace = useCallback((next: (d: ICanvasDoc) => ICanvasDoc) => apply(next(current.current)), []);
+
   const commit = useCallback(() => {
     const start = gestureStart.current;
     gestureStart.current = null;
@@ -87,6 +90,7 @@ export function useCanvasHistory(initial: ICanvasDoc) {
     doc,
     set,
     preview,
+    replace,
     commit,
     undo,
     redo,

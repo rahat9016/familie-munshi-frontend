@@ -18,6 +18,8 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import { toast } from "react-toastify";
+import { SELECTED_SIZES } from "../data/mockWorkspaceData";
+import { useStyleColorways } from "../hooks/useStyleColorways";
 import { updateWorkspace, useWorkspace } from "../hooks/useWorkspaceStore";
 import { ArticleRouteParams, canvasRoute } from "../utils/workspaceUtils";
 import SampleFormModal from "./SampleFormModal";
@@ -38,6 +40,7 @@ export default function SamplesPage({ route }: { route: ArticleRouteParams }) {
   const { articleId } = route;
   const { samples, reviews } = useWorkspace(articleId);
   const { ranges } = useSizeChartStore();
+  const colorwayOptions = useStyleColorways(articleId);
   const [formState, setFormState] = useState<SampleFormState>({ open: false });
   const [deleting, setDeleting] = useState<ISample>();
   const [reviewFor, setReviewFor] = useState<ISample>();
@@ -145,6 +148,8 @@ export default function SamplesPage({ route }: { route: ArticleRouteParams }) {
     }));
 
   const allColumns = GetSampleColumns({
+    colorwayOptions,
+    sizeOptions: SELECTED_SIZES,
     reviewsOf: (s) => reviews.filter((r) => r.sampleId === s.id),
     onOpenReview: openReview,
     onAddReview: (s) => {
@@ -231,6 +236,7 @@ export default function SamplesPage({ route }: { route: ArticleRouteParams }) {
           onSubmit={onSubmit}
           onCancel={closeForm}
           articleId={articleId}
+          colorwayOptions={colorwayOptions}
           sizeRangeOptions={ranges.map((r) => r.name)}
         />
       </FormProvider>

@@ -8,9 +8,9 @@ import { Input } from "@/src/components/ui/input";
 import { SAMPLE_TYPES } from "@/src/types/styleWorkspace";
 import { Loader2 } from "lucide-react";
 import { useFormContext, useWatch } from "react-hook-form";
-import { ACTIVE_COLORWAYS, SELECTED_SIZES } from "../../data/mockWorkspaceData";
+import { SELECTED_SIZES } from "../../data/mockWorkspaceData";
 import ChipMultiField from "../../shared/ChipMultiField";
-import { toOptions } from "../../utils/workspaceUtils";
+import { joinList, toOptions } from "../../utils/workspaceUtils";
 import { SampleFormType } from "../Schema";
 import { SampleFormProps } from "../types";
 import {
@@ -28,6 +28,7 @@ export default function SampleForm({
   isPending = false,
   isEdit = false,
   articleId,
+  colorwayOptions,
   sizeRangeOptions,
 }: SampleFormProps) {
   const methods = useFormContext<SampleFormType>();
@@ -37,7 +38,7 @@ export default function SampleForm({
     values.type ?? "",
     articleId,
     values.supplier ?? "",
-    values.colors?.[0] ?? "…"
+    (isEdit && values.colors?.length ? joinList(values.colors) : values.colors?.[0]) ?? "…"
   );
 
   const submit = (andNew: boolean) => methods.handleSubmit((d) => onSubmit(d, andNew));
@@ -72,7 +73,8 @@ export default function SampleForm({
         </div>
         <div>
           <InputLabel label="Colors (active colorways)" required className={L} />
-          <ChipMultiField name="colors" options={ACTIVE_COLORWAYS} />
+          {/* A sample can still hold a colorway that is not active any more. */}
+          <ChipMultiField name="colors" options={[...new Set([...colorwayOptions, ...(values.colors ?? [])])]} />
         </div>
         {values.colorsSizesMode !== "Colors only" && (
           <div>

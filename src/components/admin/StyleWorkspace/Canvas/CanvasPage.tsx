@@ -1,22 +1,27 @@
 "use client";
 
 import { CanvasElementKind, ICanvasElement, ICanvasPage } from "@/src/types/styleWorkspace";
-import { PointerEvent, useRef } from "react";
+import { PointerEvent, useRef, useState } from "react";
 import CanvasElementView from "./CanvasElementView";
 import CanvasCropOverlay from "./CanvasCropOverlay";
+import CanvasSelection, { RESIZE_HANDLES, rotateSide } from "./CanvasSelection";
 import { CanvasHeader, CanvasPageProps } from "./types";
 import { HEADER_H, makeElement } from "./utils/canvasDoc";
+import { FramePoint, MIN_SIZE as MIN, angleTo, centerOf, framePosition, isLine, resizeElement, snapAngle } from "./utils/geometry";
+import { keepsRatio } from "./utils/imageCrop";
 import { safeLink } from "./utils/textLayout";
-
-type Corner = "nw" | "ne" | "sw" | "se";
 
 type Gesture =
   | { type: "move"; sx: number; sy: number; origin: Record<string, { x: number; y: number }> }
-  | { type: "resize"; corner: Corner; id: string; box: { x: number; y: number; w: number; h: number } }
+  | { type: "resize"; handle: FramePoint; el: ICanvasElement; grab: { x: number; y: number } }
+  | { type: "rotate"; el: ICanvasElement; from: number }
   | { type: "draw"; id: string; sx: number; sy: number; kind: CanvasElementKind }
   | { type: "pen"; id: string; pts: number[] };
 
-const MIN = 6;
+const rotated = (el: ICanvasElement) => {
+  const c = centerOf(el);
+  return `rotate(${el.rotation} ${c.x} ${c.y})`;
+};
 
 /** Band across the top of every page. */
 export function CanvasPageHeader({ paper, header }: { paper: { w: number; h: number }; header: CanvasHeader }) {
@@ -61,6 +66,7 @@ export default function CanvasPage({
 }: CanvasPageProps) {
   const svgRef = useRef<SVGSVGElement>(null);
   const gesture = useRef<Gesture | null>(null);
+  const [turning, setTurning] = useState<{ side?: FramePoint }>();
 
   const pt = (e: { clientX: number; clientY: number }) => {
     const svg = svgRef.current!;
@@ -76,14 +82,21 @@ export default function CanvasPage({
   const onPointerDown = (e: PointerEvent<SVGSVGElement>) => {
     if (e.button !== 0 || editingId || readOnly) return;
     const target = e.target as Element;
-    const handle = target.closest("[data-handle]")?.getAttribute("data-handle") as Corner | null;
+    const handle = target.closest("[data-handle]")?.getAttribute("data-handle");
     const elId = target.closest("[data-el]")?.getAttribute("data-el") ?? null;
     const p = pt(e);
     svgRef.current?.setPointerCapture(e.pointerId);
 
-    if (handle && selectedIds.length === 1) {
-      const el = page.elements.find((x) => x.id === selectedIds[0]);
-      if (el) gesture.current = { type: "resize", corner: handle, id: el.id, box: { x: el.x, y: el.y, w: el.w, h: el.h } };
+    const only = selectedIds.length === 1 ? page.elements.find((x) => x.id === selectedIds[0]) : undefined;
+    if (only && target.closest("[data-rotate]")) {
+      gesture.current = { type: "rotate", el: only, from: angleTo(centerOf(only), p) };
+      setTurning({ side: rotateSide(only, paper, zoom) });
+      return;
+    }
+    if (only && handle) {
+      const point = RESIZE_HANDLES[handle];
+      const at = framePosition(only, point);
+      gesture.current = { type: "resize", handle: point, el: only, grab: { x: p.x - at.x, y: p.y - at.y } };
       return;
     }
 
@@ -145,25 +158,22 @@ export default function CanvasPage({
         "preview"
       );
     } else if (g.type === "resize") {
-      const { box, corner } = g;
-      const fx = corner.includes("w") ? box.x + box.w : box.x;
-      const fy = corner.includes("n") ? box.y + box.h : box.y;
-      patch(g.id, {
-        x: Math.min(fx, p.x),
-        y: Math.min(fy, p.y),
-        w: Math.max(MIN, Math.abs(p.x - fx)),
-        h: Math.max(MIN, Math.abs(p.y - fy)),
-      });
+      // Pictures grow evenly, so no empty space opens up beside them.
+      const keepRatio = keepsRatio(g.el) || (e.shiftKey && !isLine(g.el));
+      patch(g.el.id, resizeElement(g.el, g.handle, { x: p.x - g.grab.x, y: p.y - g.grab.y }, keepRatio));
+    } else if (g.type === "rotate") {
+      const by = angleTo(centerOf(g.el), p) - g.from;
+      patch(g.el.id, { rotation: snapAngle(g.el.rotation + by, e.shiftKey) });
     } else if (g.type === "draw") {
       const dx = p.x - g.sx;
       const dy = p.y - g.sy;
-      const isLine = g.kind === "line" || g.kind === "arrow";
+      const line = g.kind === "line" || g.kind === "arrow";
       patch(g.id, {
         x: Math.min(g.sx, p.x),
         y: Math.min(g.sy, p.y),
         w: Math.abs(dx),
         h: Math.abs(dy),
-        ...(isLine ? { flipY: dx >= 0 !== dy >= 0, rotation: dx < 0 ? 180 : 0 } : {}),
+        ...(line ? { flipY: dx >= 0 !== dy >= 0, rotation: dx < 0 ? 180 : 0 } : {}),
       });
     } else {
       g.pts.push(p.x, p.y);
@@ -186,6 +196,7 @@ export default function CanvasPage({
   const onPointerUp = () => {
     const g = gesture.current;
     gesture.current = null;
+    setTurning(undefined);
     if (!g) return;
     if (g.type === "draw") {
       // A plain click drops a default-sized shape.
@@ -193,9 +204,8 @@ export default function CanvasPage({
         (els) =>
           els.map((el) => {
             if (el.id !== g.id) return el;
-            const isLine = el.kind === "line" || el.kind === "arrow";
-            if (isLine && el.w + el.h < MIN) return { ...el, w: 120, h: 0 };
-            if (!isLine && (el.w < MIN || el.h < MIN)) return { ...el, w: Math.max(el.w, 90), h: Math.max(el.h, 70) };
+            if (isLine(el) && el.w + el.h < MIN) return { ...el, w: 120, h: 0 };
+            if (!isLine(el) && (el.w < MIN || el.h < MIN)) return { ...el, w: Math.max(el.w, 90), h: Math.max(el.h, 70) };
             return el;
           }),
         "preview"
@@ -205,9 +215,7 @@ export default function CanvasPage({
     if (g.type === "draw" || g.type === "pen") onToolDone();
   };
 
-  const single = selectedIds.length === 1 ? page.elements.find((e) => e.id === selectedIds[0]) : undefined;
   const cropping = readOnly ? undefined : page.elements.find((e) => e.id === croppingId);
-  const handleSize = 8 / (zoom / 100);
 
   return (
     <svg
@@ -253,7 +261,7 @@ export default function CanvasPage({
         >
           {/* Wide transparent hit area for thin lines. */}
           {(el.kind === "line" || el.kind === "arrow" || el.kind === "pen") && (
-            <rect x={el.x - 4} y={el.y - 4} width={el.w + 8} height={el.h + 8} fill="transparent" />
+            <rect x={el.x - 4} y={el.y - 4} width={el.w + 8} height={el.h + 8} fill="transparent" transform={rotated(el)} />
           )}
           <CanvasElementView
             el={el}
@@ -265,7 +273,7 @@ export default function CanvasPage({
             }}
           />
           {el.kind === "text" && editingId !== el.id && (
-            <rect x={el.x} y={el.y} width={el.w} height={el.h} fill="transparent" />
+            <rect x={el.x} y={el.y} width={el.w} height={el.h} fill="transparent" transform={rotated(el)} />
           )}
         </g>
       ))}
@@ -273,34 +281,13 @@ export default function CanvasPage({
       {page.elements
         .filter((el) => !readOnly && !croppingId && selectedIds.includes(el.id))
         .map((el) => (
-          <rect
+          <CanvasSelection
             key={`sel-${el.id}`}
-            x={el.x - 3}
-            y={el.y - 3}
-            width={el.w + 6}
-            height={el.h + 6}
-            fill="none"
-            stroke="#0284C7"
-            strokeDasharray="4 3"
-            strokeWidth={1 / (zoom / 100)}
-            transform={`rotate(${el.rotation} ${el.x + el.w / 2} ${el.y + el.h / 2})`}
-            pointerEvents="none"
-          />
-        ))}
-
-      {single && tool === "select" && !editingId && !readOnly && !croppingId &&
-        (["nw", "ne", "sw", "se"] as Corner[]).map((c) => (
-          <rect
-            key={c}
-            data-handle={c}
-            x={(c.includes("w") ? single.x : single.x + single.w) - handleSize / 2}
-            y={(c.includes("n") ? single.y : single.y + single.h) - handleSize / 2}
-            width={handleSize}
-            height={handleSize}
-            fill="#FFFFFF"
-            stroke="#0284C7"
-            strokeWidth={1 / (zoom / 100)}
-            className={c === "nw" || c === "se" ? "cursor-nwse-resize" : "cursor-nesw-resize"}
+            el={el}
+            paper={paper}
+            zoom={zoom}
+            handles={selectedIds.length === 1 && tool === "select" && !editingId}
+            turning={turning}
           />
         ))}
 

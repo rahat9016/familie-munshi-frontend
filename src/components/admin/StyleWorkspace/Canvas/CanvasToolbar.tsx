@@ -18,6 +18,7 @@ import {
   Maximize2,
   MousePointer2,
   PenLine,
+  Pencil,
   Redo2,
   Printer,
   Save,
@@ -82,6 +83,18 @@ export default function CanvasToolbar(p: CanvasToolbarProps) {
             Close
           </Button>
           <span className="text-xs text-secondary-gary">Approved canvases can’t be edited.</span>
+        </>
+      ) : p.finished ? (
+        <>
+          <Button type="button" size="sm" onClick={p.onEdit} className="h-8 gap-1 bg-sky-600 text-white hover:bg-sky-700">
+            <Pencil className="size-4" /> Edit
+          </Button>
+          <Button type="button" size="sm" onClick={p.onApprove} className="h-8 bg-emerald-600 text-white hover:bg-emerald-700">
+            Approve
+          </Button>
+          <Button type="button" size="sm" variant="ghost" onClick={p.onCancel} className="h-8 text-sky-700">
+            Close
+          </Button>
         </>
       ) : (
         <>
@@ -165,9 +178,10 @@ export default function CanvasToolbar(p: CanvasToolbarProps) {
           Zoom:
           <select
             value={p.zoom}
-            onChange={(e) => p.onZoom(Number(e.target.value))}
+            onChange={(e) => p.onZoom(e.target.value === "fit" ? "fit" : Number(e.target.value))}
             className="h-8 rounded-md border border-light-dark bg-white px-1"
           >
+            <option value="fit">Fit width</option>
             {ZOOMS.map((z) => (
               <option key={z} value={z}>
                 {z}%
@@ -179,7 +193,7 @@ export default function CanvasToolbar(p: CanvasToolbarProps) {
           Paper Size:
           <select
             value={p.paper}
-            disabled={p.approved}
+            disabled={p.approved || p.finished}
             onChange={(e) => p.onPaper(e.target.value as PaperSize)}
             className="h-8 rounded-md border border-light-dark bg-white px-1"
           >

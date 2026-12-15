@@ -22,9 +22,11 @@ import Splitter from "./Splitter";
 import CanvasNotes from "./Notes/CanvasNotes";
 import { useCanvasHistory } from "./hooks/useCanvasHistory";
 import { useCanvasLayout } from "./hooks/useCanvasLayout";
-import { AlignMode, ArrangeMode, CanvasHeader, CanvasTool, DrawStyle, ElementsUpdater } from "./types";
+import { useFitZoom } from "./hooks/useFitZoom";
+import { AlignMode, ArrangeMode, CanvasHeader, CanvasTool, CanvasZoom, DrawStyle, ElementsUpdater } from "./types";
 import { HEADER_H, bounds, makeElement, newPage, toCanvasUpload } from "./utils/canvasDoc";
-import { cropPatch, imageRatio, ratioCrop, FULL_CROP } from "./utils/imageCrop";
+import { visualBox } from "./utils/geometry";
+import { cropPatch, hugPatch, imageRatio, keepsRatio, ratioCrop, FULL_CROP } from "./utils/imageCrop";
 import { fitAutoSize } from "./utils/textLayout";
 
 interface CanvasWorkspaceProps {
@@ -34,6 +36,8 @@ interface CanvasWorkspaceProps {
   fileName: string;
   /** Approved canvases are locked until moved back to Draft. */
   approved: boolean;
+  /** Saved & finished earlier: opens in view mode. */
+  finished: boolean;
   itemImages: { src: string; label: string }[];
   dataRows: { label: string; value: string }[];
   onSave: (doc: ICanvasDoc, finish: boolean) => void;
@@ -49,6 +53,7 @@ export default function CanvasWorkspace({
   header,
   fileName,
   approved,
+  finished: initialFinished,
   itemImages,
   dataRows,
   onSave,
@@ -57,7 +62,7 @@ export default function CanvasWorkspace({
   onCancel,
 }: CanvasWorkspaceProps) {
   const history = useCanvasHistory(initialDoc);
-  const { doc, set, preview, commit, undo, redo } = history;
+  const { doc, set, preview, replace, commit, undo, redo } = history;
   const uploads = useCanvasUploads();
   const pasteRef = useRef<(files: File[]) => void>(() => {});
 
@@ -67,13 +72,16 @@ export default function CanvasWorkspace({
   const [croppingId, setCroppingId] = useState<string | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [finished, setFinished] = useState(initialFinished);
+  const readOnly = approved || finished;
   const layout = useCanvasLayout();
   const [tool, setTool] = useState<CanvasTool>("select");
   const [shapeKind, setShapeKind] = useState<CanvasShapeKind>("rect");
-  const [zoom, setZoom] = useState(100);
+  const [zoom, setZoom] = useState<CanvasZoom>("fit");
   const [drawStyle, setDrawStyle] = useState<DrawStyle>({ stroke: "#E11D48", fill: "none", strokeWidth: 2 });
 
   const paper = PAPER_SIZES[doc.paper];
+  const { areaRef, fitZoom } = useFitZoom(paper.w);
   const page = doc.pages[Math.min(pageIndex, doc.pages.length - 1)];
   const selected = page.elements.filter((e) => selectedIds.includes(e.id));
 
@@ -119,29 +127,36 @@ export default function CanvasWorkspace({
     const target = selected.length > 1 ? bounds(selected) : { x: 0, y: HEADER_H, w: paper.w, h: paper.h - HEADER_H };
     if (mode === "distributeH" || mode === "distributeV") {
       const horiz = mode === "distributeH";
-      const sorted = [...selected].sort((a, b) => (horiz ? a.x - b.x : a.y - b.y));
-      const total = sorted.reduce((s, e) => s + (horiz ? e.w : e.h), 0);
+      const start = (e: ICanvasElement) => (horiz ? visualBox(e).x : visualBox(e).y);
+      const size = (e: ICanvasElement) => (horiz ? visualBox(e).w : visualBox(e).h);
+      const sorted = [...selected].sort((a, b) => start(a) - start(b));
+      const total = sorted.reduce((s, e) => s + size(e), 0);
       const gap = ((horiz ? target.w : target.h) - total) / (sorted.length - 1);
       let cursor = horiz ? target.x : target.y;
-      const pos: Record<string, number> = {};
+      const shift: Record<string, number> = {};
       sorted.forEach((e) => {
-        pos[e.id] = cursor;
-        cursor += (horiz ? e.w : e.h) + gap;
+        shift[e.id] = cursor - start(e);
+        cursor += size(e) + gap;
       });
-      updateElements((els) => els.map((e) => (e.id in pos ? { ...e, [horiz ? "x" : "y"]: pos[e.id] } : e)), "set");
+      const axis = horiz ? "x" : "y";
+      updateElements((els) => els.map((e) => (e.id in shift ? { ...e, [axis]: e[axis] + shift[e.id] } : e)), "set");
       return;
     }
     updateElements(
       (els) =>
         els.map((e) => {
           if (!selectedIds.includes(e.id)) return e;
+          // Rotated elements line up by what is seen on the page.
+          const box = visualBox(e);
+          const toX = (x: number) => ({ ...e, x: e.x + x - box.x });
+          const toY = (y: number) => ({ ...e, y: e.y + y - box.y });
           switch (mode) {
-            case "left": return { ...e, x: target.x };
-            case "center": return { ...e, x: target.x + (target.w - e.w) / 2 };
-            case "right": return { ...e, x: target.x + target.w - e.w };
-            case "top": return { ...e, y: target.y };
-            case "middle": return { ...e, y: target.y + (target.h - e.h) / 2 };
-            default: return { ...e, y: target.y + target.h - e.h };
+            case "left": return toX(target.x);
+            case "center": return toX(target.x + (target.w - box.w) / 2);
+            case "right": return toX(target.x + target.w - box.w);
+            case "top": return toY(target.y);
+            case "middle": return toY(target.y + (target.h - box.h) / 2);
+            default: return toY(target.y + target.h - box.h);
           }
         }),
       "set"
@@ -226,6 +241,12 @@ export default function CanvasWorkspace({
     if (image) patchSelected(cropPatch(image, ratio ? ratioCrop(image, ratio) : FULL_CROP));
   };
 
+  const setImageFit = async (fit: NonNullable<ICanvasElement["fit"]>) => {
+    if (!image?.src) return;
+    const ratio = fit === "contain" ? await imageRatio(image.src).catch(() => null) : null;
+    patchSelected({ fit, ...(ratio ? hugPatch(image, ratio) : {}) });
+  };
+
   const replaceImage = async (files: FileList | null) => {
     const file = files?.[0];
     if (!file || !image) return;
@@ -256,6 +277,31 @@ export default function CanvasWorkspace({
       toast.error((e as Error).message);
     }
   };
+
+  // Older canvases can hold picture boxes with empty space beside the picture.
+  useEffect(() => {
+    let live = true;
+    const images = initialDoc.pages.flatMap((p) => p.elements.filter((e) => e.src && keepsRatio(e)));
+    void Promise.all(
+      images.map(async (e) => [e.id, await imageRatio(e.src!).catch(() => null)] as const)
+    ).then((loaded) => {
+      const ratios = new Map(loaded);
+      if (!live || !images.some((e) => ratios.get(e.id) && hugPatch(e, ratios.get(e.id)!))) return;
+      replace((d) => ({
+        ...d,
+        pages: d.pages.map((p) => ({
+          ...p,
+          elements: p.elements.map((e) => {
+            const ratio = keepsRatio(e) && ratios.get(e.id);
+            return ratio ? { ...e, ...hugPatch(e, ratio) } : e;
+          }),
+        })),
+      }));
+    });
+    return () => {
+      live = false;
+    };
+  }, [initialDoc, replace]);
 
   const updateNotes = (fn: (notes: ICanvasNote[]) => ICanvasNote[], record: boolean) => {
     const apply = (d: ICanvasDoc) => ({ ...d, pages: d.pages.map((p) => (p.id === page.id ? { ...p, notes: fn(p.notes) } : p)) });
@@ -299,7 +345,7 @@ export default function CanvasWorkspace({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
-      if (approved || editingId || t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName)) return;
+      if (readOnly || editingId || t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName)) return;
       const mod = e.metaKey || e.ctrlKey;
       if (mod && e.key.toLowerCase() === "z") {
         e.preventDefault();
@@ -329,14 +375,14 @@ export default function CanvasWorkspace({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [approved, editingId, selectedIds, undo, redo, deleteSelected, duplicateSelected, updateElements]);
+  }, [readOnly, editingId, selectedIds, undo, redo, deleteSelected, duplicateSelected, updateElements]);
 
   // Ctrl+V: pictures copied from elsewhere (Snip tool, browser, …).
   useEffect(() => {
     pasteRef.current = (files) => void insertFiles(files);
   });
   useEffect(() => {
-    if (approved) return;
+    if (readOnly) return;
     const onPaste = (e: ClipboardEvent) => {
       const t = e.target as HTMLElement;
       if (t.isContentEditable || ["INPUT", "TEXTAREA"].includes(t.tagName)) return;
@@ -347,7 +393,7 @@ export default function CanvasWorkspace({
     };
     window.addEventListener("paste", onPaste);
     return () => window.removeEventListener("paste", onPaste);
-  }, [approved]);
+  }, [readOnly]);
 
   useEffect(() => {
     const onChange = () => setFullscreen(!!document.fullscreenElement);
@@ -363,40 +409,70 @@ export default function CanvasWorkspace({
     return () => window.removeEventListener("beforeunload", onLeave);
   }, [history.dirty]);
 
-  const save = (finish: boolean) => {
-    commit();
-    onSave(doc, finish);
-    history.markSaved();
-  };
-
-  const approve = () => {
-    commit();
-    onApprove(doc);
-    history.markSaved();
+  /** Back to looking only: nothing selected, no tool in hand. */
+  const stopEditing = () => {
     setSelectedIds([]);
     setEditingId(null);
     setCroppingId(null);
     setTool("select");
   };
 
+  const save = (finish: boolean) => {
+    commit();
+    onSave(doc, finish);
+    history.markSaved();
+    if (finish) {
+      stopEditing();
+      setFinished(true);
+    }
+  };
+
+  const approve = () => {
+    commit();
+    onApprove(doc);
+    history.markSaved();
+    stopEditing();
+    // "Move to Draft" goes straight back to editing.
+    setFinished(false);
+  };
+
   const pageHeader = { ...header, right: `${header.right} ${dateTime(doc.updatedAt)}` };
 
-  const exportAs = async (kind: "pdf" | "print") => {
+  const openPdf = async () => {
+    // Open the tab right away — browsers block pop-ups opened after an await.
+    const tab = window.open("", "_blank");
     setBusy(true);
     try {
-      const { downloadCanvasPdf, printCanvas } = await import("./utils/canvasExport");
-      if (kind === "pdf") await downloadCanvasPdf(doc, pageHeader, fileName);
-      else await printCanvas(doc, pageHeader);
+      const { buildCanvasPdf } = await import("./utils/canvasExport");
+      const pdf = await buildCanvasPdf(doc, pageHeader, fileName);
+      if (tab) {
+        tab.location.href = String(pdf.output("bloburl"));
+      } else {
+        pdf.save(`${fileName.replace(/[\\/:*?"<>|]/g, "-")}.pdf`);
+        toast.info("Pop-ups are blocked, so the PDF was downloaded instead.");
+      }
     } catch {
-      toast.error(
-        kind === "pdf"
-          ? "This browser could not make the PDF — use Print and choose “Save as PDF”."
-          : "Could not open the print dialog."
-      );
+      tab?.close();
+      toast.error("This browser could not make the PDF — use Print and choose “Save as PDF”.");
     } finally {
       setBusy(false);
     }
   };
+
+  const print = async () => {
+    setBusy(true);
+    try {
+      const { printCanvas } = await import("./utils/canvasExport");
+      await printCanvas(doc, pageHeader);
+    } catch {
+      toast.error("Could not open the print dialog.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const hasNotes = page.notes.length > 0;
+  const notesPane = readOnly ? "viewNotes" : "notes";
 
   return (
     <div
@@ -431,11 +507,13 @@ export default function CanvasWorkspace({
           if (!history.dirty || window.confirm("Discard unsaved canvas changes?")) onCancel();
         }}
         approved={approved}
+        finished={finished}
+        onEdit={() => setFinished(false)}
         busy={busy}
         onApprove={approve}
         onBackToDraft={onBackToDraft}
-        onPdf={() => void exportAs("pdf")}
-        onPrint={() => void exportAs("print")}
+        onPdf={() => void openPdf()}
+        onPrint={() => void print()}
         onFullscreen={() => {
           if (document.fullscreenElement) void document.exitFullscreen();
           else void document.documentElement.requestFullscreen();
@@ -448,7 +526,7 @@ export default function CanvasWorkspace({
             pages={doc.pages}
             paper={paper}
             pageIndex={pageIndex}
-            readOnly={approved}
+            readOnly={readOnly}
             onSelect={openPage}
             onAdd={addPage}
             onRemove={removePage}
@@ -457,18 +535,18 @@ export default function CanvasWorkspace({
         </aside>
         <Splitter label="Drag to resize the page list" onDrag={(dx) => layout.resize("rail", dx)} onEnd={layout.save} />
 
-        <div className="min-w-40 flex-1 overflow-auto bg-[#EEF1F6] p-4">
+        <div ref={areaRef} className="min-w-40 flex-1 overflow-auto bg-[#EEF1F6] p-2 [scrollbar-gutter:stable]">
           <div className="mx-auto w-max">
             <div className="shadow-md">
               <CanvasPage
                 page={page}
                 paper={paper}
-                zoom={zoom}
+                zoom={zoom === "fit" ? fitZoom : zoom}
                 tool={tool}
                 shapeKind={shapeKind}
                 drawStyle={drawStyle}
                 header={pageHeader}
-                readOnly={approved}
+                readOnly={readOnly}
                 selectedIds={selectedIds}
                 editingId={editingId}
                 croppingId={croppingId}
@@ -485,20 +563,27 @@ export default function CanvasWorkspace({
           </div>
         </div>
 
-        <Splitter label="Drag to resize the notes" onDrag={(dx) => layout.resize("notes", -dx)} onEnd={layout.save} />
-        <div className="shrink-0" style={{ width: layout.notes }}>
+        {hasNotes && (
+          <Splitter label="Drag to resize the notes" onDrag={(dx) => layout.resize(notesPane, -dx)} onEnd={layout.save} />
+        )}
+        {/* Without notes the page gets the room. */}
+        <div
+          className={cn("shrink-0", readOnly && !hasNotes && "hidden")}
+          style={{ width: hasNotes ? layout[notesPane] : 32 }}
+        >
           <CanvasNotes
             key={page.id}
             notes={page.notes}
             pageNumber={pageIndex + 1}
-            readOnly={approved}
+            readOnly={readOnly}
+            collapsed={!hasNotes}
             onChange={updateNotes}
             onCommit={commit}
           />
         </div>
 
         {/* Right panel */}
-        {!approved && (
+        {!readOnly && (
         <aside className="w-60 shrink-0 overflow-y-auto border-l border-light-dark bg-white">
           {selected.length > 0 ? (
             <CanvasFormatPanel
@@ -508,6 +593,7 @@ export default function CanvasWorkspace({
               onArrange={arrange}
               onCrop={() => image && setCroppingId(image.id)}
               onCropRatio={cropToRatio}
+              onFit={(fit) => void setImageFit(fit)}
               onReplaceImage={(files) => void replaceImage(files)}
               onResetImage={() => void resetImage()}
             />

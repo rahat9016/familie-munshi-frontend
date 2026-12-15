@@ -22,6 +22,7 @@ import { toast } from "react-toastify";
 import { useSizeChartStore } from "../../../../SizeChart/hooks/useSizeChartStore";
 import Thumb from "../../../../SizeChart/shared/Thumb";
 import { ARTICLE_IMAGES } from "../../../data/mockWorkspaceData";
+import { useStyleColorways } from "../../../hooks/useStyleColorways";
 import { updateWorkspace, useWorkspace } from "../../../hooks/useWorkspaceStore";
 import SampleFormModal from "../../../Samples/SampleFormModal";
 import { SampleFormType, sampleSchema } from "../../../Samples/Schema";
@@ -60,6 +61,7 @@ const DETAIL_TABS = ["Samples", "Setup"] as const;
 /** One supplier request: state flow, Samples, Setup (tech pack) and PDF (PDF p.25–28). */
 export default function SupplierRequestDetail({ articleId, sr, samples, dataSheets, onChange, onBack }: SupplierRequestDetailProps) {
   const { quotes, reviews } = useWorkspace(articleId);
+  const colorwayOptions = useStyleColorways(articleId);
   const { ranges } = useSizeChartStore();
   const [tab, setTab] = useUrlTab("view", DETAIL_TABS);
   const [showPackage, setShowPackage] = useUrlParam("package", ["packageTab"]);
@@ -335,6 +337,7 @@ export default function SupplierRequestDetail({ articleId, sr, samples, dataShee
         <SampleFormModal
           isOpen={sampleOpen}
           articleId={articleId}
+          colorwayOptions={colorwayOptions}
           sizeRangeOptions={ranges.map((r) => r.name)}
           onCancel={() => setSampleOpen(false)}
           onSubmit={(d, andNew) => {

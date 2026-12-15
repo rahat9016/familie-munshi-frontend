@@ -3,15 +3,15 @@
 import { createLocalStore } from "@/src/utils/createLocalStore";
 import { useState } from "react";
 
-const LIMITS = { rail: [80, 320], notes: [160, 640] } as const;
-const store = createLocalStore("canvas.layout.v1", { rail: 120, notes: 260 });
+const LIMITS = { rail: [80, 320], notes: [160, 640], viewNotes: [160, 900] } as const;
+const store = createLocalStore("canvas.layout.v1", { rail: 120, notes: 260, viewNotes: 420 });
 
 type Pane = keyof typeof LIMITS;
 
-/** Widths of the pages rail and the notes column, remembered per browser. */
+/** Widths of the pages rail and the notes column (editing / finished), remembered per browser. */
 export function useCanvasLayout() {
   const saved = store.useStore();
-  const [live, setLive] = useState<{ rail: number; notes: number }>();
+  const [live, setLive] = useState<Record<Pane, number>>();
   const widths = live ?? saved;
 
   return {

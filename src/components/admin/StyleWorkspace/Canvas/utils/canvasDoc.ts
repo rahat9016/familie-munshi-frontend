@@ -8,6 +8,7 @@ import {
 } from "@/src/types/styleWorkspace";
 import { readImageFile } from "@/src/components/admin/SizeChart/utils/sizeChartUtils";
 import { newLocalId, nowIso } from "@/src/utils/createLocalStore";
+import { visualBox } from "./geometry";
 
 export const HEADER_H = 26;
 export const DEFAULT_STROKE = "#E11D48";
@@ -113,11 +114,13 @@ export const CANVAS_TEMPLATES: { id: string; name: string; description: string; 
 
 export const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 
+/** Box around all elements as seen on the page (rotation included). */
 export const bounds = (els: ICanvasElement[]) => {
-  const x = Math.min(...els.map((e) => e.x));
-  const y = Math.min(...els.map((e) => e.y));
-  const r = Math.max(...els.map((e) => e.x + e.w));
-  const b = Math.max(...els.map((e) => e.y + e.h));
+  const boxes = els.map(visualBox);
+  const x = Math.min(...boxes.map((e) => e.x));
+  const y = Math.min(...boxes.map((e) => e.y));
+  const r = Math.max(...boxes.map((e) => e.x + e.w));
+  const b = Math.max(...boxes.map((e) => e.y + e.h));
   return { x, y, w: r - x, h: b - y };
 };
 

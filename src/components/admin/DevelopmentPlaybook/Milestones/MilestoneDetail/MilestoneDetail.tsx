@@ -22,7 +22,7 @@ export default function MilestoneDetailPage({ scheduleId }: { scheduleId: string
     defaultValues: toFormValues(schedule),
   });
 
-  // The store hydrates from localStorage after the first render.
+  // The store hydrates after the first render.
   const scheduleKey = schedule ? `${schedule.id}:${JSON.stringify(schedule)}` : "";
   useEffect(() => {
     if (schedule && !methods.formState.isDirty) methods.reset(toFormValues(schedule));

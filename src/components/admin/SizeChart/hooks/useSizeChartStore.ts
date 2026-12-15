@@ -6,8 +6,7 @@ import {
   ISizeChartTemplate,
   ISizeRange,
 } from "@/src/types/sizeChart";
-import { useSyncExternalStore } from "react";
-import { toast } from "react-toastify";
+import { createLocalStore } from "@/src/utils/createLocalStore";
 import {
   SEED_POMS,
   SEED_SIZE_RANGES,
@@ -18,7 +17,7 @@ import { newId, nowIso } from "../utils/sizeChartUtils";
 
 /**
  * Local store for the Size Chart module until the backend exists.
- * One snapshot shared by every tab, persisted to localStorage.
+ * One snapshot shared by every tab, persisted to IndexedDB.
  * Swap these actions for API mutations later — components only use the
  * hook + `sizeChartActions`.
  */
@@ -29,8 +28,6 @@ export interface SizeChartState {
   templates: ISizeChartTemplate[];
 }
 
-const STORAGE_KEY = "sizeChart.v1";
-
 const SEED: SizeChartState = {
   sizes: SEED_SIZES,
   ranges: SEED_SIZE_RANGES,
@@ -38,48 +35,13 @@ const SEED: SizeChartState = {
   templates: SEED_TEMPLATES,
 };
 
-let state: SizeChartState | null = null;
-const listeners = new Set<() => void>();
+const store = createLocalStore<SizeChartState>("sizeChart.v1", SEED, { large: true });
+const { setState } = store;
 
-const load = (): SizeChartState => {
-  if (state) return state;
-  if (typeof window === "undefined") return SEED;
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    state = raw ? { ...SEED, ...(JSON.parse(raw) as SizeChartState) } : SEED;
-  } catch {
-    state = SEED;
-  }
-  return state;
-};
-
-const persist = (next: SizeChartState) => {
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-  } catch {
-    toast.error(
-      "Browser storage is full — remove some images to keep changes."
-    );
-  }
-};
-
-const setState = (updater: (s: SizeChartState) => SizeChartState) => {
-  state = updater(load());
-  persist(state);
-  listeners.forEach((l) => l());
-};
-
-const subscribe = (listener: () => void) => {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-};
-
-export function useSizeChartStore(): SizeChartState {
-  return useSyncExternalStore(subscribe, load, () => SEED);
-}
+export const useSizeChartStore = store.useStore;
 
 /** Current state outside render (e.g. right after an inline edit commits). */
-export const getSizeChartState = load;
+export const getSizeChartState = store.getState;
 
 // ── Helpers ────────────────────────────────────────────────────────────
 

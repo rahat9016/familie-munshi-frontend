@@ -1,5 +1,6 @@
 "use client";
 
+import { largeStorage } from "@/src/utils/largeStorage";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   MATERIAL_TYPES,
@@ -60,7 +61,7 @@ const getDefaultSubClasses = (): IMaterialSubClass[] =>
   );
 
 const load = <T,>(key: string, fallback: () => T[]): T[] => {
-  const saved = localStorage.getItem(key);
+  const saved = largeStorage.getItem(key);
   if (saved) {
     try {
       return JSON.parse(saved) as T[];
@@ -71,15 +72,12 @@ const load = <T,>(key: string, fallback: () => T[]): T[] => {
   return fallback();
 };
 
-const persist = <T,>(key: string, items: T[]) => {
-  if (typeof window !== "undefined") {
-    localStorage.setItem(key, JSON.stringify(items));
-  }
-};
+const persist = <T,>(key: string, items: T[]) =>
+  largeStorage.setItem(key, JSON.stringify(items));
 
 export function useMaterialTaxonomy() {
   // Seeded identically on server and first client render to avoid a hydration
-  // mismatch; the real localStorage value is loaded right after mount.
+  // mismatch; the real saved value is loaded right after mount.
   const [classes, setClasses] = useState<IMaterialClass[]>(getDefaultClasses);
   const [subClasses, setSubClasses] =
     useState<IMaterialSubClass[]>(getDefaultSubClasses);

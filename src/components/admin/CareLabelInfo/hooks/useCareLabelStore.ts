@@ -13,7 +13,7 @@ interface CareLabelState {
 const store = createLocalStore<CareLabelState>("careLabels.v1", {
   labels: SEED_CARE_LABELS,
   general: SEED_GENERAL_INFO,
-});
+}, { large: true });
 
 export const useCareLabelStore = store.useStore;
 

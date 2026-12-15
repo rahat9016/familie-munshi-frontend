@@ -22,7 +22,7 @@ export interface DocumentState {
 const store = createLocalStore<DocumentState>("documents.v1", {
   company: SEED_COMPANY_DOCUMENTS,
   personnel: SEED_PERSONNEL_DOCUMENTS,
-});
+}, { large: true });
 
 export const useDocumentStore = store.useStore;
 

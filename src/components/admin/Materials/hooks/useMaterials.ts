@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { toast } from "react-toastify";
 import { IColoredMaterial, IMaterialSize } from "@/src/types/material";
 import { normalizeGalleryImages } from "@/src/utils/galleryImage";
 import { deleteImage } from "@/src/utils/imageStore";
+import { largeStorage } from "@/src/utils/largeStorage";
 import { classCode, MATERIAL_TYPE_CODES } from "../data/materialHierarchy";
 import {
   IMaterial,
@@ -255,7 +255,7 @@ const backfillCodes = (items: IMaterial[]): IMaterial[] => {
 };
 
 const loadMaterials = (): IMaterial[] => {
-  const saved = localStorage.getItem(STORAGE_KEY);
+  const saved = largeStorage.getItem(STORAGE_KEY);
   if (saved) {
     try {
       const parsed = JSON.parse(saved) as Partial<IMaterial>[];
@@ -267,30 +267,12 @@ const loadMaterials = (): IMaterial[] => {
   return getDefaultMaterials();
 };
 
-const persistMaterials = (items: IMaterial[]) => {
-  if (typeof window === "undefined") return;
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-  } catch {
-    // Quota exceeded — retry without the (largest) image payloads so the rest
-    // of the edit is not silently lost.
-    try {
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify(
-          items.map((item) => ({ ...item, image: "", images: [] }))
-        )
-      );
-      toast.error("Storage is full — material images were not saved.");
-    } catch {
-      toast.error("Storage is full — the latest changes were not saved.");
-    }
-  }
-};
+const persistMaterials = (items: IMaterial[]) =>
+  largeStorage.setItem(STORAGE_KEY, JSON.stringify(items));
 
 export function useMaterials() {
   // Seeded identically on server and first client render to avoid a
-  // hydration mismatch; the real localStorage value is loaded right
+  // hydration mismatch; the real saved value is loaded right
   // after mount (client-only).
   const [materials, setMaterials] = useState<IMaterial[]>(getDefaultMaterials);
   const [hydrated, setHydrated] = useState(false);

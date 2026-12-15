@@ -63,7 +63,7 @@ interface WorkspaceState {
 const store = createLocalStore<WorkspaceState>("styleWorkspace.v1", {
   byArticle: {},
   uploads: [],
-});
+}, { large: true });
 
 // Seeded defaults are cached so an untouched article keeps a stable reference.
 const seeds = new Map<string, IStyleWorkspace>();

@@ -564,8 +564,8 @@ export default function MaterialDetailView({
               <Upload className="size-4" />
               Add Document
             </label>
-            {/* Only the file's metadata is kept — storing the bytes would blow
-                the localStorage quota this module persists into. */}
+            {/* Only the file's metadata is kept — the whole module is saved as
+                one record, so file bytes would slow down every edit. */}
             <input
               id={docInputId}
               type="file"

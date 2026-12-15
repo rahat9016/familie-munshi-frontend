@@ -6,6 +6,7 @@ import { usePagination } from "@/src/hooks/usePagination";
 import { usePatch } from "@/src/hooks/usePatch";
 import { usePost } from "@/src/hooks/usePost";
 import { useSearchDebounce } from "@/src/hooks/useSearchDebounce";
+import { useUrlParam } from "@/src/hooks/useUrlParam";
 import { IListMeta } from "@/src/types/common/common";
 import { selectHasPermission } from "@/src/lib/redux/features/rbac/rbacSelectors";
 import { useAppSelector } from "@/src/lib/redux/hooks";
@@ -33,7 +34,8 @@ import {
 
 export default function BranchesPage() {
   const [formState, setFormState] = useState<BranchFormState>({ open: false });
-  const [viewId, setViewId] = useState<string>();
+  // In the URL so notifications can link straight to a record.
+  const [viewId, setViewId] = useUrlParam("view");
   const editItem = formState.item;
   const isEditMode = !!editItem;
 
@@ -174,7 +176,7 @@ export default function BranchesPage() {
           ? (item) => setFormState({ open: true, item })
           : undefined,
       }),
-    [canUpdate]
+    [canUpdate, setViewId]
   );
 
   const isPending = isEditMode ? isUpdating : isCreating;

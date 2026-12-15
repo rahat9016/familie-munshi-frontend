@@ -1,33 +1,69 @@
 "use client";
 
-import { INotification } from "@/src/types/notification";
-import { createLocalStore, newLocalId, nowIso } from "@/src/utils/createLocalStore";
-import { SEED_NOTIFICATIONS } from "../data/mockNotifications";
+import { axiosInstance } from "@/src/helpers/axios/axiosInstance";
+import { useGet } from "@/src/hooks/useGet";
+import { useInfiniteGet } from "@/src/hooks/useInfiniteGet";
+import { IGenericErrorResponse } from "@/src/types/common/common";
+import { INotification, IUnreadCount } from "@/src/types/notification";
+import { getApiErrorMessage } from "@/src/utils/apiError";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMemo } from "react";
+import { toast } from "react-toastify";
+import {
+  LIST_QUERY_KEY,
+  markReadInList,
+  NotificationListCache,
+  NOTIFICATIONS_ENDPOINT,
+  NOTIFICATIONS_QUERY_KEY,
+  READ_ALL_ENDPOINT,
+  readEndpoint,
+  uniqueById,
+  UNREAD_COUNT_ENDPOINT,
+  UNREAD_COUNT_QUERY_KEY,
+  UnreadCountCache,
+  updateUnreadCount,
+} from "../utils/notificationData";
 
-const MAX = 50;
+/** Notification list + unread count, and the mark-read actions. */
+export function useNotifications() {
+  const queryClient = useQueryClient();
 
-const store = createLocalStore<{ items: INotification[] }>("notifications.v1", {
-  items: SEED_NOTIFICATIONS,
-});
+  // GET /notifications?page=&size=
+  const list = useInfiniteGet<INotification>(NOTIFICATIONS_ENDPOINT, LIST_QUERY_KEY);
+  // GET /notifications/unread-count
+  const { data: countRes } = useGet<IUnreadCount>(UNREAD_COUNT_ENDPOINT, UNREAD_COUNT_QUERY_KEY);
 
-export const useNotifications = () => store.useStore().items;
+  // PATCH /notifications/{id}/read, or /notifications/read-all without an id.
+  // Shown as read at once; the refetch afterwards also undoes it on failure.
+  const { mutate: markRead } = useMutation<unknown, IGenericErrorResponse, string | undefined>({
+    mutationFn: (id) => axiosInstance.patch(id ? readEndpoint(id) : READ_ALL_ENDPOINT),
+    onMutate: async (id) => {
+      await queryClient.cancelQueries({ queryKey: NOTIFICATIONS_QUERY_KEY });
+      queryClient.setQueriesData<NotificationListCache>({ queryKey: LIST_QUERY_KEY }, (c) =>
+        markReadInList(c, id)
+      );
+      queryClient.setQueryData<UnreadCountCache>(UNREAD_COUNT_QUERY_KEY, (c) =>
+        updateUnreadCount(c, (count) => (id ? count - 1 : 0))
+      );
+    },
+    onError: (error) => {
+      toast.error(getApiErrorMessage(error, "Failed to update notifications."));
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_QUERY_KEY }),
+  });
 
-/**
- * Raise a header notification from anywhere in the admin, e.g.
- * `notify({ title: "Material created", message: code, source: "Material" })`.
- */
-export const notify = (data: Omit<INotification, "id" | "read" | "createdAt" | "kind"> & { kind?: INotification["kind"] }) =>
-  store.setState((s) => ({
-    items: [
-      { ...data, kind: data.kind ?? "info", id: newLocalId("ntf"), read: false, createdAt: nowIso() } satisfies INotification,
-      ...s.items,
-    ].slice(0, MAX),
-  }));
+  const items = useMemo(() => uniqueById(list.items), [list.items]);
 
-export const notificationActions = {
-  markRead: (id: string) =>
-    store.setState((s) => ({ items: s.items.map((n) => (n.id === id ? { ...n, read: true } : n)) })),
-  markAllRead: () => store.setState((s) => ({ items: s.items.map((n) => ({ ...n, read: true })) })),
-  remove: (id: string) => store.setState((s) => ({ items: s.items.filter((n) => n.id !== id) })),
-  clearAll: () => store.setState(() => ({ items: [] })),
-};
+  return {
+    items,
+    unreadCount: countRes?.data?.unreadCount ?? 0,
+    isLoading: list.isLoading,
+    isError: list.isError,
+    hasNextPage: list.hasNextPage,
+    isFetchingNextPage: list.isFetchingNextPage,
+    fetchNextPage: list.fetchNextPage,
+    refetch: list.refetch,
+    markRead: (id: string) => markRead(id),
+    markAllRead: () => markRead(undefined),
+  };
+}

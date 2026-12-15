@@ -67,7 +67,7 @@ function refreshAccessToken(): Promise<string> {
  *  - no refresh token (guest)         → undefined (send without auth)
  * Throws when the refresh itself fails (session is over).
  */
-async function getValidAccessToken(): Promise<string | undefined> {
+export async function getValidAccessToken(): Promise<string | undefined> {
   const accessToken = getCookies(authKey);
   if (accessToken && !isTokenExpired(accessToken)) return accessToken;
   if (!Cookies.get(refreshTokenKey)) return undefined;

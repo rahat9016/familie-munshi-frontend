@@ -5,6 +5,7 @@ import { useGet } from "@/src/hooks/useGet";
 import { usePagination } from "@/src/hooks/usePagination";
 import { usePost } from "@/src/hooks/usePost";
 import { useSearchDebounce } from "@/src/hooks/useSearchDebounce";
+import { useUrlParam } from "@/src/hooks/useUrlParam";
 import { selectHasPermission } from "@/src/lib/redux/features/rbac/rbacSelectors";
 import { useAppSelector } from "@/src/lib/redux/hooks";
 import { IListMeta } from "@/src/types/common/common";
@@ -34,7 +35,8 @@ import {
 
 export default function UsersPage() {
   const [formState, setFormState] = useState<UserFormState>({ open: false });
-  const [viewId, setViewId] = useState<string>();
+  // In the URL so notifications can link straight to a record.
+  const [viewId, setViewId] = useUrlParam("view");
   const [rolesUser, setRolesUser] = useState<IUser>();
 
   const canCreate = useAppSelector(selectHasPermission(PERMISSION.USER_CREATE));
@@ -167,7 +169,7 @@ export default function UsersPage() {
         onManageRoles:
           canAssignRole || canRemoveRole ? setRolesUser : undefined,
       }),
-    [canAssignRole, canRemoveRole]
+    [canAssignRole, canRemoveRole, setViewId]
   );
 
   return (

@@ -1,6 +1,5 @@
 "use client";
 
-import { notify } from "@/src/components/layout/dashboardLayout/Notifications/hooks/useNotifications";
 import CommentGrid from "@/src/components/admin/shared/CommentGrid/CommentGrid";
 import { commentText } from "@/src/components/shared/CellComment/commentColors";
 import CommentModal from "@/src/components/shared/CellComment/CommentModal";
@@ -59,13 +58,6 @@ export default function IssuesPage({ articleId }: { articleId: string }) {
       issues: [...created, ...ws.issues],
     }));
     toast.success(`${created.length} issue(s) created`);
-    notify({
-      title: "New customer claim",
-      message: `${created[0].issue} was reported on style ${articleId}.`,
-      kind: "warning",
-      source: "Issues",
-      href: `${window.location.pathname}?tab=Issues`,
-    });
     if (andNew) methods.reset(toFormValues());
     else setFormState({ open: false });
   };

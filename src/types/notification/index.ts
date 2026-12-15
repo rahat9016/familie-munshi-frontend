@@ -1,16 +1,31 @@
-/** Admin header notifications. Local until a notification API exists. */
-export const NOTIFICATION_KINDS = ["info", "success", "warning", "error"] as const;
-export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
+/** Notifications as returned by GET /notifications and pushed over the socket. */
+export type NotificationCategory = "ORDER" | "MESSAGE" | "BRANCH" | "USER";
+
+export type NotificationType =
+  | "ORDER_PLACED"
+  | "ORDER_STATUS_CHANGED"
+  | "ORDER_CANCELLED"
+  | "MESSAGE_RECEIVED"
+  | "BRANCH_CREATED"
+  | "USER_CREATED";
 
 export interface INotification {
   id: string;
+  category: NotificationCategory;
+  type: NotificationType;
+  branchId: string | null;
+  branchName: string | null;
   title: string;
-  message: string;
-  kind: NotificationKind;
-  /** Module that raised it, e.g. "Material", "Supplier Request". */
-  source: string;
-  /** Page to open when the notification is clicked. */
-  href?: string;
-  read: boolean;
+  body: string | null;
+  /** Related order, user or branch, depending on `type`. */
+  referenceId: string | null;
+  /** UTC datetime. */
   createdAt: string;
+  read: boolean;
+  /** UTC datetime, null while unread. */
+  readAt: string | null;
+}
+
+export interface IUnreadCount {
+  unreadCount: number;
 }

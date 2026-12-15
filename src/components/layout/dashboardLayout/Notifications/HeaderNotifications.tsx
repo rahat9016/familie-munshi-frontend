@@ -1,34 +1,43 @@
 "use client";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/src/components/ui/popover";
+import { Skeleton } from "@/src/components/ui/skeleton";
+import { selectRbac } from "@/src/lib/redux/features/rbac/rbacSelectors";
+import { useAppSelector } from "@/src/lib/redux/hooks";
 import { cn } from "@/src/lib/utils";
 import { INotification } from "@/src/types/notification";
-import { formatDistanceToNow } from "date-fns";
 import { Bell } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { notificationActions, useNotifications } from "./hooks/useNotifications";
+import { useNotifications } from "./hooks/useNotifications";
+import { useNotificationSocket } from "./hooks/useNotificationSocket";
+import { getNotificationHref, timeAgo } from "./utils/notificationData";
 
-const timeAgo = (iso: string) => {
-  try {
-    return formatDistanceToNow(new Date(iso), { addSuffix: true });
-  } catch {
-    return "";
-  }
-};
-
-/** Header bell with unread count and a simple notification list. */
+/** Header bell with unread count and the live notification list. */
 export default function HeaderNotifications() {
   const router = useRouter();
-  const items = useNotifications();
+  const permissions = useAppSelector(selectRbac).permissionNames;
+  const {
+    items,
+    unreadCount: unread,
+    isLoading,
+    isError,
+    hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
+    refetch,
+    markRead,
+    markAllRead,
+  } = useNotifications();
+  useNotificationSocket();
   const [open, setOpen] = useState(false);
-  const unread = items.filter((n) => !n.read).length;
 
   const openItem = (n: INotification) => {
-    notificationActions.markRead(n.id);
-    if (n.href) {
+    if (!n.read) markRead(n.id);
+    const href = getNotificationHref(n, permissions);
+    if (href) {
       setOpen(false);
-      router.push(n.href);
+      router.push(href);
     }
   };
 
@@ -54,14 +63,34 @@ export default function HeaderNotifications() {
         <div className="flex items-center justify-between border-b border-light-dark px-4 py-3">
           <h2 className="text-sm font-semibold text-secondary-dark">Notifications</h2>
           {unread > 0 && (
-            <button type="button" onClick={notificationActions.markAllRead} className="text-xs text-primary hover:underline">
+            <button type="button" onClick={markAllRead} className="text-xs text-primary hover:underline">
               Mark all as read
             </button>
           )}
         </div>
 
         <ul className="max-h-96 overflow-y-auto">
-          {items.length === 0 && <li className="px-4 py-8 text-center text-sm text-secondary-gary">No notifications</li>}
+          {isLoading &&
+            [0, 1, 2].map((i) => (
+              <li key={i} className="space-y-2 px-4 py-3">
+                <Skeleton className="h-4 w-2/3" />
+                <Skeleton className="h-3 w-full" />
+              </li>
+            ))}
+          {!isLoading && items.length === 0 && (
+            <li className="px-4 py-8 text-center text-sm text-secondary-gary">
+              {isError ? (
+                <>
+                  Could not load notifications.{" "}
+                  <button type="button" onClick={() => refetch()} className="text-primary hover:underline">
+                    Try again
+                  </button>
+                </>
+              ) : (
+                "No notifications"
+              )}
+            </li>
+          )}
           {items.map((n) => (
             <li key={n.id} className="border-b border-light-dark/60 last:border-b-0">
               <button type="button" onClick={() => openItem(n)} className="flex w-full gap-3 px-4 py-3 text-left hover:bg-light/60">
@@ -69,13 +98,27 @@ export default function HeaderNotifications() {
                   <span className={cn("block text-sm", n.read ? "text-secondary" : "font-semibold text-secondary-dark")}>
                     {n.title}
                   </span>
-                  <span className="mt-0.5 block text-xs text-secondary-gary">{n.message}</span>
-                  <span className="mt-1 block text-[11px] text-secondary-gary/80">{timeAgo(n.createdAt)}</span>
+                  {n.body && <span className="mt-0.5 block text-xs text-secondary-gary">{n.body}</span>}
+                  <span className="mt-1 block text-[11px] text-secondary-gary/80">
+                    {[n.branchName, timeAgo(n.createdAt)].filter(Boolean).join(" · ")}
+                  </span>
                 </span>
                 {!n.read && <span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" aria-label="Unread" />}
               </button>
             </li>
           ))}
+          {hasNextPage && (
+            <li className="p-2 text-center">
+              <button
+                type="button"
+                disabled={isFetchingNextPage}
+                onClick={() => fetchNextPage()}
+                className="text-xs text-primary hover:underline disabled:opacity-60"
+              >
+                {isFetchingNextPage ? "Loading…" : "Load more"}
+              </button>
+            </li>
+          )}
         </ul>
       </PopoverContent>
     </Popover>

@@ -1,6 +1,5 @@
 "use client";
 
-import { notify } from "@/src/components/layout/dashboardLayout/Notifications/hooks/useNotifications";
 import { useAppSelector } from "@/src/lib/redux/hooks";
 import { ArrowUp, Bot, Send, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -71,12 +70,6 @@ export default function FloatingActions() {
       setConversationId(id);
     }
     chatActions.sendFromCustomer(id, t);
-    notify({
-      title: "New customer message",
-      message: `${[firstName, lastName].filter(Boolean).join(" ") || "Guest"}: ${t.slice(0, 90)}`,
-      source: "Chat",
-      href: `/admin/chat?c=${id}`,
-    });
     setInput("");
   };
 

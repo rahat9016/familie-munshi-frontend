@@ -1,5 +1,10 @@
 import Users from "@/src/components/admin/RBAC/Users/Users";
+import { Suspense } from "react";
 
 export default function page() {
-  return <Users />;
+  return (
+    <Suspense>
+      <Users />
+    </Suspense>
+  );
 }

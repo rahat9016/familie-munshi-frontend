@@ -1,5 +1,6 @@
 "use client";
 
+import { useNotificationSound } from "@/src/hooks/useNotificationSound";
 import { useStompSubscription } from "@/src/hooks/useStompSubscription";
 import { INotification } from "@/src/types/notification";
 import { hasItem, prependItem } from "@/src/utils/infiniteCache";
@@ -16,6 +17,7 @@ import {
 /** Realtime notifications for as long as the component is mounted. */
 export function useNotificationSocket() {
   const queryClient = useQueryClient();
+  const playSound = useNotificationSound();
 
   const refetch = () =>
     void queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_QUERY_KEY });
@@ -28,6 +30,7 @@ export function useNotificationSocket() {
         .getQueriesData<NotificationListCache>({ queryKey: LIST_QUERY_KEY })
         .some(([, cache]) => hasItem(cache, n.id));
       if (!isKnown) {
+        playSound();
         queryClient.setQueriesData<NotificationListCache>({ queryKey: LIST_QUERY_KEY }, (c) =>
           prependItem(c, n)
         );

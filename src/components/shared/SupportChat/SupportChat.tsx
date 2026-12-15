@@ -1,5 +1,6 @@
 "use client";
 
+import SoundToggle from "@/src/components/shared/SoundToggle/SoundToggle";
 import { yupResolver } from "@hookform/resolvers/yup";
 import { Bot, X } from "lucide-react";
 import { FormProvider, useForm } from "react-hook-form";
@@ -46,9 +47,12 @@ export default function SupportChat({ isOpen, onOpenChange }: SupportChatProps) 
             <Bot size={20} />
             <span className="font-semibold">Assistant</span>
           </div>
-          <button type="button" onClick={() => onOpenChange(false)} aria-label="close chat">
-            <X size={18} />
-          </button>
+          <div className="flex items-center gap-3">
+            <SoundToggle />
+            <button type="button" onClick={() => onOpenChange(false)} aria-label="close chat">
+              <X size={18} />
+            </button>
+          </div>
         </div>
 
         <ChatMessages

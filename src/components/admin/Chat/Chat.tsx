@@ -10,6 +10,7 @@ import {
 import { PERMISSION } from "@/src/constants/auth/permissions";
 import { useGet } from "@/src/hooks/useGet";
 import { useInfiniteGet } from "@/src/hooks/useInfiniteGet";
+import { useNotificationSound } from "@/src/hooks/useNotificationSound";
 import { useSearchDebounce } from "@/src/hooks/useSearchDebounce";
 import { useStompSubscription } from "@/src/hooks/useStompSubscription";
 import { useUrlParam } from "@/src/hooks/useUrlParam";
@@ -33,6 +34,7 @@ import { STAFF_CHATS_QUERY_KEY, staffChatEndpoint } from "./utils/chatQueries";
  */
 export default function ChatPage() {
   const queryClient = useQueryClient();
+  const playSound = useNotificationSound();
   const canReply = useAppSelector(selectHasPermission(PERMISSION.CHAT_REPLY));
   const [selectedId, setSelectedId] = useUrlParam("c");
   const [filter, setFilter] = useState<ReadFilter>("all");
@@ -80,6 +82,8 @@ export default function ChatPage() {
     destination: CHAT_DESTINATION,
     identity: "staff",
     onMessage: (message) => {
+      // The bell rings only for the first message of a burst.
+      if (message.senderType === "VISITOR") playSound();
       addChatMessage(queryClient, STAFF_CHATS_ENDPOINT, message);
       // Order, status and "waiting" of the conversation changed too.
       refetchConversations();

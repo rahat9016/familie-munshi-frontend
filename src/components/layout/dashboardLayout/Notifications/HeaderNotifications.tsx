@@ -2,6 +2,7 @@
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/src/components/ui/popover";
 import ReadFilterTabs from "@/src/components/shared/ReadFilterTabs/ReadFilterTabs";
+import SoundToggle from "@/src/components/shared/SoundToggle/SoundToggle";
 import { Skeleton } from "@/src/components/ui/skeleton";
 import { selectRbac } from "@/src/lib/redux/features/rbac/rbacSelectors";
 import { useAppSelector } from "@/src/lib/redux/hooks";
@@ -65,11 +66,14 @@ export default function HeaderNotifications() {
       <PopoverContent align="end" sideOffset={8} className="w-80 max-w-[calc(100vw-1.5rem)] bg-white p-0">
         <div className="flex items-center justify-between px-4 py-3">
           <h2 className="text-sm font-semibold text-secondary-dark">Notifications</h2>
-          {unread > 0 && (
-            <button type="button" onClick={markAllRead} className="text-xs text-primary hover:underline">
-              Mark all as read
-            </button>
-          )}
+          <div className="flex items-center gap-3">
+            {unread > 0 && (
+              <button type="button" onClick={markAllRead} className="text-xs text-primary hover:underline">
+                Mark all as read
+              </button>
+            )}
+            <SoundToggle className="text-secondary-gary hover:text-primary" />
+          </div>
         </div>
 
         <ReadFilterTabs value={filter} onChange={setFilter} className="px-4" />

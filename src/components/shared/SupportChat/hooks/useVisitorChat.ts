@@ -1,6 +1,7 @@
 "use client";
 
 import { useGet } from "@/src/hooks/useGet";
+import { useNotificationSound } from "@/src/hooks/useNotificationSound";
 import { usePost } from "@/src/hooks/usePost";
 import { useStompSubscription } from "@/src/hooks/useStompSubscription";
 import { useAppSelector } from "@/src/lib/redux/hooks";
@@ -27,6 +28,7 @@ import { chatStorage, useChatStorage } from "./useChatStorage";
  */
 export function useVisitorChat(isOpen: boolean) {
   const queryClient = useQueryClient();
+  const playSound = useNotificationSound();
   const userId = useAppSelector((state) => state.auth.userInformation.id);
   const { guest, seen } = useChatStorage();
 
@@ -57,9 +59,9 @@ export function useVisitorChat(isOpen: boolean) {
     getHeaders: guestHeaders && (async () => guestHeaders),
     onMessage: (message) => {
       // Staff browsing the shop receive every visitor's messages here.
-      if (message.conversationId === conversationId) {
-        addChatMessage(queryClient, VISITOR_CHATS_ENDPOINT, message);
-      }
+      if (message.conversationId !== conversationId) return;
+      if (message.senderType === "STAFF") playSound();
+      addChatMessage(queryClient, VISITOR_CHATS_ENDPOINT, message);
     },
     onSync: () =>
       void queryClient.invalidateQueries({

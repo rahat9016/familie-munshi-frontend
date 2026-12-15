@@ -1,5 +1,6 @@
 "use client";
 
+import { useUrlParam } from "@/src/hooks/useUrlParam";
 import DeleteConfirmDialog from "@/src/components/shared/DeleteConfirmDialog";
 import { ISupplierRequest, SR_TYPES } from "@/src/types/styleWorkspace";
 import { patchById } from "@/src/utils/createLocalStore";
@@ -24,7 +25,7 @@ const TD = "border-b border-light-dark/60 px-3 py-2 text-xs text-secondary";
 /** Sourcing → Supplier Request: requests grouped by SR type (PDF p.24). */
 export default function SupplierRequestsPage({ articleId }: { articleId: string }) {
   const { supplierRequests, samples, reviews } = useWorkspace(articleId);
-  const [openId, setOpenId] = useState<string>();
+  const [openId, setOpenId] = useUrlParam("request", ["view", "package", "packageTab"]);
   const [modal, setModal] = useState(false);
   const [deleting, setDeleting] = useState<ISupplierRequest>();
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());

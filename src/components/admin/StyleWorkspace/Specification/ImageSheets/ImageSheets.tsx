@@ -1,9 +1,9 @@
 "use client";
 
+import { useUrlParam } from "@/src/hooks/useUrlParam";
 import { IImageDataSheet } from "@/src/types/styleWorkspace";
 import { newLocalId, nowIso, patchById } from "@/src/utils/createLocalStore";
 import { CheckCircle2, Copy, Plus, X } from "lucide-react";
-import { useState } from "react";
 import { toast } from "react-toastify";
 import { ARTICLE_IMAGES } from "../../data/mockWorkspaceData";
 import { updateWorkspace, useWorkspace } from "../../hooks/useWorkspaceStore";
@@ -19,7 +19,7 @@ const USER = "Md Shah Miran Munshi";
 /** Specification → Image (PDF p.33). */
 export default function ImageSheetsPage({ articleId }: { articleId: string }) {
   const { imageSheets } = useWorkspace(articleId);
-  const [openId, setOpenId] = useState<string>();
+  const [openId, setOpenId] = useUrlParam("sheet");
   const patch = (id: string, p: Partial<IImageDataSheet>) =>
     updateWorkspace(articleId, (ws) => ({ imageSheets: patchById(ws.imageSheets, id, { ...p, modifiedAt: nowIso(), modifiedBy: USER }) }));
 

@@ -17,6 +17,7 @@ import {
 import { IStyleBom } from "@/src/types/styleWorkspace";
 import { newLocalId, nowIso, patchById } from "@/src/utils/createLocalStore";
 import { ChevronDown, Plus } from "lucide-react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "react-toastify";
 import { BOM_TEMPLATES, OTHER_STYLE_BOMS } from "../../data/mockSpecificationData";
@@ -25,7 +26,7 @@ import { updateWorkspace, useWorkspace } from "../../hooks/useWorkspaceStore";
 import PickerModal from "../../shared/PickerModal";
 import SectionCard from "../../shared/SectionCard";
 import StatusPill from "../../shared/StatusPill";
-import BomDetail from "./BomDetail";
+import BomDetail, { BOM_TABS, BomTab } from "./BomDetail";
 import { GetBomColumns } from "./TableColumns/BomColumns";
 import { moveIds, newBom, withComment } from "./utils/bomUtils";
 
@@ -34,7 +35,22 @@ import { moveIds, newBom, withComment } from "./utils/bomUtils";
 export default function BomsPage({ articleId }: { articleId: string }) {
   const { boms } = useWorkspace(articleId);
   const { labels } = useCareLabelStore();
-  const [openId, setOpenId] = useState<string>();
+  // The open BOM and its tab live in the URL, so a refresh stays on the same page.
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const openId = params.get("bom") ?? undefined;
+  const view = params.get("view");
+  const bomTab: BomTab = BOM_TABS.find((t) => t === view) ?? "TDS";
+  const go = (bom?: string, tab?: BomTab) => {
+    const next = new URLSearchParams(params.toString());
+    next.delete("bom");
+    next.delete("view");
+    if (bom) next.set("bom", bom);
+    if (bom && tab && tab !== "TDS") next.set("view", tab);
+    router.replace(`${pathname}?${next.toString()}`, { scroll: false });
+  };
+  const setOpenId = (id?: string) => go(id);
   const [picker, setPicker] = useState<"style" | "template">();
   const [deleting, setDeleting] = useState<IStyleBom>();
   const [commenting, setCommenting] = useState<{ id: string; key: string; header: string }>();
@@ -80,7 +96,18 @@ export default function BomsPage({ articleId }: { articleId: string }) {
   const commented = boms.find((b) => b.id === commenting?.id);
 
   const open = boms.find((b) => b.id === openId);
-  if (open) return <BomDetail articleId={articleId} bom={open} onChange={(p) => patch(open.id, p)} onBack={() => setOpenId(undefined)} />;
+  if (open)
+    return (
+      <BomDetail
+        articleId={articleId}
+        bom={open}
+        tab={bomTab}
+        onTab={(t) => go(open.id, t)}
+        backHref={`${pathname}?${params.toString()}`}
+        onChange={(p) => patch(open.id, p)}
+        onBack={() => setOpenId(undefined)}
+      />
+    );
 
   return (
     <SectionCard

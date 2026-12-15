@@ -1,5 +1,6 @@
 "use client";
 
+import { useUrlTab } from "@/src/hooks/useUrlParam";
 import { Checkbox } from "@/src/components/ui/checkbox";
 import { cn } from "@/src/lib/utils";
 import { IDataSheetRef, ISupplierRequest } from "@/src/types/styleWorkspace";
@@ -13,6 +14,8 @@ import { DISCLAIMER } from "../utils/supplierRequestFormData";
 
 const TH = "border-b border-light-dark px-3 py-2 text-left text-xs font-semibold text-secondary";
 const TD = "border-b border-light-dark/60 px-3 py-2 text-xs text-secondary";
+
+const PACKAGE_TABS = ["Data Package", "Cover Sheet"] as const;
 
 /** Data Package (data sheets to print) + Cover Sheet (message, disclaimer). */
 export default function DataPackage({
@@ -28,7 +31,7 @@ export default function DataPackage({
   onChange: (p: Partial<ISupplierRequest>) => void;
   onBack: () => void;
 }) {
-  const [tab, setTab] = useState<"Data Package" | "Cover Sheet">("Data Package");
+  const [tab, setTab] = useUrlTab("packageTab", PACKAGE_TABS);
   const [picking, setPicking] = useState(false);
   const selected = dataSheets.filter((d) => sr.dataSheetIds.includes(d.id));
   const packageName = `${sr.dataPackageTemplate} - ${articleId}: ${sr.supplier}`;
@@ -40,7 +43,7 @@ export default function DataPackage({
           <ArrowLeft className="size-4" />
         </button>
         <div className="flex gap-4 border-b border-light-dark">
-          {(["Data Package", "Cover Sheet"] as const).map((t) => (
+          {PACKAGE_TABS.map((t) => (
             <button key={t} type="button" onClick={() => setTab(t)} className={cn("-mb-px border-b-2 px-2 py-2 text-sm font-semibold", tab === t ? "border-sky-600 text-sky-700" : "border-transparent text-secondary-gary")}>
               {t}
             </button>

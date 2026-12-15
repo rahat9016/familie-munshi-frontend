@@ -15,6 +15,7 @@ import {
   Fragment,
   MouseEvent,
   ReactNode,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -68,6 +69,10 @@ interface CommentGridProps<
   /** Show rows in these groups (in this order); `groupOf` says where a row goes. */
   groups?: CommentGridGroup[];
   groupOf?: (row: T) => string;
+  /** Told which rows the filters leave visible (store in a ref, not state). */
+  onVisibleChange?: (rows: T[]) => void;
+  /** Show "Displaying N results" under the table. */
+  showCount?: boolean;
 }
 
 const DRAG_HINT =
@@ -95,6 +100,8 @@ export default function CommentGrid<
   frozen = 0,
   groups,
   groupOf,
+  onVisibleChange,
+  showCount = false,
 }: CommentGridProps<T>) {
   const [filters, setFilters] = useState<Record<string, string[]>>({});
   const [selected, setSelected] = useState<string[]>([]);
@@ -160,6 +167,8 @@ export default function CommentGrid<
       ),
     [rows, columns, filters]
   );
+
+  useEffect(() => onVisibleChange?.(visible), [visible, onVisibleChange]);
 
   const sections = groups
     ? groups.map((group) => ({
@@ -441,6 +450,11 @@ export default function CommentGrid<
           </tbody>
         </table>
       </div>
+      {showCount && (
+        <p className="px-3 py-2 text-xs text-secondary-gary">
+          Displaying {visible.length} results
+        </p>
+      )}
       {selected.length > 1 && (
         <p className="border-t border-light-dark px-3 py-2 text-xs text-secondary-gary">
           {selected.length} rows selected — drag one to move them all.

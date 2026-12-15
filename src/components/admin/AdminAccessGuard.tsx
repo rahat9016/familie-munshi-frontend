@@ -28,7 +28,9 @@ export default function AdminAccessGuard({
 
   useEffect(() => {
     if (!hasToken) {
-      router.replace(`/auth/login?redirect=${encodeURIComponent(pathname)}`);
+      // Keep the query too, so the open tab survives a login.
+      const current = `${pathname}${window.location.search}`;
+      router.replace(`/auth/login?redirect=${encodeURIComponent(current)}`);
     } else if (denied) {
       router.replace("/");
     }

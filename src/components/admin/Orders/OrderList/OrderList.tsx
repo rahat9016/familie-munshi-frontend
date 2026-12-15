@@ -1,5 +1,6 @@
 "use client";
 
+import { useUrlTab } from "@/src/hooks/useUrlParam";
 import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import OrdersTable from "../OrdersTable";
@@ -19,6 +20,8 @@ const STATUS_TABS: { label: string; value: string }[] = [
   { label: "Refunded", value: OrderStatus.REFUNDED },
 ];
 
+const STATUS_VALUES = STATUS_TABS.map((t) => t.value);
+
 const statusTabActiveStyles: Record<string, string> = {
   ALL: "bg-primary text-white",
   [OrderStatus.PENDING]: "bg-yellow-500 text-white",
@@ -34,7 +37,7 @@ const statusTabActiveStyles: Record<string, string> = {
 export default function OrderList() {
   const router = useRouter();
   const [search, setSearch] = useState("");
-  const [activeStatus, setActiveStatus] = useState("ALL");
+  const [activeStatus, setActiveStatus] = useUrlTab("status", STATUS_VALUES);
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
 

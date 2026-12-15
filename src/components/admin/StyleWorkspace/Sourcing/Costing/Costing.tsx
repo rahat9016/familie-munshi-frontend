@@ -1,5 +1,6 @@
 "use client";
 
+import { useUrlParam } from "@/src/hooks/useUrlParam";
 import { DataTable } from "@/src/components/ui/data-table";
 import DeleteConfirmDialog from "@/src/components/shared/DeleteConfirmDialog";
 import { ISupplierQuote } from "@/src/types/styleWorkspace";
@@ -21,7 +22,7 @@ import { toFormValues, toNewQuote, toQuotePatch } from "./utils/costingUtils";
 export default function CostingPage({ articleId }: { articleId: string }) {
   const { quotes, supplierRequests } = useWorkspace(articleId);
   const [formState, setFormState] = useState<QuoteFormState>({ open: false });
-  const [scenarioId, setScenarioId] = useState<string>();
+  const [scenarioId, setScenarioId] = useUrlParam("scenario");
   const [deleting, setDeleting] = useState<ISupplierQuote>();
 
   const methods = useForm<QuoteFormType>({ resolver: yupResolver(quoteSchema), defaultValues: toFormValues() });

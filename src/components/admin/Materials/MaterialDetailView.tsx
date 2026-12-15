@@ -1,8 +1,10 @@
 "use client";
 
+import { useUrlTab } from "@/src/hooks/useUrlParam";
 import { ArrowLeft, Layers, Trash2, Upload } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useId, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useCallback, useId } from "react";
 import { toast } from "react-toastify";
 import { cn } from "@/src/lib/utils";
 import {
@@ -24,7 +26,6 @@ import MaterialSizes from "./MaterialSizes/MaterialSizes";
 import { IMaterial, MATERIAL_APPROVAL_STATES, MaterialFlag, MaterialTextField } from "./types";
 
 const DETAIL_TABS = ["Details", "Documents"] as const;
-type DetailTab = (typeof DETAIL_TABS)[number];
 
 /** Status pill colors — mirrors the inline status cell on the list table. */
 const statusStyles: Record<string, string> = {
@@ -71,8 +72,11 @@ export default function MaterialDetailView({
   } = useMaterials();
   const { getClassOptions, getSubClassOptions } = useMaterialTaxonomy();
   const supplierNames = useSupplierList().map((s) => s.name);
+  // Opened from a BOM's TDS: the arrow returns there. Only in-app paths are followed.
+  const backParam = useSearchParams().get("back");
+  const backHref = backParam?.startsWith("/") && !backParam.startsWith("//") ? backParam : null;
 
-  const [activeTab, setActiveTab] = useState<DetailTab>("Details");
+  const [activeTab, setActiveTab] = useUrlTab("tab", DETAIL_TABS);
   // A <label> opens the picker natively — no JS .click() to be swallowed.
   const docInputId = useId();
 
@@ -397,6 +401,16 @@ export default function MaterialDetailView({
 
   return (
     <div className="w-full space-y-4">
+      {backHref && (
+        <Link
+          href={backHref}
+          aria-label="Back to the BOM"
+          title="Back to the BOM"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-light-dark bg-white px-3 py-1.5 text-sm font-semibold text-secondary-gary hover:text-primary"
+        >
+          <ArrowLeft className="size-4" /> Back to TDS
+        </Link>
+      )}
       <div className="rounded-lg border border-light-dark bg-white px-5 py-4 shadow-sm">
         <TableTopBarHeader
           icon={<Layers />}

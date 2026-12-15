@@ -1,4 +1,4 @@
-import { IIssue, ISample, IStyleReview } from "@/src/types/styleWorkspace";
+import { IIssue, ISample, IStyleReview, IStyleSku } from "@/src/types/styleWorkspace";
 
 const SEED_DATE = "2026-08-18T13:13:00.000Z";
 
@@ -152,3 +152,34 @@ export const seedIssues = (articleId: string): IIssue[] => [
     createdAt: SEED_DATE,
   },
 ];
+
+/** Total order qty per colorway, in SELECTED_SIZES order. */
+const SKU_QTY: Record<string, number[]> = {
+  "01D1": [1546, 3469, 5059, 4576, 2845, 1243],
+  "50D1": [1592, 3722, 5442, 4979, 3130, 1434],
+  "59D1": [1210, 2860, 4120, 3745, 2290, 980],
+  "79D1": [1385, 3015, 4480, 4010, 2515, 1105],
+  "95D1": [1120, 2640, 3890, 3520, 2140, 915],
+};
+
+export const seedSkus = (articleId: string): IStyleSku[] =>
+  ACTIVE_COLORWAYS.flatMap((colorway, ci) =>
+    SELECTED_SIZES.map((size, si) => {
+      const seq = ci * SELECTED_SIZES.length + si + 1;
+      const variant = `${articleId}${String(seq).padStart(3, "0")}`;
+      return {
+        id: `sku-${seq}`,
+        active: true,
+        styleSku: `${articleId}-${colorway}-${size}`,
+        colorway,
+        size,
+        totalOrderQty: SKU_QTY[colorway]?.[si] ?? 0,
+        variantSample: `S${variant}`,
+        variantProduction: variant,
+        createdAt: "2026-02-27T07:51:00.000Z",
+        createdBy: "Mirijam Kuen",
+        modifiedAt: "2026-07-23T05:48:00.000Z",
+        modifiedBy: "Md Shah Miran Munshi",
+      };
+    })
+  );

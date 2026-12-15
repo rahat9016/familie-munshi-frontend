@@ -9,7 +9,7 @@ import {
   DropdownMenuTrigger,
 } from "@/src/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/src/components/ui/popover";
-import { ChevronDown, Palette, Pencil } from "lucide-react";
+import { Check, ChevronDown, Palette, Pencil } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -129,6 +129,54 @@ export function MaterialCodeCell({
         </button>
       )}
     </span>
+  );
+}
+
+/** Material Source: pick one of the material's suppliers; shown as "CODE : Supplier". */
+export function MaterialSourceCell({
+  code,
+  supplier,
+  suppliers,
+  disabled,
+  onPick,
+}: {
+  code: string;
+  supplier: string;
+  suppliers: string[];
+  disabled: boolean;
+  onPick: (supplier: string) => void;
+}) {
+  const label = (
+    <span className="whitespace-normal break-words">
+      {code || "—"}
+      {supplier && <span className="text-secondary-gary"> : </span>}
+      {supplier && <span className="font-semibold text-primary">{supplier}</span>}
+    </span>
+  );
+  if (!code) return <span className="block px-1 py-1.5 text-xs text-secondary-gary">Pick a material first</span>;
+  if (!suppliers.length)
+    return <span className="block px-1 py-1.5 text-xs text-secondary" title="No product suppliers on this material">{label}</span>;
+  return (
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild disabled={disabled}>
+        <button
+          type="button"
+          aria-label={`Material source for ${code}`}
+          className="flex w-full items-start justify-between gap-1 rounded px-1 py-1.5 text-left text-xs text-secondary hover:bg-light disabled:hover:bg-transparent"
+        >
+          {label}
+          {!disabled && <ChevronDown className="mt-0.5 size-3 shrink-0 text-secondary-gary" />}
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="max-h-72 min-w-48 overflow-y-auto bg-white">
+        {suppliers.map((s) => (
+          <DropdownMenuItem key={s} onSelect={() => onPick(s)} className="justify-between gap-3 text-xs">
+            {s}
+            {s === supplier && <Check className="size-3.5 text-primary" />}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

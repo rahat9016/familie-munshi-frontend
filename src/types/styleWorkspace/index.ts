@@ -669,6 +669,26 @@ export interface ISpecSheet {
   modifiedBy: string;
 }
 
+// ── SKUs ───────────────────────────────────────────────────────────────
+
+/** One colorway + size variant of a style. */
+export interface IStyleSku {
+  id: string;
+  active: boolean;
+  styleSku: string;
+  colorway: string;
+  size: string;
+  totalOrderQty: number;
+  variantSample: string;
+  variantProduction: string;
+  createdAt: string;
+  createdBy: string;
+  modifiedAt: string;
+  modifiedBy: string;
+  /** Cell comments keyed by column. */
+  cellComments?: Record<string, ICellComment>;
+}
+
 // ── Style documents ────────────────────────────────────────────────────
 
 export const STYLE_DOCUMENT_TYPES = ["Document", "Product Certificate", "Test Report", "Artwork", "Pattern"] as const;

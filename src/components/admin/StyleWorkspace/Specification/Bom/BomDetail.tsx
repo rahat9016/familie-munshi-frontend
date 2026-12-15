@@ -21,22 +21,32 @@ import CareComposition from "./CareComposition/CareComposition";
 import TdsTable from "./Tds/TdsTable";
 import { STATE_BANNER } from "./utils/bomUtils";
 
+export const BOM_TABS = ["TDS", "Care & Composition"] as const;
+export type BomTab = (typeof BOM_TABS)[number];
+
 /** One style BOM: TDS + Care & Composition, with Freeze/Approve/Re-Open (PDF p.35–38). */
 export default function BomDetail({
   articleId,
   bom,
+  tab,
+  onTab,
+  backHref,
   onChange,
   onBack,
 }: {
   articleId: string;
   bom: IStyleBom;
+  tab: BomTab;
+  onTab: (tab: BomTab) => void;
+  /** This page's URL, for the material page's back arrow. */
+  backHref: string;
   onChange: (p: Partial<IStyleBom>) => void;
   onBack: () => void;
 }) {
-  const [tab, setTab] = useState<"TDS" | "Care & Composition">("TDS");
   const [pickSections, setPickSections] = useState(false);
   const { labels } = useCareLabelStore();
-  const locked = bom.state === "FREEZED";
+  // Freezed or Approved: read-only until Re-Open.
+  const locked = bom.state !== "DRAFT";
   const care = labels.filter((l) => bom.careLabelIds.includes(l.id));
 
   const setState = (state: IStyleBom["state"], msg: string) => {
@@ -51,8 +61,8 @@ export default function BomDetail({
           <ArrowLeft className="size-4" />
         </button>
         <div className="flex gap-4 border-b border-light-dark">
-          {(["TDS", "Care & Composition"] as const).map((t) => (
-            <button key={t} type="button" onClick={() => setTab(t)} className={cn("-mb-px border-b-2 px-2 py-2 text-sm font-semibold", tab === t ? "border-sky-600 text-sky-700" : "border-transparent text-secondary-gary")}>
+          {BOM_TABS.map((t) => (
+            <button key={t} type="button" onClick={() => onTab(t)} className={cn("-mb-px border-b-2 px-2 py-2 text-sm font-semibold", tab === t ? "border-sky-600 text-sky-700" : "border-transparent text-secondary-gary")}>
               {t}
             </button>
           ))}
@@ -82,13 +92,13 @@ export default function BomDetail({
 
       {locked && (
         <p className="flex items-center gap-2 rounded-md bg-rose-50 px-3 py-2 text-xs text-rose-700">
-          <Lock className="size-3.5" /> This BOM is freezed. Re-Open it to make changes.
+          <Lock className="size-3.5" /> This BOM is {bom.state === "APPROVED" ? "approved" : "freezed"}. Re-Open it from Action to make changes.
         </p>
       )}
 
       {tab === "TDS" ? (
         <>
-          <TdsTable articleId={articleId} bom={bom} locked={locked} onChange={onChange} onCreate={() => setPickSections(true)} />
+          <TdsTable articleId={articleId} bom={bom} locked={locked} backHref={backHref} onChange={onChange} onCreate={() => setPickSections(true)} />
           <SectionCard title="Composition" bodyClassName="flex flex-wrap gap-6 p-4 text-xs">
             {bom.compositions.length === 0 && <p className="text-secondary-gary">Select compositions on the Care &amp; Composition tab.</p>}
             {bom.compositions.map((c) => (

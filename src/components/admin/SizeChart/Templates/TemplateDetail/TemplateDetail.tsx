@@ -1,10 +1,10 @@
 "use client";
 
+import { useUrlTab } from "@/src/hooks/useUrlParam";
 import { cn } from "@/src/lib/utils";
 import { ISizeChartTemplate } from "@/src/types/sizeChart";
 import { ArrowLeft, SearchX } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
 import {
   sizeChartActions,
   useSizeChartStore,
@@ -21,6 +21,8 @@ const TABS: { key: TemplateDetailTab; label: string }[] = [
   { key: "documents", label: "Document" },
 ];
 
+const TAB_KEYS = TABS.map((t) => t.key);
+
 /** One template: Measurement Chart + Document portal. Edits save instantly. */
 export default function TemplateDetailPage({
   templateId,
@@ -30,7 +32,7 @@ export default function TemplateDetailPage({
   const { templates, ranges } = useSizeChartStore();
   const template = templates.find((t) => t.id === templateId);
   const range = ranges.find((r) => r.id === template?.sizeRangeId);
-  const [tab, setTab] = useState<TemplateDetailTab>("chart");
+  const [tab, setTab] = useUrlTab("tab", TAB_KEYS);
 
   if (!template) {
     return (

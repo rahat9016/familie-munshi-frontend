@@ -27,12 +27,14 @@ export default function TdsTable({
   articleId,
   bom,
   locked,
+  backHref,
   onChange,
   onCreate,
 }: {
   articleId: string;
   bom: IStyleBom;
   locked: boolean;
+  backHref: string;
   onChange: (p: Partial<IStyleBom>) => void;
   /** Opens "Select BOM Section". */
   onCreate: () => void;
@@ -65,6 +67,7 @@ export default function TdsTable({
     colorOptions,
     locked,
     materialOf,
+    backHref,
     onPatch: patchRow,
     onMaterialCode: (row, code) => {
       const filled = code && code !== row.materialCode ? fromMaterial(code, materials) : null;

@@ -6,6 +6,7 @@ import { SIZE_CHART_ROUTE } from "../SizeChart/utils/sizeChartUtils";
 import StyleDocuments from "./StyleDocuments/StyleDocuments";
 import Issues from "./Issues/Issues";
 import Samples from "./Samples/Samples";
+import Skus from "./Skus/Skus";
 import Boms from "./Specification/Bom/Boms";
 import ImageSheets from "./Specification/ImageSheets/ImageSheets";
 import SpecSheets from "./Specification/Spec/SpecSheets";
@@ -21,6 +22,8 @@ export default function WorkspaceSections({ tab, route }: { tab: string; route: 
   switch (tab) {
     case "Samples":
       return <Samples route={route} />;
+    case "SKUs":
+      return <Skus route={route} />;
     case "Issues":
       return <Issues articleId={route.articleId} />;
     case "Documents":

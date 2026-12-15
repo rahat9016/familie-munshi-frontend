@@ -1,5 +1,6 @@
 "use client";
 
+import { useUrlTab } from "@/src/hooks/useUrlParam";
 import { Button } from "@/src/components/ui/button";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -99,11 +100,12 @@ const MOCK_MEDIA: MediaItem[] = [
   },
 ];
 
-type FilterTab = "all" | "product" | "category";
+const FILTER_TABS = ["all", "product", "category"] as const;
+type FilterTab = (typeof FILTER_TABS)[number];
 
 export default function MediaGallery() {
   const [media, setMedia] = useState<MediaItem[]>(MOCK_MEDIA);
-  const [activeTab, setActiveTab] = useState<FilterTab>("all");
+  const [activeTab, setActiveTab] = useUrlTab("tab", FILTER_TABS);
   const [search, setSearch] = useState("");
   const [isUploadOpen, setIsUploadOpen] = useState(false);
   const [previewItem, setPreviewItem] = useState<MediaItem | null>(null);

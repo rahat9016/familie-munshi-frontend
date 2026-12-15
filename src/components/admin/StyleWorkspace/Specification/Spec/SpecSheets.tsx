@@ -1,5 +1,6 @@
 "use client";
 
+import { useUrlParam } from "@/src/hooks/useUrlParam";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/src/components/ui/dialog";
 import {
   DropdownMenu,
@@ -32,7 +33,7 @@ const DEFAULTS: SpecSheetFormType = { specType: "" as SpecSheetFormType["specTyp
 /** Specification → Spec: stitching charts and wash tests (PDF p.43). */
 export default function SpecSheetsPage({ articleId }: { articleId: string }) {
   const { specSheets } = useWorkspace(articleId);
-  const [openId, setOpenId] = useState<string>();
+  const [openId, setOpenId] = useUrlParam("spec");
   const [modal, setModal] = useState(false);
   const [picker, setPicker] = useState(false);
   const methods = useForm<SpecSheetFormType>({ resolver: yupResolver(specSheetSchema), defaultValues: DEFAULTS });

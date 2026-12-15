@@ -1,5 +1,6 @@
 "use client";
 
+import { useUrlParam, useUrlTab } from "@/src/hooks/useUrlParam";
 import { notify } from "@/src/components/layout/dashboardLayout/Notifications/hooks/useNotifications";
 import { Button } from "@/src/components/ui/button";
 import { Checkbox } from "@/src/components/ui/checkbox";
@@ -54,12 +55,14 @@ const StepChip = ({ label, active }: { label: SrState; active: boolean }) => (
   </span>
 );
 
+const DETAIL_TABS = ["Samples", "Setup"] as const;
+
 /** One supplier request: state flow, Samples, Setup (tech pack) and PDF (PDF p.25–28). */
 export default function SupplierRequestDetail({ articleId, sr, samples, dataSheets, onChange, onBack }: SupplierRequestDetailProps) {
   const { quotes, reviews } = useWorkspace(articleId);
   const { ranges } = useSizeChartStore();
-  const [tab, setTab] = useState<"Samples" | "Setup">("Samples");
-  const [showPackage, setShowPackage] = useState(false);
+  const [tab, setTab] = useUrlTab("view", DETAIL_TABS);
+  const [showPackage, setShowPackage] = useUrlParam("package", ["packageTab"]);
   const [picking, setPicking] = useState(false);
   const [sampleOpen, setSampleOpen] = useState(false);
   const [reissue, setReissue] = useState(false);
@@ -101,7 +104,7 @@ export default function SupplierRequestDetail({ articleId, sr, samples, dataShee
   };
 
   if (showPackage) {
-    return <DataPackage articleId={articleId} sr={sr} dataSheets={dataSheets} onChange={onChange} onBack={() => setShowPackage(false)} />;
+    return <DataPackage articleId={articleId} sr={sr} dataSheets={dataSheets} onChange={onChange} onBack={() => setShowPackage(undefined)} />;
   }
 
   const addSamples = (picked: ISample[]) => {
@@ -143,7 +146,7 @@ export default function SupplierRequestDetail({ articleId, sr, samples, dataShee
       </div>
 
       <div className="flex gap-4 border-b border-light-dark">
-        {(["Samples", "Setup"] as const).map((t) => (
+        {DETAIL_TABS.map((t) => (
           <button key={t} type="button" onClick={() => setTab(t)} className={cn("-mb-px border-b-2 px-2 py-2 text-sm font-semibold", tab === t ? "border-sky-600 text-sky-700" : "border-transparent text-secondary-gary")}>
             {t}
           </button>
@@ -272,7 +275,7 @@ export default function SupplierRequestDetail({ articleId, sr, samples, dataShee
                     <td className={TD} />
                     <td className={TD}>2027 Main Collection</td>
                     <td className={TD}>
-                      <button type="button" onClick={() => setShowPackage(true)} className="text-left text-primary hover:underline">
+                      <button type="button" onClick={() => setShowPackage("1")} className="text-left text-primary hover:underline">
                         {sr.dataPackageTemplate} - {articleId}: {sr.supplier}
                       </button>
                     </td>

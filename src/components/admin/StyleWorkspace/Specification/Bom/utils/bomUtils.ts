@@ -28,6 +28,17 @@ export const newBom = (name: string, colorways: string[], from?: IStyleBom): ISt
   modifiedAt: nowIso(),
 });
 
+/** A material's product suppliers ("A, B" → ["A", "B"]). */
+export const suppliersOf = (m: IMaterial) =>
+  m.productSuppliers.split(",").map((s) => s.trim()).filter(Boolean);
+
+/** Material Source is stored as "CODE:Supplier". */
+export const sourceOf = (code: string, supplier: string) => (supplier ? `${code}:${supplier}` : code);
+export const supplierOfSource = (source: string) => {
+  const i = source.indexOf(":");
+  return i < 0 ? "" : source.slice(i + 1).trim();
+};
+
 /** Fill a placement from the material library when its code matches. */
 export const fromMaterial = (code: string, materials: IMaterial[]): Partial<IBomPlacement> | null => {
   const m = materials.find((x) => x.code.toLowerCase() === code.trim().toLowerCase());
@@ -38,7 +49,8 @@ export const fromMaterial = (code: string, materials: IMaterial[]): Partial<IBom
     description: m.materialDescription || m.material,
     compositionText: m.textComposition || m.composition,
     supplierRefCode: m.defaultSupplierRefCode,
-    materialSource: m.productSuppliers ? `${m.code}:${m.productSuppliers}` : m.code,
+    // One supplier → picked for you; several → pick one in the Material Source cell.
+    materialSource: suppliersOf(m).length === 1 ? sourceOf(m.code, suppliersOf(m)[0]) : m.code,
     weight: m.weight,
     weightUnit: m.weightUnit,
     sizeUnit: m.consumptionUnit || m.sizeUnitOfMeasure,

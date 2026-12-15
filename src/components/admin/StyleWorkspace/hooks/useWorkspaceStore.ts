@@ -10,6 +10,7 @@ import {
   ISalesContract,
   ISample,
   IStyleReview,
+  IStyleSku,
   ISupplierPo,
   ISupplierQuote,
   ISupplierRequest,
@@ -24,7 +25,7 @@ import {
   seedSupplierRequests,
 } from "../data/mockSourcingData";
 import { seedBoms, seedImageSheets, seedSpecSheets } from "../data/mockSpecificationData";
-import { seedIssues, seedReviews, seedSamples } from "../data/mockWorkspaceData";
+import { seedIssues, seedReviews, seedSamples, seedSkus } from "../data/mockWorkspaceData";
 
 /** Everything stored for one article. Sections add their own lists here. */
 export interface IStyleWorkspace {
@@ -40,6 +41,7 @@ export interface IStyleWorkspace {
   boms: IStyleBom[];
   specSheets: ISpecSheet[];
   documents: IStyleDocument[];
+  styleSkus: IStyleSku[];
   /** Style → Colorways: cell comments per colorway code, then column key. */
   colorwayComments: Record<string, Record<string, ICellComment>>;
   /** Style → Colorways: row order (colorway codes) set by dragging. */
@@ -75,6 +77,7 @@ const seedFor = (articleId: string): IStyleWorkspace => {
       boms: seedBoms(),
       specSheets: seedSpecSheets(),
       documents: [],
+      styleSkus: seedSkus(articleId),
       colorwayComments: {},
       colorwayOrder: [],
     };

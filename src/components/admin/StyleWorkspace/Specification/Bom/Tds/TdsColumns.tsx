@@ -5,8 +5,8 @@ import { IMaterial } from "@/src/components/admin/Materials/types";
 import { Checkbox } from "@/src/components/ui/checkbox";
 import { IBomPlacement } from "@/src/types/styleWorkspace";
 import { Copy, ImageIcon, X } from "lucide-react";
-import { productColorsOf, REQUIRED_FIELDS } from "../utils/bomUtils";
-import { ColorCell, ColorOption, MaterialCodeCell, ProductColorsCell } from "./TdsCells";
+import { productColorsOf, REQUIRED_FIELDS, sourceOf, supplierOfSource, suppliersOf } from "../utils/bomUtils";
+import { ColorCell, ColorOption, MaterialCodeCell, MaterialSourceCell, ProductColorsCell } from "./TdsCells";
 
 type Column = CommentGridColumn<IBomPlacement>;
 
@@ -34,6 +34,8 @@ export interface TdsColumnActions {
   colorOptions: ColorOption[];
   locked: boolean;
   materialOf: (code: string) => IMaterial | undefined;
+  /** Where the material page's back arrow returns to (this BOM). */
+  backHref: string;
   onPatch: (row: IBomPlacement, patch: Partial<IBomPlacement>) => void;
   onMaterialCode: (row: IBomPlacement, code: string) => void;
   onCopy: (row: IBomPlacement) => void;
@@ -49,6 +51,7 @@ export const GetTdsColumns = ({
   colorOptions,
   locked,
   materialOf,
+  backHref,
   onPatch,
   onMaterialCode,
 }: Omit<TdsColumnActions, "onCopy" | "onDelete">): Record<string, { label: string; columns: Column[] }> => {
@@ -98,7 +101,7 @@ export const GetTdsColumns = ({
               <MaterialCodeCell
                 key={r.materialCode}
                 value={r.materialCode}
-                href={m ? `/admin/product-development/material/${m.id}` : undefined}
+                href={m ? `/admin/product-development/material/${m.id}?back=${encodeURIComponent(backHref)}` : undefined}
                 disabled={locked}
                 onCommit={(code) => onMaterialCode(r, code)}
               />
@@ -229,7 +232,30 @@ export const GetTdsColumns = ({
       ],
     },
     trackingComments: text("trackingComments", "Tracking Comments", "min-w-48"),
-    materialSource: text("materialSource", "Material Source", "min-w-44"),
+    materialSource: {
+      label: "Material Source",
+      columns: [
+        {
+          key: "materialSource",
+          header: "Material Source",
+          minWidth: "min-w-44",
+          filterValue: (r) => r.materialSource,
+          cellClassName: (r) => missing(r, "materialSource"),
+          render: (r) => {
+            const m = materialOf(r.materialCode);
+            return (
+              <MaterialSourceCell
+                code={m?.code ?? r.materialCode}
+                supplier={supplierOfSource(r.materialSource)}
+                suppliers={m ? suppliersOf(m) : []}
+                disabled={locked}
+                onPick={(s) => onPatch(r, { materialSource: sourceOf(m?.code ?? r.materialCode, s) })}
+              />
+            );
+          },
+        },
+      ],
+    },
     supplierRefCode: text("supplierRefCode", "Supplier Ref Code", "min-w-32"),
     description: text("description", "Material Description", "min-w-60"),
     compositionText: text("compositionText", "Composition Text", "min-w-40"),

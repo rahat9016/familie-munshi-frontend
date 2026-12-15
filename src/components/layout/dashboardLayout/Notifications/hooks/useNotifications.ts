@@ -3,9 +3,10 @@
 import { axiosInstance } from "@/src/helpers/axios/axiosInstance";
 import { useGet } from "@/src/hooks/useGet";
 import { useInfiniteGet } from "@/src/hooks/useInfiniteGet";
-import { IGenericErrorResponse } from "@/src/types/common/common";
+import { IGenericErrorResponse, ReadFilter } from "@/src/types/common/common";
 import { INotification, IUnreadCount } from "@/src/types/notification";
 import { getApiErrorMessage } from "@/src/utils/apiError";
+import { uniqueById } from "@/src/utils/infiniteCache";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { toast } from "react-toastify";
@@ -17,7 +18,6 @@ import {
   NOTIFICATIONS_QUERY_KEY,
   READ_ALL_ENDPOINT,
   readEndpoint,
-  uniqueById,
   UNREAD_COUNT_ENDPOINT,
   UNREAD_COUNT_QUERY_KEY,
   UnreadCountCache,
@@ -25,11 +25,14 @@ import {
 } from "../utils/notificationData";
 
 /** Notification list + unread count, and the mark-read actions. */
-export function useNotifications() {
+export function useNotifications(filter: ReadFilter) {
   const queryClient = useQueryClient();
 
-  // GET /notifications?page=&size=
-  const list = useInfiniteGet<INotification>(NOTIFICATIONS_ENDPOINT, LIST_QUERY_KEY);
+  // GET /notifications?page=&size=&unreadOnly=. The API has no "read only"
+  // filter, so that one works on the rows loaded so far.
+  const list = useInfiniteGet<INotification>(NOTIFICATIONS_ENDPOINT, LIST_QUERY_KEY, {
+    unreadOnly: filter === "unread" ? true : undefined,
+  });
   // GET /notifications/unread-count
   const { data: countRes } = useGet<IUnreadCount>(UNREAD_COUNT_ENDPOINT, UNREAD_COUNT_QUERY_KEY);
 
@@ -52,7 +55,11 @@ export function useNotifications() {
     onSettled: () => queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_QUERY_KEY }),
   });
 
-  const items = useMemo(() => uniqueById(list.items), [list.items]);
+  const items = useMemo(
+    () =>
+      uniqueById(list.items).filter((n) => filter === "all" || n.read === (filter === "read")),
+    [list.items, filter]
+  );
 
   return {
     items,

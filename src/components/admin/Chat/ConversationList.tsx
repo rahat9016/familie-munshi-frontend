@@ -1,18 +1,29 @@
 "use client";
 
+import ErrorMessage from "@/src/components/shared/Errors/ErrorMessage";
+import ReadFilterTabs from "@/src/components/shared/ReadFilterTabs/ReadFilterTabs";
+import { Skeleton } from "@/src/components/ui/skeleton";
 import { cn } from "@/src/lib/utils";
 import { Search } from "lucide-react";
-import { ConversationFilter, ConversationListProps } from "./types";
-import { lastMessage } from "./utils/assistantSuggestions";
+import { ConversationListProps } from "./types";
 import { initials, shortAgo } from "./utils/chatFormat";
+import { statusText, visitorLabel } from "./utils/chatQueries";
 
-const FILTERS: { value: ConversationFilter; label: string }[] = [
-  { value: "all", label: "All" },
-  { value: "unread", label: "Unread" },
-];
-
-/** Left column: search, All/Unread and the conversations. */
-export default function ConversationList({ conversations, selectedId, search, filter, onSearch, onFilter, onSelect }: ConversationListProps) {
+/** Left column: search, read filter and the conversations. */
+export default function ConversationList({
+  conversations,
+  selectedId,
+  search,
+  filter,
+  isLoading,
+  error,
+  hasMore,
+  isLoadingMore,
+  onLoadMore,
+  onSearch,
+  onFilter,
+  onSelect,
+}: ConversationListProps) {
   return (
     <aside className="flex min-h-0 flex-col border-r border-light-dark bg-white">
       <div className="space-y-3 p-4">
@@ -21,32 +32,32 @@ export default function ConversationList({ conversations, selectedId, search, fi
           <input
             value={search}
             onChange={(e) => onSearch(e.target.value)}
-            placeholder="Search"
+            placeholder="Search name or email"
             className="h-full flex-1 bg-transparent text-sm outline-none placeholder:text-secondary-gary"
           />
         </label>
-        <div className="flex gap-4 border-b border-light-dark">
-          {FILTERS.map((f) => (
-            <button
-              key={f.value}
-              type="button"
-              onClick={() => onFilter(f.value)}
-              className={cn(
-                "-mb-px border-b-2 pb-2 text-sm font-medium",
-                filter === f.value ? "border-primary text-primary" : "border-transparent text-secondary-gary hover:text-secondary-dark"
-              )}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
+        <ReadFilterTabs value={filter} onChange={onFilter} />
       </div>
 
       <ul className="min-h-0 flex-1 overflow-y-auto pb-2">
-        {conversations.length === 0 && <li className="p-6 text-center text-sm text-secondary-gary">No conversations</li>}
+        {isLoading &&
+          [0, 1, 2, 3].map((i) => (
+            <li key={i} className="flex items-center gap-3 px-4 py-3">
+              <Skeleton className="size-10 shrink-0 rounded-full" />
+              <span className="flex-1 space-y-2">
+                <Skeleton className="h-4 w-2/3" />
+                <Skeleton className="h-3 w-1/2" />
+              </span>
+            </li>
+          ))}
+        {error && (
+          <li className="p-4">
+            <ErrorMessage error={error} />
+          </li>
+        )}
+        {!isLoading && !error && conversations.length === 0 && <li className="p-6 text-center text-sm text-secondary-gary">No conversations</li>}
         {conversations.map((c) => {
           const active = selectedId === c.id;
-          const unread = c.unreadForAdmin > 0;
           return (
             <li key={c.id}>
               <button
@@ -59,30 +70,38 @@ export default function ConversationList({ conversations, selectedId, search, fi
               >
                 {active && <span className="absolute inset-y-2 left-0 w-1 rounded-r bg-primary" aria-hidden />}
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
-                  {initials(c.customerName)}
+                  {initials(visitorLabel(c))}
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="flex items-baseline justify-between gap-2">
-                    <span className={cn("truncate text-sm", unread ? "font-semibold text-secondary-dark" : "font-medium text-secondary")}>
-                      {c.customerName}
+                    <span className={cn("truncate text-sm", c.unread ? "font-semibold text-secondary-dark" : "font-medium text-secondary")}>
+                      {visitorLabel(c)}
                     </span>
-                    <span className={cn("shrink-0 text-[11px]", unread ? "font-semibold text-primary" : "text-secondary-gary")}>
-                      {shortAgo(c.updatedAt)}
+                    <span className={cn("shrink-0 text-[11px]", c.unread ? "font-semibold text-primary" : "text-secondary-gary")}>
+                      {shortAgo(c.lastMessageAt)}
                     </span>
                   </span>
                   <span className="mt-0.5 flex items-center justify-between gap-2">
-                    <span className={cn("truncate text-xs", unread ? "text-secondary-dark" : "text-secondary-gary")}>{lastMessage(c)}</span>
-                    {unread && (
-                      <span className="flex h-4.5 min-w-4.5 shrink-0 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-white">
-                        {c.unreadForAdmin}
-                      </span>
-                    )}
+                    <span className={cn("truncate text-xs", c.unread ? "text-secondary-dark" : "text-secondary-gary")}>{statusText(c)}</span>
+                    {c.unread && <span className="size-2 shrink-0 rounded-full bg-primary" aria-label="Unread" />}
                   </span>
                 </span>
               </button>
             </li>
           );
         })}
+        {hasMore && (
+          <li className="p-2 text-center">
+            <button
+              type="button"
+              disabled={isLoadingMore}
+              onClick={onLoadMore}
+              className="text-xs text-primary hover:underline disabled:opacity-60"
+            >
+              {isLoadingMore ? "Loading…" : "Load more"}
+            </button>
+          </li>
+        )}
       </ul>
     </aside>
   );

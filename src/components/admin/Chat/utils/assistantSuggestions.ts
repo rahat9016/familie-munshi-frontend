@@ -1,4 +1,4 @@
-import { IConversation } from "@/src/types/chat";
+import { IChatMessage } from "@/src/types/chat";
 
 /**
  * Chat "Assistant": suggested replies for the admin, picked from the
@@ -37,15 +37,8 @@ const GENERAL = [
   "Is there anything else I can help you with?",
 ];
 
-export const assistantSuggestions = (conversation: IConversation) => {
-  const last = [...conversation.messages].reverse().find((m) => m.from === "customer");
-  const rule = last && RULES.find((r) => r.match.test(last.text));
+export const assistantSuggestions = (messages: IChatMessage[]) => {
+  const last = [...messages].reverse().find((m) => m.senderType === "VISITOR");
+  const rule = last && RULES.find((r) => r.match.test(last.body));
   return [...(rule?.replies ?? []), ...GENERAL].slice(0, 3);
-};
-
-/** Text for the list preview. */
-export const lastMessage = (c: IConversation) => {
-  const m = c.messages[c.messages.length - 1];
-  if (!m) return "No messages yet";
-  return `${m.from === "admin" ? "You: " : m.from === "bot" ? "Assistant: " : ""}${m.text}`;
 };

@@ -1,12 +1,13 @@
 "use client";
 
+import ErrorMessage from "@/src/components/shared/Errors/ErrorMessage";
 import { Send, Sparkles } from "lucide-react";
 import { Controller, useFormContext, useWatch } from "react-hook-form";
 import { ReplyFormType } from "../Schema";
 import { ReplyFormProps } from "../types";
 
 /** Reply box: Enter sends, Shift+Enter adds a line; Assistant chips fill the text. */
-export default function ReplyForm({ onSubmit, suggestions, disabled = false }: ReplyFormProps) {
+export default function ReplyForm({ onSubmit, suggestions, disabled = false, error }: ReplyFormProps) {
   const methods = useFormContext<ReplyFormType>();
   const text = useWatch({ control: methods.control, name: "text" });
   const submit = methods.handleSubmit(onSubmit);
@@ -30,6 +31,7 @@ export default function ReplyForm({ onSubmit, suggestions, disabled = false }: R
           ))}
         </div>
       )}
+      <ErrorMessage error={methods.formState.errors.text ?? error} />
       <div className="flex items-end gap-2 rounded-xl border border-light-dark bg-white p-2 focus-within:border-primary">
         <Controller
           name="text"
@@ -38,12 +40,11 @@ export default function ReplyForm({ onSubmit, suggestions, disabled = false }: R
             <textarea
               {...field}
               rows={1}
-              disabled={disabled}
               placeholder="Write a reply…"
               onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
+                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                   e.preventDefault();
-                  void submit();
+                  if (!disabled) void submit();
                 }
               }}
               className="max-h-32 min-h-9 flex-1 resize-none bg-transparent px-2 py-2 text-sm outline-none [field-sizing:content]"

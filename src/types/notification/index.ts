@@ -6,6 +6,7 @@ export type NotificationType =
   | "ORDER_STATUS_CHANGED"
   | "ORDER_CANCELLED"
   | "MESSAGE_RECEIVED"
+  | "CHAT_MESSAGE"
   | "BRANCH_CREATED"
   | "USER_CREATED";
 
@@ -17,7 +18,7 @@ export interface INotification {
   branchName: string | null;
   title: string;
   body: string | null;
-  /** Related order, user or branch, depending on `type`. */
+  /** Related order, user, branch or chat, depending on `type`. */
   referenceId: string | null;
   /** UTC datetime. */
   createdAt: string;

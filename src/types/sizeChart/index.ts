@@ -103,6 +103,8 @@ export interface IMeasurementRow {
   length?: string;
   /** size name → measurement. */
   values: Record<string, string>;
+  /** Filled from the size range's own grading; the next typed value sets the real step. */
+  autoGraded?: boolean;
   /** Cell comments keyed by column ("description", "size:M" …). */
   cellComments?: Record<string, ICellComment>;
 }

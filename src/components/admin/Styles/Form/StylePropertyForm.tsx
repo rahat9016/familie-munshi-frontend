@@ -1,3 +1,4 @@
+import { useSizeChartStore } from "@/src/components/admin/SizeChart/hooks/useSizeChartStore";
 import { mockCategoriesList } from "@/src/components/admin/Categories/data/mockCategoryHierarchy";
 import { mockBranchesList } from "@/src/components/admin/Branches/data/mockBranchData";
 import { ControlledCheckField } from "@/src/components/shared/FromController/ControlledCheckField";
@@ -9,7 +10,6 @@ import { useFormContext } from "react-hook-form";
 import { monthOptions } from "../Schema/articleSchema";
 import {
   propertyCollectionTypeOptions,
-  propertySizeChartTemplateOptions,
   propertyStyleTypeOptions,
   propertySupplierOptions,
   StylePropertyFormValues,
@@ -32,6 +32,7 @@ export default function StylePropertyForm({
   onSubmit: (data: StylePropertyFormValues) => void;
   onCancel: () => void;
 }) {
+  const { templates } = useSizeChartStore();
   const { handleSubmit } = useFormContext<StylePropertyFormValues>();
 
   return (
@@ -50,7 +51,7 @@ export default function StylePropertyForm({
         <InputLabel label="Size Chart Template" className="text-sm font-semibold text-secondary-dark" />
         <ControlledSelectField
           name="sizeChartTemplate"
-          options={propertySizeChartTemplateOptions}
+          options={templates.map((t) => ({ label: t.name, value: t.name }))}
           placeholder="Select size chart template"
           className="bg-white shadow-none"
         />

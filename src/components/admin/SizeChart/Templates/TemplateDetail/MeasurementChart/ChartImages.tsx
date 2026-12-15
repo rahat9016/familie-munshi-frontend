@@ -7,16 +7,21 @@ import { toast } from "react-toastify";
 import { readImageFile } from "../../../utils/sizeChartUtils";
 import { TemplatePatchProps } from "../types";
 
-function ImageSlot({
+export function ImageSlot({
   label,
   src,
   onChange,
   large = false,
+  readOnly = false,
+  heightClass,
 }: {
   label: string;
   src?: string;
   onChange: (value?: string) => void;
   large?: boolean;
+  readOnly?: boolean;
+  /** Overrides the default picture height. */
+  heightClass?: string;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -35,7 +40,7 @@ function ImageSlot({
     <figure className="flex min-w-0 flex-col gap-2">
       <figcaption className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-secondary-gary">
         {label}
-        {src && (
+        {src && !readOnly && (
           <span className="flex gap-1">
             <button
               type="button"
@@ -58,18 +63,19 @@ function ImageSlot({
       </figcaption>
       <button
         type="button"
+        disabled={readOnly && !src}
         onClick={() => (src ? setPreviewing(true) : inputRef.current?.click())}
         title={src ? "Click to view full image" : undefined}
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => {
           e.preventDefault();
-          read(e.dataTransfer.files?.[0]);
+          if (!readOnly) read(e.dataTransfer.files?.[0]);
         }}
         className={`flex items-center justify-center overflow-hidden rounded-lg border ${
           src
             ? "cursor-zoom-in border-light-dark bg-white"
             : "border-dashed border-light-dark bg-light/50 text-secondary-gary hover:border-primary/50 hover:text-primary"
-        } ${large ? "h-64" : "h-64 sm:h-40"}`}
+        } ${heightClass ?? (large ? "h-64" : "h-64 sm:h-40")}`}
       >
         {busy ? (
           <Loader2 className="size-6 animate-spin" />
@@ -83,7 +89,7 @@ function ImageSlot({
         ) : (
           <span className="flex flex-col items-center gap-1 text-xs">
             <ImagePlus className="size-6" />
-            Upload or drop
+            {readOnly ? "No image" : "Upload or drop"}
           </span>
         )}
       </button>

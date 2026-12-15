@@ -17,6 +17,8 @@ export interface TemplatePatchProps {
 export interface TemplateInfoPanelProps extends TemplatePatchProps {
   range?: ISizeRange;
   onInfoChange: (field: keyof ITemplateInfo, value: string) => void;
+  /** Set on a style's size chart: shows the style's status; locked = read-only. */
+  styleChart?: { status: string; locked: boolean };
 }
 
 export interface PomRowsTableProps {
@@ -26,6 +28,11 @@ export interface PomRowsTableProps {
   onAddFromPom: () => void;
   /** "chart" = approved size charts, "template" = every template. */
   onAddFromChart: (source: ChartSource) => void;
+  /**
+   * Set on a style's size chart: header filters, POM search in new rows and
+   * grading from the first value. `locked` = approved / freezed, read-only.
+   */
+  styleChart?: { poms: IPom[]; locked: boolean };
 }
 
 export type ChartSource = "chart" | "template";

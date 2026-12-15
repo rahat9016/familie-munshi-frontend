@@ -10,10 +10,12 @@ import {
   ISalesContract,
   ISample,
   IStyleReview,
+  IStyleSizeChart,
   IStyleSku,
   ISupplierPo,
   ISupplierQuote,
   ISupplierRequest,
+  PromoteStatus,
 } from "@/src/types/styleWorkspace";
 import { ICellComment } from "@/src/types/common/cellComment";
 import { createLocalStore } from "@/src/utils/createLocalStore";
@@ -25,6 +27,7 @@ import {
   seedSupplierRequests,
 } from "../data/mockSourcingData";
 import { seedBoms, seedImageSheets, seedSpecSheets } from "../data/mockSpecificationData";
+import { seedSizeCharts } from "../data/mockStyleSizeCharts";
 import { seedIssues, seedReviews, seedSamples, seedSkus } from "../data/mockWorkspaceData";
 
 /** Everything stored for one article. Sections add their own lists here. */
@@ -42,6 +45,9 @@ export interface IStyleWorkspace {
   specSheets: ISpecSheet[];
   documents: IStyleDocument[];
   styleSkus: IStyleSku[];
+  sizeCharts: IStyleSizeChart[];
+  /** Where the style is in its life (Properties → Promote / Demote). */
+  promoteStatus: PromoteStatus;
   /** Style → Colorways: cell comments per colorway code, then column key. */
   colorwayComments: Record<string, Record<string, ICellComment>>;
   /** Style → Colorways: row order (colorway codes) set by dragging. */
@@ -78,6 +84,8 @@ const seedFor = (articleId: string): IStyleWorkspace => {
       specSheets: seedSpecSheets(),
       documents: [],
       styleSkus: seedSkus(articleId),
+      sizeCharts: seedSizeCharts(articleId),
+      promoteStatus: "Concept",
       colorwayComments: {},
       colorwayOrder: [],
     };
@@ -95,6 +103,17 @@ export function useWorkspace(articleId: string): IStyleWorkspace {
   const state = store.useStore();
   const stored = state.byArticle[articleId];
   return stored ? resolve(state, articleId) : seedFor(articleId);
+}
+
+/** Saved state outside render (e.g. right after an inline edit commits). */
+export const getWorkspace = (articleId: string) => resolve(store.getState(), articleId);
+
+/** Size charts of `styles` and of every style that has saved data. */
+export function useSizeChartsOfStyles(styles: string[]) {
+  const state = store.useStore();
+  return [...new Set([...styles, ...Object.keys(state.byArticle)])].flatMap((style) =>
+    resolve(state, style).sizeCharts.map((chart) => ({ style, chart }))
+  );
 }
 
 /** Looks a style document up in the saved state (viewer tab, outside render). */

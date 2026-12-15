@@ -57,6 +57,7 @@ export default function TemplateInfoPanel({
   range,
   onPatch,
   onInfoChange,
+  styleChart,
 }: TemplateInfoPanelProps) {
   const { info } = template;
   const [comments, setComments] = useState(info.comments);
@@ -71,6 +72,7 @@ export default function TemplateInfoPanel({
       value={info[key]}
       placeholder={placeholder}
       maxLength={120}
+      disabled={styleChart?.locked}
       ariaLabel={key}
       onCommit={(v) => onInfoChange(key, v)}
     />
@@ -82,7 +84,7 @@ export default function TemplateInfoPanel({
         <Row label="Pattern" emphasis>
           {field("pattern")}
         </Row>
-        <Row label="Style">{field("style")}</Row>
+        <Row label="Style">{styleChart ? <ReadOnly>{info.style}</ReadOnly> : field("style")}</Row>
         <Row label="Timeschedule Theme">{field("timescheduleTheme")}</Row>
         <Row label="Style Name">{field("styleName")}</Row>
         <Row label="Branch" emphasis>
@@ -96,7 +98,7 @@ export default function TemplateInfoPanel({
 
       <dl>
         <Row label="Size Chart" emphasis>
-          {field("patternCode", "e.g. 212632-01")}
+          {styleChart ? <ReadOnly>{info.patternCode}</ReadOnly> : field("patternCode", "e.g. 212632-01")}
         </Row>
         <Row label="Description">{field("description")}</Row>
         <Row label="Size Range">
@@ -140,6 +142,9 @@ export default function TemplateInfoPanel({
 
       <dl>
         <Row label="Status" emphasis>
+          {styleChart ? (
+            <ReadOnly><b>{styleChart.status}</b></ReadOnly>
+          ) : (
           <Select
             value={template.status}
             onValueChange={(v) => onPatch({ status: v as TemplateStatus })}
@@ -167,9 +172,10 @@ export default function TemplateInfoPanel({
               ))}
             </SelectContent>
           </Select>
+          )}
         </Row>
         <Row label="Designer">{field("designer")}</Row>
-        <Row label="Technician">{field("technician")}</Row>
+        <Row label={styleChart ? "Developer" : "Technician"}>{field("technician")}</Row>
         <Row label="Merchandiser">{field("merchandiser")}</Row>
         <Row label="Pattern Maker">{field("patternMaker")}</Row>
         <Row label="Pattern Comment">{field("patternComment")}</Row>
@@ -187,6 +193,7 @@ export default function TemplateInfoPanel({
           id="template-comments"
           value={comments}
           maxLength={1000}
+          readOnly={styleChart?.locked}
           onChange={(e) => setComments(e.target.value)}
           onBlur={() =>
             comments !== info.comments && onInfoChange("comments", comments)

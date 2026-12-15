@@ -32,6 +32,12 @@ interface PickerModalProps<T> {
   initialSelected?: string[];
   description?: ReactNode;
   saveLabel?: string;
+  /** Why a row can't be picked (shown greyed out); undefined = it can. */
+  disabledReason?: (row: T) => string | undefined;
+  /** Second button beside Save, e.g. "Next". */
+  extraAction?: { label: string; onClick: (selected: T[]) => void };
+  /** Shows a Back button (wizards). */
+  onBack?: () => void;
   wide?: boolean;
   onSave: (selected: T[]) => void;
   onClose: () => void;
@@ -53,6 +59,9 @@ export default function PickerModal<T>({
   initialSelected = [],
   description,
   saveLabel = "Save",
+  disabledReason,
+  extraAction,
+  onBack,
   wide = true,
   onSave,
   onClose,
@@ -71,12 +80,14 @@ export default function PickerModal<T>({
       single ? [key] : prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
     );
 
-  const allOn = visible.length > 0 && visible.every((r) => selected.includes(rowKey(r)));
+  const pickable = visible.filter((r) => !disabledReason?.(r));
+  const picked = () => rows.filter((r) => selected.includes(rowKey(r)));
+  const allOn = pickable.length > 0 && pickable.every((r) => selected.includes(rowKey(r)));
   const toggleAll = () =>
     setSelected((prev) =>
       allOn
-        ? prev.filter((k) => !visible.some((r) => rowKey(r) === k))
-        : [...new Set([...prev, ...visible.map(rowKey)])]
+        ? prev.filter((k) => !pickable.some((r) => rowKey(r) === k))
+        : [...new Set([...prev, ...pickable.map(rowKey)])]
     );
 
   return (
@@ -129,6 +140,7 @@ export default function PickerModal<T>({
               {visible.map((row, i) => {
                 const key = rowKey(row);
                 const on = selected.includes(key);
+                const blocked = disabledReason?.(row);
                 const group = groupBy?.(row);
                 const showGroup = group !== undefined && (i === 0 || groupBy?.(visible[i - 1]) !== group);
                 return (
@@ -141,14 +153,17 @@ export default function PickerModal<T>({
                       </tr>
                     )}
                     <tr
-                      onClick={() => toggle(key)}
+                      onClick={() => !blocked && toggle(key)}
+                      title={blocked}
+                      aria-disabled={!!blocked}
                       className={cn(
-                        "cursor-pointer border-b border-light-dark/60",
-                        on ? "bg-sky-50" : "hover:bg-light/40"
+                        "border-b border-light-dark/60",
+                        blocked ? "cursor-not-allowed opacity-45" : "cursor-pointer",
+                        blocked ? "" : on ? "bg-sky-50" : "hover:bg-light/40"
                       )}
                     >
                       <td className="px-3 py-2">
-                        <Checkbox checked={on} aria-label={`Select ${key}`} />
+                        <Checkbox checked={on} disabled={!!blocked} aria-label={`Select ${key}`} />
                       </td>
                       {columns.map((c) => (
                         <td key={c.header} className={cn("px-3 py-2 align-top text-secondary", c.className)}>
@@ -167,13 +182,28 @@ export default function PickerModal<T>({
             Displaying {visible.length} results · {selected.length} selected
           </span>
           <div className="flex gap-2">
+            {onBack && (
+              <Button type="button" variant="outline" onClick={onBack}>
+                Back
+              </Button>
+            )}
+            {extraAction && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={selected.length === 0}
+                onClick={() => extraAction.onClick(picked())}
+              >
+                {extraAction.label}
+              </Button>
+            )}
             <Button type="button" variant="outline" onClick={onClose}>
               Cancel
             </Button>
             <Button
               type="button"
               disabled={selected.length === 0}
-              onClick={() => onSave(rows.filter((r) => selected.includes(rowKey(r))))}
+              onClick={() => onSave(picked())}
               className="bg-primary text-white hover:bg-primary/90"
             >
               {saveLabel}

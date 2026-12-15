@@ -5,13 +5,6 @@ export const propertyStyleTypeOptions = [
   { label: "Multiple", value: "Multiple" },
 ];
 
-export const propertySizeChartTemplateOptions = [
-  { label: "Standard Apparel", value: "Standard Apparel" },
-  { label: "Footwear", value: "Footwear" },
-  { label: "Kids", value: "Kids" },
-  { label: "Accessories", value: "Accessories" },
-];
-
 export const propertyCollectionTypeOptions = [
   { label: "Main Collection", value: "Main Collection" },
   { label: "NOOS", value: "NOOS" },

@@ -1,6 +1,7 @@
 import {
   DimensionType,
   Dimensional,
+  IMeasurementRow,
   ISize,
   ISizeRange,
 } from "@/src/types/sizeChart";
@@ -202,6 +203,72 @@ export const applyCellChange = (
     if (v !== null) result[c] = String(round(v + delta));
   });
   return result;
+};
+
+/** Grading steps of a size range: size → difference from the base size. */
+export const rangeGrading = (range: ISizeRange | undefined, length?: string) => {
+  const row = range?.rows.find((r) => r.label === length) ?? range?.rows[0];
+  const base = toNumber(row?.values[range?.defaultSize ?? ""]);
+  if (!row || base === null) return undefined;
+  return Object.fromEntries(
+    Object.entries(row.values).flatMap(([size, v]) => {
+      const n = toNumber(v);
+      return n === null ? [] : [[size, n - base]];
+    })
+  );
+};
+
+/**
+ * Write one cell of a style's size chart and grade the rest of the row from
+ * the base size:
+ * - base typed into an empty row → filled with the size range's own steps;
+ * - the next value typed beside the base → that difference is used for every size;
+ * - base changed later → the whole row moves along;
+ * - any other cell → only that cell.
+ */
+export const gradeRow = (
+  row: Pick<IMeasurementRow, "values" | "autoGraded">,
+  columns: string[],
+  column: string,
+  next: string,
+  opts: { base: string; steps?: Record<string, number> }
+): Pick<IMeasurementRow, "values" | "autoGraded"> => {
+  const { base, steps } = opts;
+  const values = { ...row.values, [column]: next };
+  const at = columns.indexOf(base);
+  const baseValue = toNumber(values[base]);
+  if (at < 0 || baseValue === null || toNumber(next) === null) return { ...row, values };
+
+  const filled = columns.filter((c) => c !== column && toNumber(row.values[c]) !== null);
+  const bySameStep = (from: string) => {
+    const step = (toNumber(values[from])! - baseValue) / (columns.indexOf(from) - at);
+    return {
+      autoGraded: false,
+      values: Object.fromEntries(
+        // The typed text itself is kept as written.
+        columns.map((c, i) => [c, c === column ? next : String(round(baseValue + (i - at) * step))])
+      ),
+    };
+  };
+
+  if (column !== base)
+    return row.autoGraded || (filled.length === 1 && filled[0] === base)
+      ? bySameStep(column)
+      : { ...row, values };
+  if (filled.length === 0)
+    return steps
+      ? {
+          autoGraded: true,
+          values: Object.fromEntries(
+            columns.map((c) => [c, c === base ? next : c in steps ? String(round(baseValue + steps[c])) : ""])
+          ),
+        }
+      : { ...row, values };
+  if (filled.length === 1 && toNumber(row.values[base]) === null) return bySameStep(filled[0]);
+  return {
+    ...row,
+    values: applyCellChange(row.values, columns, column, next, { grading: true, defaultSize: base }),
+  };
 };
 
 /** Sanitize free typing into a numeric cell ("12,5" allowed). */

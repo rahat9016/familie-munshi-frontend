@@ -29,14 +29,21 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { DragEvent, MouseEvent, ReactNode, useState } from "react";
+import { ColumnFilterSelect } from "@/src/components/admin/shared/ColumnFilterSelect";
 import InlineTextCell from "../../../shared/InlineTextCell";
 import {
   applyCellChange,
+  gradeRow,
   newId,
   POMS_ROUTE,
   rangeColumns,
+  rangeGrading,
 } from "../../../utils/sizeChartUtils";
 import { PomRowsTableProps } from "../types";
+import PomSearchCell from "./PomSearchCell";
+
+type FilterKey = "pomCode" | "description" | "specialDescription" | "comment";
+const FILTER_KEYS: FilterKey[] = ["pomCode", "description", "specialDescription", "comment"];
 
 const DRAG_HINT =
   "Click and drag to move to new location (use CTRL/SHIFT to move multiple)";
@@ -67,6 +74,7 @@ export default function PomRowsTable({
   onRowsChange,
   onAddFromPom,
   onAddFromChart,
+  styleChart,
 }: PomRowsTableProps) {
   const sizes = rangeColumns(range);
   // Range with Length picks → per-row nominated length, right of AI-Connect.
@@ -76,6 +84,26 @@ export default function PomRowsTable({
   const base = range?.defaultSize ?? "";
   const grading = !!range?.grading;
   const pomCount = rows.filter((r) => r.kind === "pom").length;
+  const locked = !!styleChart?.locked;
+  const [filters, setFilters] = useState<Partial<Record<FilterKey, string[]>>>({});
+  const filtering = Object.values(filters).some((v) => v.length);
+  // Dividers have no values of their own, so a filter hides them.
+  const visible = filtering
+    ? rows.filter(
+        (r) =>
+          r.kind === "pom" &&
+          FILTER_KEYS.every((k) => !filters[k]?.length || filters[k].includes(r[k]))
+      )
+    : rows;
+  const filterCell = (key: FilterKey) => (
+    <td key={key} className="border border-light-dark px-3 py-1.5">
+      <ColumnFilterSelect
+        value={filters[key] ?? []}
+        options={[...new Set(rows.map((r) => (r.kind === "pom" ? r[key] : "")).filter(Boolean))].sort()}
+        onChange={(v) => setFilters((f) => ({ ...f, [key]: v }))}
+      />
+    </td>
+  );
   const totalCols = 6 + (hasLength ? 1 : 0) + sizes.length;
 
   const patch = (
@@ -148,7 +176,7 @@ export default function PomRowsTable({
     setDropAt(undefined);
   };
 
-  const grip = (row: IMeasurementRow) => (
+  const grip = (row: IMeasurementRow) => locked ? null : (
     <span
       draggable
       title={DRAG_HINT}
@@ -224,6 +252,7 @@ export default function PomRowsTable({
         {children}
         <CellCommentTrigger
           comment={comment}
+          readOnly={locked}
           onEdit={() => setCommenting({ rowId: row.id, key, label })}
           onReset={() =>
             patch(row.id, (r) => {
@@ -246,7 +275,7 @@ export default function PomRowsTable({
       <button
         type="button"
         title="Move up"
-        disabled={i === 0}
+        disabled={locked || i === 0}
         onClick={() => move(i, -1)}
         className={iconBtn}
       >
@@ -255,7 +284,7 @@ export default function PomRowsTable({
       <button
         type="button"
         title="Move down"
-        disabled={i === rows.length - 1}
+        disabled={locked || i === rows.length - 1}
         onClick={() => move(i, 1)}
         className={iconBtn}
       >
@@ -264,6 +293,7 @@ export default function PomRowsTable({
       <button
         type="button"
         title="Duplicate"
+        disabled={locked}
         onClick={() => duplicate(i)}
         className={iconBtn}
       >
@@ -272,12 +302,63 @@ export default function PomRowsTable({
       <button
         type="button"
         title="Delete"
+        disabled={locked}
         onClick={() => remove(row.id)}
         className={cn(iconBtn, "hover:text-rose-500")}
       >
         <Trash2 className="size-3.5" />
       </button>
     </div>
+  );
+
+  /** Split button: + adds a blank row, the arrow opens the menu. */
+  const addButton = (label: string) => (
+        <div className="flex">
+          <Button
+            type="button"
+            onClick={() => add("pom")}
+            className="h-9 gap-1.5 rounded-r-none bg-primary px-3 text-white hover:bg-primary/90"
+          >
+            <Plus className="size-4" /> {label}
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                aria-label="More ways to add"
+                className="h-9 rounded-l-none border-l border-white/30 bg-primary px-2 text-white hover:bg-primary/90"
+              >
+                <ChevronDown className="size-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-64 bg-white">
+              <DropdownMenuItem onSelect={onAddFromPom} className="gap-2">
+                <Shapes className="size-4" /> New from POM
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={() => onAddFromChart("chart")}
+                className="gap-2"
+              >
+                <FileStack className="size-4" /> New from Size Chart
+              </DropdownMenuItem>
+              {!styleChart && (
+              <DropdownMenuItem
+                onSelect={() => onAddFromChart("template")}
+                className="gap-2"
+              >
+                <LayoutTemplate className="size-4" /> New from Size Chart
+                Template
+              </DropdownMenuItem>
+              )}
+              <DropdownMenuItem
+                onSelect={() => add("divider")}
+                className="gap-2"
+              >
+                <Minus className="size-4" /> New Divider
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
   );
 
   return (
@@ -287,7 +368,9 @@ export default function PomRowsTable({
           <h2 className="text-base font-semibold text-secondary">POMs</h2>
           <p className="text-xs text-secondary-gary">
             {grading && base
-              ? `Auto grading from base size ${base} — edit the shaded column to re-grade a row.`
+              ? styleChart
+                ? `Type the base size ${base} first: the other sizes are graded from it. Then type one more size to set your own step.`
+                : `Auto grading from base size ${base} — edit the shaded column to re-grade a row.`
               : "Enter each measurement by hand."}
           </p>
         </div>
@@ -296,6 +379,7 @@ export default function PomRowsTable({
             Size range has no sizes yet
           </span>
         )}
+        {styleChart && !locked && addButton("New POM")}
       </header>
 
       <div className="overflow-x-auto">
@@ -337,20 +421,33 @@ export default function PomRowsTable({
                 Actions
               </th>
             </tr>
+            {styleChart && (
+              <tr className="bg-[#F5F1EC] text-xs">
+                {FILTER_KEYS.map(filterCell)}
+                <td colSpan={totalCols - FILTER_KEYS.length} className="border border-light-dark" />
+              </tr>
+            )}
           </thead>
           <tbody>
-            {rows.length === 0 && (
+            {visible.length === 0 && (
               <tr>
                 <td
                   colSpan={totalCols}
                   className="p-10 text-center text-sm text-secondary-gary"
                 >
-                  No POMs yet — use <b>+</b> below or “New from POM”.
+                  {filtering ? (
+                    "No POMs match the filters."
+                  ) : (
+                    <>
+                      No POMs yet — use <b>+</b> below or “New from POM”.
+                    </>
+                  )}
                 </td>
               </tr>
             )}
-            {rows.map((row, i) =>
-              row.kind === "divider" ? (
+            {visible.map((row) => {
+              const i = rows.indexOf(row);
+              return row.kind === "divider" ? (
                 <tr key={row.id} {...rowDnd(row)}>
                   <td
                     colSpan={totalCols - 1}
@@ -358,6 +455,7 @@ export default function PomRowsTable({
                   >
                     {grip(row)}
                     <InlineTextCell
+                      disabled={locked}
                       value={row.description}
                       placeholder="Section name, e.g. Pocket"
                       ariaLabel="Divider label"
@@ -388,8 +486,22 @@ export default function PomRowsTable({
                         >
                           {row.pomCode}
                         </Link>
+                      ) : styleChart && !locked ? (
+                        <PomSearchCell
+                          value={row.pomCode}
+                          poms={styleChart.poms}
+                          onPick={(p) =>
+                            patch(row.id, () => ({
+                              pomId: p.id,
+                              pomCode: p.code,
+                              description: p.description,
+                            }))
+                          }
+                          onCustom={(pomCode) => patch(row.id, () => ({ pomCode }))}
+                        />
                       ) : (
                         <InlineTextCell
+                      disabled={locked}
                           value={row.pomCode}
                           placeholder="No."
                           ariaLabel="POM number"
@@ -408,6 +520,7 @@ export default function PomRowsTable({
                     "Description",
                     "p-1",
                     <InlineTextCell
+                      disabled={locked}
                       multiline
                       value={row.description}
                       ariaLabel="Description"
@@ -423,6 +536,7 @@ export default function PomRowsTable({
                     "Special Description",
                     "p-1",
                     <InlineTextCell
+                      disabled={locked}
                       multiline
                       value={row.specialDescription}
                       ariaLabel="Special description"
@@ -438,6 +552,7 @@ export default function PomRowsTable({
                     "Comment",
                     "p-1",
                     <InlineTextCell
+                      disabled={locked}
                       multiline
                       value={row.comment}
                       ariaLabel="Comment"
@@ -448,6 +563,7 @@ export default function PomRowsTable({
                   <td className="border border-light-dark text-center">
                     <Checkbox
                       checked={row.aiConnect}
+                      disabled={locked}
                       aria-label="AI connect"
                       onCheckedChange={(v) =>
                         patch(row.id, () => ({ aiConnect: v === true }))
@@ -458,6 +574,7 @@ export default function PomRowsTable({
                     <td className="border border-light-dark p-1 text-center">
                       <select
                         value={row.length ?? ""}
+                        disabled={locked}
                         aria-label={`${row.pomCode || "Row"} length`}
                         onChange={(e) =>
                           patch(row.id, () => ({
@@ -494,6 +611,7 @@ export default function PomRowsTable({
                         s === base ? "bg-secondary/10" : "bg-amber-50/60"
                       ),
                       <InlineTextCell
+                      disabled={locked}
                         numeric
                         align="center"
                         className="px-0.5"
@@ -502,12 +620,19 @@ export default function PomRowsTable({
                         ariaLabel={`${row.pomCode || "Row"} ${s}`}
                         value={row.values[s] ?? ""}
                         onCommit={(v) =>
-                          patch(row.id, (r) => ({
-                            values: applyCellChange(r.values, sizes, s, v, {
-                              grading,
-                              defaultSize: base,
-                            }),
-                          }))
+                          patch(row.id, (r) =>
+                            styleChart && grading
+                              ? gradeRow(r, sizes, s, v, {
+                                  base,
+                                  steps: rangeGrading(range, r.length),
+                                })
+                              : {
+                                  values: applyCellChange(r.values, sizes, s, v, {
+                                    grading,
+                                    defaultSize: base,
+                                  }),
+                                }
+                          )
                         }
                       />
                     )
@@ -516,8 +641,8 @@ export default function PomRowsTable({
                     {rowActions(row, i)}
                   </td>
                 </tr>
-              )
-            )}
+              );
+            })}
           </tbody>
         </table>
       </div>
@@ -537,51 +662,7 @@ export default function PomRowsTable({
       )}
 
       <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-light-dark px-5 py-3">
-        {/* Split button: + adds a blank row, arrow opens the menu */}
-        <div className="flex">
-          <Button
-            type="button"
-            onClick={() => add("pom")}
-            className="h-9 gap-1.5 rounded-r-none bg-primary px-3 text-white hover:bg-primary/90"
-          >
-            <Plus className="size-4" /> Add row
-          </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                type="button"
-                aria-label="More ways to add"
-                className="h-9 rounded-l-none border-l border-white/30 bg-primary px-2 text-white hover:bg-primary/90"
-              >
-                <ChevronDown className="size-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-64 bg-white">
-              <DropdownMenuItem onSelect={onAddFromPom} className="gap-2">
-                <Shapes className="size-4" /> New from POM
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={() => onAddFromChart("chart")}
-                className="gap-2"
-              >
-                <FileStack className="size-4" /> New from Size Chart
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={() => onAddFromChart("template")}
-                className="gap-2"
-              >
-                <LayoutTemplate className="size-4" /> New from Size Chart
-                Template
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={() => add("divider")}
-                className="gap-2"
-              >
-                <Minus className="size-4" /> New Divider
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
+        {locked ? <span /> : addButton("Add row")}
 
         <p className="text-xs text-secondary-gary">
           {pomCount} POM{pomCount === 1 ? "" : "s"} · Units:{" "}

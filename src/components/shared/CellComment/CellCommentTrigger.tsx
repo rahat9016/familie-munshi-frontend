@@ -10,6 +10,8 @@ interface CellCommentTriggerProps {
   comment?: ICellComment;
   onEdit: () => void;
   onReset: () => void;
+  /** Show the comment, but no Edit / Reset. */
+  readOnly?: boolean;
 }
 
 /**
@@ -17,10 +19,12 @@ interface CellCommentTriggerProps {
  * "Edit Comment" on hover; a cell with a comment gets a red corner marker and
  * the hover card shows the comment with Edit / Reset.
  */
-export default function CellCommentTrigger({ comment, onEdit, onReset }: CellCommentTriggerProps) {
+export default function CellCommentTrigger({ comment, onEdit, onReset, readOnly = false }: CellCommentTriggerProps) {
   const [open, setOpen] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const has = !!comment?.html;
+
+  if (readOnly && !has) return null;
 
   const show = () => {
     clearTimeout(timer.current);
@@ -49,7 +53,7 @@ export default function CellCommentTrigger({ comment, onEdit, onReset }: CellCom
           onMouseEnter={show}
           onMouseLeave={hide}
           onFocus={show}
-          onClick={onEdit}
+          onClick={readOnly ? show : onEdit}
           className={cn(
             "absolute bottom-0.5 right-0.5 size-2 rounded-full transition-opacity",
             has ? "bg-red-500/70 opacity-100" : "bg-secondary-gary/50 opacity-0 group-hover/cell:opacity-100 focus:opacity-100"
@@ -74,17 +78,19 @@ export default function CellCommentTrigger({ comment, onEdit, onReset }: CellCom
             />
           </div>
         )}
-        <button
-          type="button"
-          onClick={() => {
-            setOpen(false);
-            onEdit();
-          }}
-          className="block w-full px-3 py-2 text-left text-sky-700 hover:bg-light"
-        >
-          Edit Comment
-        </button>
-        {has && (
+        {!readOnly && (
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(false);
+              onEdit();
+            }}
+            className="block w-full px-3 py-2 text-left text-sky-700 hover:bg-light"
+          >
+            Edit Comment
+          </button>
+        )}
+        {has && !readOnly && (
           <button
             type="button"
             onClick={() => {

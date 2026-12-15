@@ -1,4 +1,5 @@
 import { ICellComment } from "@/src/types/common/cellComment";
+import { IMeasurementRow, ITemplateInfo } from "@/src/types/sizeChart";
 
 /**
  * Style (article) workspace domain — everything that hangs off one article:
@@ -665,8 +666,56 @@ export interface ISpecSheet {
   state: DocState;
   inspectionRelevant: boolean;
   sections: ISpecSection[];
+  /** Review comments per column key. */
+  cellComments?: Record<string, ICellComment>;
   modifiedAt: string;
   modifiedBy: string;
+}
+
+// ── Specification: Size charts ────────────────────────────────────────
+
+/** Life of a style, in order. */
+export const PROMOTE_STATUSES = [
+  "Concept",
+  "Tech Pack(TP) Published",
+  "Proto Ex",
+  "Proto Comment Published",
+  "SMS Ex",
+  "Catalogue Published",
+  "Production Tech Pack(TP) Published",
+  "Free For Production",
+  "Free For Branch",
+  "Box Ex",
+  "Free For Website",
+  "Product Launched",
+] as const;
+export type PromoteStatus = (typeof PROMOTE_STATUSES)[number];
+
+/** Main picture + additional pictures on a style's size chart. */
+export const SIZE_CHART_IMAGE_SLOTS = 7;
+
+export interface IStyleSizeChart {
+  id: string;
+  /** "style number-serial number", e.g. "212632-01". */
+  number: string;
+  /** Description, comments and revision comment live in here. */
+  info: ITemplateInfo;
+  inspectionRelevant: boolean;
+  sizeRangeId: string;
+  /** Size chart template it started from, if any. */
+  templateName: string;
+  phase: "Sample" | "Production";
+  state: DocState;
+  revision: number;
+  unit: "CM" | "INCH";
+  /** One entry per slot; "" = empty. */
+  images: string[];
+  rows: IMeasurementRow[];
+  /** Review comments per list column key. */
+  cellComments?: Record<string, ICellComment>;
+  modifiedAt: string;
+  modifiedBy: string;
+  stateModifiedAt: string;
 }
 
 // ── SKUs ───────────────────────────────────────────────────────────────

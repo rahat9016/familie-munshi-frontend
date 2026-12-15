@@ -74,8 +74,11 @@ export const sizeChartFileName = (template: ISizeChartTemplate) =>
  */
 export async function buildSizeChartPdf(
   template: ISizeChartTemplate,
-  range?: ISizeRange
+  range?: ISizeRange,
+  /** A style's own size chart: its number, state, status and all its pictures. */
+  styleChart?: { state: string; status: string; images: string[] }
 ): Promise<jsPDF> {
+  const title = styleChart ? template.info.patternCode : template.name;
   const [{ jsPDF }, { default: autoTable }] = await Promise.all([
     import("jspdf"),
     import("jspdf-autotable"),
@@ -97,7 +100,7 @@ export async function buildSizeChartPdf(
     (pdf as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY;
 
   pdf.setProperties({
-    title: `Size Chart — ${template.name}`,
+    title: `Size Chart — ${title}`,
     subject: "Size Chart",
     creator: siteConfig.name,
   });
@@ -116,17 +119,23 @@ export async function buildSizeChartPdf(
   pdf.setTextColor(...NAVY);
   pdf.text("SIZE CHART", textX, 18);
   pdf.setFontSize(10.5);
-  pdf.text(template.name, textX, 24);
+  pdf.text(title, textX, 24);
   pdf.setFont("helvetica", "normal");
   pdf.setFontSize(8.5);
   pdf.setTextColor(...MUTED);
   pdf.text(
-    `${template.category} · ${template.fit} · ${template.division}`,
+    styleChart
+      ? `Style ${template.info.style}${template.name ? ` · Template ${template.name}` : ""}`
+      : `${template.category} · ${template.fit} · ${template.division}`,
     textX,
     29
   );
   pdf.text(
-    [`Status: ${template.status}`, `Units: ${template.unit}`],
+    [
+      ...(styleChart ? [`State: ${styleChart.state}`] : []),
+      `Status: ${styleChart?.status ?? template.status}`,
+      `Units: ${template.unit}`,
+    ],
     pageW - MARGIN,
     16,
     { align: "right" }
@@ -138,14 +147,16 @@ export async function buildSizeChartPdf(
   // ── Images (left) + info grid (right) ──────────────────────────────
   const images = (
     await Promise.all(
-      [template.image, template.additionalImage]
+      (styleChart?.images ?? [template.image, template.additionalImage])
         .filter((src): src is string => !!src)
         .map(toJpeg)
     )
   ).filter((img): img is PdfImage => !!img);
 
   const top = 36;
-  const imageBox = 46;
+  // Many pictures get a row of their own above the details.
+  const ownRow = images.length > 2;
+  const imageBox = ownRow ? Math.min(46, (contentW - (images.length - 1) * 4) / images.length) : 46;
   images.forEach((img, i) => {
     const x = MARGIN + i * (imageBox + 4);
     pdf.setDrawColor(220);
@@ -153,7 +164,7 @@ export async function buildSizeChartPdf(
     pdf.rect(x, top, imageBox, imageBox);
     drawImage(pdf, img, x + 1, top + 1, imageBox - 2, imageBox - 2);
   });
-  const infoX = images.length ? MARGIN + images.length * (imageBox + 4) : MARGIN;
+  const infoX = images.length && !ownRow ? MARGIN + images.length * (imageBox + 4) : MARGIN;
 
   const { info } = template;
   const pairs: [string, string][] = [
@@ -168,7 +179,7 @@ export async function buildSizeChartPdf(
     ["Grade Rule Template", dash(info.gradeRuleTemplate)],
     ["Pattern Option", dash(info.patternOption)],
     ["Designer", dash(info.designer)],
-    ["Technician", dash(info.technician)],
+    [styleChart ? "Developer" : "Technician", dash(info.technician)],
     ["Merchandiser", dash(info.merchandiser)],
     ["Pattern Maker", dash(info.patternMaker)],
     ["Description", dash(info.description)],
@@ -181,7 +192,7 @@ export async function buildSizeChartPdf(
   }
   const labelStyle = { fontStyle: "bold" as const, textColor: MUTED, cellWidth: 30 };
   autoTable(pdf, {
-    startY: top,
+    startY: ownRow ? top + imageBox + 3 : top,
     margin: { left: infoX, right: MARGIN },
     theme: "plain",
     styles: { fontSize: 8, cellPadding: { top: 1, bottom: 1, left: 1.5, right: 1.5 }, textColor: 30 },
@@ -318,7 +329,7 @@ export async function buildSizeChartPdf(
     pdf.setFont("helvetica", "normal");
     pdf.setFontSize(7.5);
     pdf.setTextColor(...MUTED);
-    pdf.text(`${siteConfig.name} · Size Chart · ${template.name}`, MARGIN, pageH - 6);
+    pdf.text(`${siteConfig.name} · Size Chart · ${title}`, MARGIN, pageH - 6);
     pdf.text(`Printed ${printed}`, pageW / 2, pageH - 6, { align: "center" });
     pdf.text(`Page ${i} of ${pages}`, pageW - MARGIN, pageH - 6, { align: "right" });
   }

@@ -28,6 +28,10 @@ import { useState } from "react";
 import WorkspaceSections from "../../StyleWorkspace/WorkspaceSections";
 import WorkspaceTabs from "../../StyleWorkspace/WorkspaceTabs";
 import { toast } from "react-toastify";
+import { PROMOTE_STATUSES } from "@/src/types/styleWorkspace";
+import { rangeSizesLabel } from "../../SizeChart/utils/sizeChartUtils";
+import { useStyleSizeSetup } from "../../StyleWorkspace/hooks/useStyleSizeSetup";
+import { updateWorkspace, useWorkspace } from "../../StyleWorkspace/hooks/useWorkspaceStore";
 import StyleColorways from "../../StyleWorkspace/Colorways/Colorways";
 import PropertyDetailsView from "./PropertyDetailsView";
 
@@ -161,7 +165,20 @@ export default function ArticleDetailView({
   const route = { seasonId, departmentId, categoryId, articleId };
   const [selectedImage, setSelectedImage] = useState(0);
 
+  const { promoteStatus } = useWorkspace(articleId);
+  const { templateName, range } = useStyleSizeSetup(articleId);
+
   const handleAction = (btn: string) => {
+    if (btn === "Promote" || btn === "Demote") {
+      const next = PROMOTE_STATUSES[PROMOTE_STATUSES.indexOf(promoteStatus) + (btn === "Promote" ? 1 : -1)];
+      if (!next) {
+        toast.info(`Style #${articleId} is already at "${promoteStatus}"`);
+        return;
+      }
+      updateWorkspace(articleId, () => ({ promoteStatus: next }));
+      toast.success(`Style #${articleId} is now "${next}"`);
+      return;
+    }
     toast.success(`Action executed: ${btn} for Style #${articleId}`);
   };
 
@@ -184,7 +201,7 @@ export default function ArticleDetailView({
   // Left "Article" column of the property grid.
   const articleRows: PropertyRow[] = [
     { label: "Article", value: articleId },
-    { label: "Promote Status", value: "Concept", highlight: true },
+    { label: "Promote Status", value: promoteStatus, highlight: true },
     { label: "Collection", value: seasonName },
     { label: "Promotional Month", value: "January" },
     { label: "Time schedule", value: "-" },
@@ -194,9 +211,9 @@ export default function ArticleDetailView({
     { label: "Special Comment", value: "-" },
     { label: "General Comment", value: "-" },
     { label: "Active colorways", value: "2" },
-    { label: "Size Chart Template", value: "Standard Menswear" },
-    { label: "Size Range", value: "Letter Size" },
-    { label: "Sizes", value: "S, M, L, XL" },
+    { label: "Size Chart Template", value: templateName || "-" },
+    { label: "Size Range", value: range?.name ?? "-" },
+    { label: "Sizes", value: rangeSizesLabel(range) || "-" },
     { label: "Proto Quantity", value: "10" },
     { label: "SMS Quantity", value: "5" },
   ];

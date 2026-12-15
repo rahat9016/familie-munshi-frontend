@@ -25,6 +25,8 @@ import {
 export interface CommentGridColumn<T> {
   key: string;
   header: string;
+  /** Label spanning neighbouring columns, shown above their headers. */
+  group?: string;
   render: (row: T) => ReactNode;
   /**
    * Text used by the "All" filter under the header; omit for no filter.
@@ -265,6 +267,12 @@ export default function CommentGrid<
                     c.minWidth
                   )}
                 >
+                  {/* Inside the cell, not a row of its own: resizing needs one header cell per column. */}
+                  {c.group && (
+                    <span className="-mx-3 -mt-3 mb-2 block h-6 whitespace-nowrap border-b border-white/30 bg-black/10 px-3 leading-6">
+                      {columns[i - 1]?.group !== c.group && c.group}
+                    </span>
+                  )}
                   {/* Only the label drags: the border is the resize handle. */}
                   {onColumnMove && c.commentable !== false ? (
                     <span

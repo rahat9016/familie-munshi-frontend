@@ -83,6 +83,9 @@ export interface ISelectOption {
   value: string | number;
 }
 
+/** Read state filter of the notification and chat lists. */
+export type ReadFilter = "all" | "unread" | "read";
+
 /** `meta` of every paginated list endpoint. */
 export interface IListMeta {
   currentPage: number;

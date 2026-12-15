@@ -66,6 +66,9 @@ export const PERMISSION = {
   CATEGORY_CREATE: "CATEGORY_CREATE",
   CATEGORY_UPDATE: "CATEGORY_UPDATE",
   CATEGORY_DELETE: "CATEGORY_DELETE",
+
+  CHAT_READ: "CHAT_READ",
+  CHAT_REPLY: "CHAT_REPLY",
 } as const;
 
 /** Backend permission modules (`permissions[].module`). */

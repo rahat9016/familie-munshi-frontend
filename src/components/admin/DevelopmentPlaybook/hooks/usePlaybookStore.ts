@@ -21,7 +21,7 @@ export interface PlaybookState {
 const store = createLocalStore<PlaybookState>("developmentPlaybook.v1", {
   schedules: SEED_TIME_SCHEDULES,
   options: SEED_OTHER_OPTIONS,
-});
+}, { large: true });
 
 export const usePlaybookStore = store.useStore;
 

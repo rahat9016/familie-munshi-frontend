@@ -11,7 +11,7 @@ import { SEED_SUPPLIERS } from "../data/mockSuppliers";
  */
 const store = createLocalStore<{ suppliers: ISupplier[] }>("suppliers.v2", {
   suppliers: SEED_SUPPLIERS,
-});
+}, { large: true });
 
 export const useSupplierList = () => store.useStore().suppliers;
 

@@ -15,7 +15,7 @@ export const useInfiniteGet = <T>(
   endpoint: string,
   queryKey: string[],
   params?: Record<string, unknown>,
-  options?: { enabled?: boolean; size?: number }
+  options?: { enabled?: boolean; size?: number; headers?: Record<string, string> }
 ) => {
   const size = Math.min(options?.size ?? 20, 100);
   const filtered = Object.fromEntries(
@@ -36,6 +36,7 @@ export const useInfiniteGet = <T>(
     queryFn: async ({ pageParam }) =>
       (await axiosInstance.get(endpoint, {
         params: { ...filtered, page: pageParam, size },
+        headers: options?.headers,
       })) as unknown as IPage<T>,
     getNextPageParam: (last) =>
       last.meta && last.meta.currentPage < last.meta.lastPage

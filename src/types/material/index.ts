@@ -1,7 +1,7 @@
 /**
  * Material sub-records shown on the material detail page
  * (Product Development → Material → <code>). No backend yet — they are
- * stored on the material record in localStorage.
+ * stored on the material record in largeStorage.
  */
 
 export const COLORED_MATERIAL_STATUSES = [

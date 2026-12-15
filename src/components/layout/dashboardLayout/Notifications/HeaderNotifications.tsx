@@ -1,10 +1,12 @@
 "use client";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/src/components/ui/popover";
+import ReadFilterTabs from "@/src/components/shared/ReadFilterTabs/ReadFilterTabs";
 import { Skeleton } from "@/src/components/ui/skeleton";
 import { selectRbac } from "@/src/lib/redux/features/rbac/rbacSelectors";
 import { useAppSelector } from "@/src/lib/redux/hooks";
 import { cn } from "@/src/lib/utils";
+import { ReadFilter } from "@/src/types/common/common";
 import { INotification } from "@/src/types/notification";
 import { Bell } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -16,6 +18,7 @@ import { getNotificationHref, timeAgo } from "./utils/notificationData";
 /** Header bell with unread count and the live notification list. */
 export default function HeaderNotifications() {
   const router = useRouter();
+  const [filter, setFilter] = useState<ReadFilter>("all");
   const permissions = useAppSelector(selectRbac).permissionNames;
   const {
     items,
@@ -28,7 +31,7 @@ export default function HeaderNotifications() {
     refetch,
     markRead,
     markAllRead,
-  } = useNotifications();
+  } = useNotifications(filter);
   useNotificationSocket();
   const [open, setOpen] = useState(false);
 
@@ -60,7 +63,7 @@ export default function HeaderNotifications() {
       </PopoverTrigger>
 
       <PopoverContent align="end" sideOffset={8} className="w-80 max-w-[calc(100vw-1.5rem)] bg-white p-0">
-        <div className="flex items-center justify-between border-b border-light-dark px-4 py-3">
+        <div className="flex items-center justify-between px-4 py-3">
           <h2 className="text-sm font-semibold text-secondary-dark">Notifications</h2>
           {unread > 0 && (
             <button type="button" onClick={markAllRead} className="text-xs text-primary hover:underline">
@@ -68,6 +71,8 @@ export default function HeaderNotifications() {
             </button>
           )}
         </div>
+
+        <ReadFilterTabs value={filter} onChange={setFilter} className="px-4" />
 
         <ul className="max-h-96 overflow-y-auto">
           {isLoading &&
@@ -87,7 +92,7 @@ export default function HeaderNotifications() {
                   </button>
                 </>
               ) : (
-                "No notifications"
+                filter === "all" ? "No notifications" : `No ${filter} notifications`
               )}
             </li>
           )}

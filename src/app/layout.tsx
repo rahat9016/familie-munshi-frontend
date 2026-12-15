@@ -9,6 +9,7 @@ import { siteConfig } from "../config/siteConfig";
 import GoogleAuthClientProvider from "../lib/google-auth/GoogleAuthClientProvider";
 import QueryProvider from "../lib/react-query/QueryProvider";
 import StoreProvider from "../lib/redux/provider/StoreProvider";
+import { LocalStorageCleaner } from "./LocalStorageCleaner";
 import { LogoutHandler } from "./LogoutHandler";
 import { UserFetcher } from "./UserFetcher";
 
@@ -56,6 +57,7 @@ export default function RootLayout({
       <body className="antialiased" suppressHydrationWarning>
         {/* Drag & drop files onto any image upload control. */}
         <FileDropZones />
+        <LocalStorageCleaner />
         <StoreProvider>
           <QueryProvider>
             <GoogleAuthClientProvider>

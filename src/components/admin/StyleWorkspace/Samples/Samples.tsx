@@ -17,8 +17,8 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import { toast } from "react-toastify";
-import { SELECTED_SIZES } from "../data/mockWorkspaceData";
 import { useStyleColorways } from "../hooks/useStyleColorways";
+import { useStyleSizeSetup } from "../hooks/useStyleSizeSetup";
 import { updateWorkspace, useWorkspace } from "../hooks/useWorkspaceStore";
 import { ArticleRouteParams, canvasRoute } from "../utils/workspaceUtils";
 import SampleFormModal from "./SampleFormModal";
@@ -40,6 +40,7 @@ export default function SamplesPage({ route }: { route: ArticleRouteParams }) {
   const { samples, reviews } = useWorkspace(articleId);
   const { ranges } = useSizeChartStore();
   const colorwayOptions = useStyleColorways(articleId);
+  const { sizes } = useStyleSizeSetup(articleId);
   const [formState, setFormState] = useState<SampleFormState>({ open: false });
   const [deleting, setDeleting] = useState<ISample>();
   const [reviewFor, setReviewFor] = useState<ISample>();
@@ -142,7 +143,7 @@ export default function SamplesPage({ route }: { route: ArticleRouteParams }) {
 
   const allColumns = GetSampleColumns({
     colorwayOptions,
-    sizeOptions: SELECTED_SIZES,
+    sizeOptions: sizes,
     reviewsOf: (s) => reviews.filter((r) => r.sampleId === s.id),
     onOpenReview: openReview,
     onAddReview: (s) => {
@@ -224,6 +225,7 @@ export default function SamplesPage({ route }: { route: ArticleRouteParams }) {
 
       <FormProvider {...methods}>
         <SampleFormModal
+          sizeOptions={sizes}
           isOpen={formState.open}
           isEdit={!!formState.item}
           onSubmit={onSubmit}

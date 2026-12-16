@@ -1,6 +1,7 @@
 "use client";
 
-import { dummyProducts } from "@/src/data/dummyProducts";
+import { useShopProducts } from "@/src/hooks/useShopProducts";
+import { IProduct } from "@/src/types/ecommerce/product";
 import { Camera, Sparkles, X, ShoppingBag } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -14,8 +15,9 @@ function TrialRoom() {
   const dispatch = useAppDispatch();
   const trialRoomIds = useAppSelector((state) => state.trialRoom.productIds);
 
+  const shopProducts = useShopProducts();
   // Map IDs back to product objects
-  const selectedProducts = dummyProducts.filter(
+  const selectedProducts = shopProducts.filter(
     (p) => trialRoomIds.includes(p.id) || trialRoomIds.includes(p.slug)
   );
 
@@ -49,7 +51,7 @@ function TrialRoom() {
   const activeProduct = selectedProducts.find((p) => p.id === activeProductId);
   const activePrimaryImage = activeProduct?.images.find((img) => img.isPrimary) ?? activeProduct?.images[0];
 
-  const handleAddToCart = (product: typeof dummyProducts[0]) => {
+  const handleAddToCart = (product: IProduct) => {
     dispatch(
       addToCart({
         productId: product.id,

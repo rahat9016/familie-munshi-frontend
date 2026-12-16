@@ -1,7 +1,7 @@
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
-import ProductGrid from "../common/ProductGrid";
 import { makeProducts } from "../data/homeData";
+import CatalogProducts from "./CatalogProducts";
 import CatalogSubCategories from "./CatalogSubCategories";
 import FilterBar from "./FilterBar";
 
@@ -107,9 +107,11 @@ export default function CatalogPage({
           <FilterBar />
 
           <div className="mt-1">
-            <ProductGrid
+            <CatalogProducts
+              category={category}
+              categoryName={categoryName}
+              subCategoryId={subCategoryId}
               products={makeProducts(`catalog-${subCategoryId ?? category}`, 12)}
-              cols={3}
             />
           </div>
         </div>

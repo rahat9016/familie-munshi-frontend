@@ -6,7 +6,8 @@ import {
   IStyleReview,
   ISupplierRequest,
 } from "@/src/types/styleWorkspace";
-import { ARTICLE_IMAGES, SELECTED_SIZES } from "../../../data/mockWorkspaceData";
+import { SELECTED_SIZES } from "../../../data/mockWorkspaceData";
+import { toJpeg } from "../../../utils/pdfImage";
 import { createPdf, decorate, NAVY, ORANGE, storePdf } from "../../../utils/pdfUtils";
 import { shortDate } from "../../../utils/workspaceUtils";
 import { DISCLAIMER } from "./supplierRequestFormData";
@@ -19,28 +20,15 @@ interface TechPackInput {
   sheets: IDataSheetRef[];
   materials: IMaterialCost[];
   reviews: IStyleReview[];
+  /** Pictures of the style (Properties). */
+  pictures: { src: string; label: string }[];
 }
-
-/** Remote image → data URL; null when CORS or network blocks it. */
-const loadImage = async (src: string) => {
-  try {
-    const blob = await (await fetch(src)).blob();
-    return await new Promise<string>((resolve, reject) => {
-      const r = new FileReader();
-      r.onload = () => resolve(r.result as string);
-      r.onerror = reject;
-      r.readAsDataURL(blob);
-    });
-  } catch {
-    return null;
-  }
-};
 
 /**
  * Data package PDF sent to the supplier: cover sheet, samples, then one
  * section per selected data sheet (PDF p.27–28).
  */
-export async function buildTechPackPdf({ articleId, sr, samples, sheets, materials, reviews }: TechPackInput): Promise<IGeneratedPdf> {
+export async function buildTechPackPdf({ articleId, sr, samples, sheets, materials, reviews, pictures }: TechPackInput): Promise<IGeneratedPdf> {
   const { pdf, autoTable } = await createPdf();
   const finalY = () => (pdf as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY;
   const heading = (text: string, y = 16) => {
@@ -109,14 +97,18 @@ export async function buildTechPackPdf({ articleId, sr, samples, sheets, materia
     pdf.text(`Phase: ${sheet.phase || "—"}   State: ${sheet.state}   ${sheet.description}`, 14, 24);
 
     if (sheet.type === "Image Data Sheet") {
-      let x = 14;
-      for (const img of ARTICLE_IMAGES) {
-        const data = await loadImage(img.src);
-        if (data) pdf.addImage(data, "JPEG", x, 30, 58, 58);
-        else pdf.rect(x, 30, 58, 58);
+      for (const [i, img] of pictures.entries()) {
+        const [x, y] = [14 + (i % 3) * 62, 30 + Math.floor((i % 9) / 3) * 74];
+        if (i > 0 && i % 9 === 0) pdf.addPage();
+        const image = await toJpeg(img.src);
+        pdf.rect(x, y, 58, 58);
+        if (image) {
+          const scale = Math.min(58 / image.w, 58 / image.h);
+          const [w, h] = [image.w * scale, image.h * scale];
+          pdf.addImage(image.data, "JPEG", x + (58 - w) / 2, y + (58 - h) / 2, w, h);
+        }
         pdf.setFontSize(7);
-        pdf.text(pdf.splitTextToSize(img.label, 58), x, 93);
-        x += 62;
+        pdf.text(pdf.splitTextToSize(img.label, 58), x, y + 63);
       }
     } else if (sheet.type === "Style BOM") {
       autoTable(pdf, {

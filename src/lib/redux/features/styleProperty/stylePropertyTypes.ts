@@ -1,3 +1,5 @@
+import { IClassificationStep } from "@/src/types/styleProperties";
+
 export interface IStyleProperty {
   code: string;
   styleType: string;
@@ -16,6 +18,10 @@ export interface IStyleProperty {
   autoSmsSr: boolean;
   autoFfpSr: boolean;
   createdAt: string;
+  /** Group → Sub Category the style is made for (its "Article" number). */
+  classification?: IClassificationStep[];
+  /** Style number this one was copied from. */
+  copiedFrom?: string;
 }
 
 export interface IStylePropertyState {

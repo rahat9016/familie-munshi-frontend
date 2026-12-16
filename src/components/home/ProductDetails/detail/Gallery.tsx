@@ -2,20 +2,25 @@
 
 import { X } from "lucide-react";
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { ReactNode, useEffect, useState } from "react";
+import GalleryVideo, { isVideo } from "./GalleryVideo";
 
 interface GalleryProps {
   images: string[];
   alt: string;
+  /** shown in the bottom left corner of the main image */
+  badge?: ReactNode;
 }
 
 /** Vertical thumbnail rail + large main image. */
-export default function Gallery({ images, alt }: GalleryProps) {
+export default function Gallery({ images, alt, badge }: GalleryProps) {
   const [active, setActive] = useState(0);
   const [zoomed, setZoomed] = useState(false);
   const [origin, setOrigin] = useState("50% 50%");
   const [isFullScreen, setIsFullScreen] = useState(false);
   const list = images.length ? images : [""];
+
+  const showsVideo = isVideo(list[active]);
 
   const trackCursor = (e: React.MouseEvent<HTMLDivElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
@@ -50,7 +55,7 @@ export default function Gallery({ images, alt }: GalleryProps) {
               }`}
             >
               <div className="relative h-full w-full overflow-hidden rounded-md bg-light">
-                <Image src={src} alt={`${alt} ${i + 1}`} fill sizes="(max-width: 768px) 80px, 128px" className="object-cover" />
+                {isVideo(src) ? <GalleryVideo src={src} still /> : <Image src={src} alt={`${alt} ${i + 1}`} fill sizes="(max-width: 768px) 80px, 128px" className="object-cover" />}
               </div>
             </button>
           ))}
@@ -58,13 +63,13 @@ export default function Gallery({ images, alt }: GalleryProps) {
 
       {/* Main image — fills the gallery column; zooms toward the cursor on hover */}
       <div
-        className="relative aspect-4/5 md:aspect-3/4 flex-1 cursor-zoom-in overflow-hidden rounded-xl bg-light"
+        className={`relative aspect-4/5 md:aspect-3/4 flex-1 overflow-hidden rounded-xl bg-light ${showsVideo ? "" : "cursor-zoom-in"}`}
         onMouseEnter={() => setZoomed(true)}
         onMouseLeave={() => setZoomed(false)}
         onMouseMove={trackCursor}
-        onClick={() => setIsFullScreen(true)}
+        onClick={() => !showsVideo && setIsFullScreen(true)}
       >
-        <Image
+        {showsVideo ? <GalleryVideo src={list[active]} /> : <Image
           src={list[active]}
           alt={alt}
           fill
@@ -74,7 +79,8 @@ export default function Gallery({ images, alt }: GalleryProps) {
             zoomed ? "scale-200" : "scale-100"
           }`}
           priority
-        />
+        />}
+        {badge && <div className="pointer-events-none absolute bottom-3 left-3">{badge}</div>}
       </div>
 
       {/* Full-screen Modal */}
@@ -100,7 +106,7 @@ export default function Gallery({ images, alt }: GalleryProps) {
                   }`}
                 >
                   <div className="relative h-full w-full overflow-hidden rounded-md bg-light">
-                    <Image src={src} alt={`${alt} ${i + 1}`} fill sizes="128px" className="object-cover" />
+                    {isVideo(src) ? <GalleryVideo src={src} still /> : <Image src={src} alt={`${alt} ${i + 1}`} fill sizes="128px" className="object-cover" />}
                   </div>
                 </button>
               ))}
@@ -108,11 +114,11 @@ export default function Gallery({ images, alt }: GalleryProps) {
 
             {/* Main Image (Modal) */}
             <div className="relative flex-1 w-full bg-transparent flex justify-center">
-              <img
+              {showsVideo ? <GalleryVideo src={list[active]} /> : <img
                 src={list[active]}
                 alt={alt}
                 className="w-full h-auto object-top"
-              />
+              />}
             </div>
           </div>
         </div>

@@ -6,10 +6,11 @@ import InputLabel from "@/src/components/shared/InputLabel";
 import { Button } from "@/src/components/ui/button";
 import { Input } from "@/src/components/ui/input";
 import { useSizeChartStore } from "@/src/components/admin/SizeChart/hooks/useSizeChartStore";
+import { useSupplierList } from "@/src/components/admin/Suppliers/hooks/useSupplierList";
 import ChipMultiField from "@/src/components/admin/StyleWorkspace/shared/ChipMultiField";
 import { toOptions } from "@/src/components/admin/StyleWorkspace/utils/workspaceUtils";
 import { useFormContext } from "react-hook-form";
-import { propertyCollectionTypeOptions, propertySupplierOptions } from "../../Schema/stylePropertySchema";
+import { propertyCollectionTypeOptions } from "../../Schema/stylePropertySchema";
 import { NewFromStyleFormType } from "../Schema";
 import { NewFromStyleFormProps } from "../types";
 import {
@@ -35,6 +36,7 @@ const Row = ({ label, required, children }: { label: string; required?: boolean;
 export default function NewFromStyleForm({ source, onSubmit, onCancel }: NewFromStyleFormProps) {
   const methods = useFormContext<NewFromStyleFormType>();
   const { templates } = useSizeChartStore();
+  const suppliers = useSupplierList();
   return (
     <form onSubmit={methods.handleSubmit(onSubmit)} className="space-y-3">
       <Row label="Templates" required><ControlledSelectField name="template" options={toOptions(COPY_TEMPLATES)} className="bg-light" /></Row>
@@ -53,7 +55,7 @@ export default function NewFromStyleForm({ source, onSubmit, onCancel }: NewFrom
         <ControlledCheckField name="autoSmsSr" label="Auto SMS SR" />
         <ControlledCheckField name="autoFfpSr" label="Auto FFP SR" />
       </div>
-      <Row label="Supplier"><ControlledSelectField name="supplier" options={propertySupplierOptions} className="bg-light" /></Row>
+      <Row label="Supplier"><ControlledSelectField name="supplier" options={toOptions(suppliers.map((s) => s.name))} className="bg-light" /></Row>
       <Row label="Assigned Agents"><ControlledSelectField name="assignedAgent" options={toOptions(AGENTS)} className="bg-light" /></Row>
       <Row label="Revision Behavior"><ControlledSelectField name="revisionBehavior" options={toOptions(REVISION_BEHAVIORS)} className="bg-light" /></Row>
       <CheckListField name="generalData" label="General Data" options={GENERAL_DATA} defaultOpen />

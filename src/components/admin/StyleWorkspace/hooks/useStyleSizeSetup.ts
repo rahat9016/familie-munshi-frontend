@@ -1,28 +1,30 @@
 "use client";
 
 import { useSizeChartStore } from "@/src/components/admin/SizeChart/hooks/useSizeChartStore";
-import { useAppSelector } from "@/src/lib/redux/hooks";
-import { DEFAULT_TEMPLATE_NAME, STYLE_INDEX } from "../data/mockStyleSizeCharts";
+import { useMemo } from "react";
+import { sizesOfRange } from "../Properties/utils/styleSizes";
+import { useStyleProperties } from "./useStyleProperties";
 
-/** Size chart template and size range chosen for a style on its Properties page. */
+/** Size chart template, size range and sizes chosen for a style on its Properties page. */
 export function useStyleSizeSetup(articleId: string) {
   const { templates, ranges } = useSizeChartStore();
-  const property = useAppSelector((s) => s.styleProperty.items[articleId]);
-  const known = STYLE_INDEX.find((s) => s.style === articleId);
+  const { p } = useStyleProperties(articleId);
 
-  const templateName = property ? property.sizeChartTemplate : (known?.templateName ?? DEFAULT_TEMPLATE_NAME);
-  const template = templates.find((t) => t.name === templateName);
+  const template = templates.find((t) => t.name === p.sizeChartTemplate);
   const range =
-    ranges.find((r) => r.id === (template?.sizeRangeId ?? known?.sizeRangeId)) ??
+    ranges.find((r) => r.id === (p.sizeRangeId || template?.sizeRangeId)) ??
     ranges.find((r) => r.name === "Letter Size") ??
     ranges[0];
 
+  const sizes = useMemo(() => p.sizes ?? sizesOfRange(range), [p.sizes, range]);
+
   return {
-    templateName,
+    templateName: p.sizeChartTemplate,
     template,
     range,
-    branch: property ? property.assignedBranchName : "Dhaka, BD01",
-    supplier: property ? property.supplierId : "Square",
+    sizes,
+    branch: p.assignedBranch,
+    supplier: p.supplier,
   };
 }
 

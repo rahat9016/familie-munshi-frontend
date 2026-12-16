@@ -14,6 +14,7 @@ import { updateWorkspace, useWorkspace } from "../../hooks/useWorkspaceStore";
 import CostScenario from "./CostScenario/CostScenario";
 import QuoteFormModal from "./QuoteFormModal";
 import { QuoteFormType, quoteSchema } from "./Schema";
+import { useStylePictures } from "../../hooks/useStylePictures";
 import { GetQuoteColumns } from "./TableColumns/QuoteColumns";
 import { QuoteFormState } from "./types";
 import { toFormValues, toNewQuote, toQuotePatch } from "./utils/costingUtils";
@@ -22,6 +23,7 @@ import { toFormValues, toNewQuote, toQuotePatch } from "./utils/costingUtils";
 export default function CostingPage({ articleId }: { articleId: string }) {
   const { quotes, supplierRequests } = useWorkspace(articleId);
   const [formState, setFormState] = useState<QuoteFormState>({ open: false });
+  const { main } = useStylePictures(articleId);
   const [scenarioId, setScenarioId] = useUrlParam("scenario");
   const [deleting, setDeleting] = useState<ISupplierQuote>();
 
@@ -52,6 +54,7 @@ export default function CostingPage({ articleId }: { articleId: string }) {
   }
 
   const columns = GetQuoteColumns({
+    image: main,
     onScenario: (q) => setScenarioId(q.id),
     onEdit: openForm,
     onApprove: (q) => {

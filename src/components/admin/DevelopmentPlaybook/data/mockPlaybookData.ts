@@ -91,4 +91,10 @@ export const SEED_OTHER_OPTIONS: IOtherOption[] = [
   option("oo-5", "V-Neck", "Neckline", "Style"),
   option("oo-6", "Enzyme Wash", "Finish", "Material"),
   option("oo-7", "Garment Dye", "Finish", "Color Way"),
+  option("oo-8", "EI", "Packing Code", "Style", "Single polybag"),
+  option("oo-9", "FL", "Packing Code", "Style", "Flat packed"),
+  option("oo-10", "HG", "Packing Code", "Style", "Hanging"),
+  option("oo-11", "L", "Transport Mode", "Style", "Truck"),
+  option("oo-12", "S", "Transport Mode", "Style", "Sea"),
+  option("oo-13", "A", "Transport Mode", "Style", "Air"),
 ];

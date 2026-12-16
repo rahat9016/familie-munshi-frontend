@@ -78,8 +78,8 @@ export default function ProductCard({
           />
         </button>
 
-        {/* Virtual trial-room — always visible */}
-        <button
+        {/* Virtual trial-room */}
+        {product.virtualTrial !== false && <button
           type="button"
           onClick={(e) => {
             e.preventDefault();
@@ -108,16 +108,16 @@ export default function ProductCard({
             size={18}
             className={inTrialRoom ? "text-primary" : "text-secondary"}
           />
-        </button>
+        </button>}
 
         {/* Badges */}
         <div className="absolute bottom-3 left-3 flex flex-wrap items-center gap-2 pr-3">
-          
+          {product.sustainable !== false && (
             <span className="flex items-center gap-1 rounded-md bg-green-100 px-2 py-1 text-xs font-bold uppercase text-green-700">
               <Leaf size={14} />
               Sustainable
             </span>
-          
+          )}
           {/* {product.extraLabel && (
             <span className="rounded-md bg-secondary px-2.5 py-1 text-xs font-bold text-white">
               {product.extraLabel}

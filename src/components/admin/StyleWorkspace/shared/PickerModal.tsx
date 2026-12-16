@@ -39,6 +39,8 @@ interface PickerModalProps<T> {
   /** Shows a Back button (wizards). */
   onBack?: () => void;
   wide?: boolean;
+  /** Save also works with nothing ticked (to empty a box). */
+  allowEmpty?: boolean;
   onSave: (selected: T[]) => void;
   onClose: () => void;
 }
@@ -63,6 +65,7 @@ export default function PickerModal<T>({
   extraAction,
   onBack,
   wide = true,
+  allowEmpty = false,
   onSave,
   onClose,
 }: PickerModalProps<T>) {
@@ -202,7 +205,7 @@ export default function PickerModal<T>({
             </Button>
             <Button
               type="button"
-              disabled={selected.length === 0}
+              disabled={!allowEmpty && selected.length === 0}
               onClick={() => onSave(picked())}
               className="bg-primary text-white hover:bg-primary/90"
             >

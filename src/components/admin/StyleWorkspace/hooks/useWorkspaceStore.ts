@@ -18,6 +18,7 @@ import {
   PromoteStatus,
 } from "@/src/types/styleWorkspace";
 import { ICellComment } from "@/src/types/common/cellComment";
+import { IStyleProperties } from "@/src/types/styleProperties";
 import { createLocalStore } from "@/src/utils/createLocalStore";
 import {
   seedInspections,
@@ -48,6 +49,8 @@ export interface IStyleWorkspace {
   sizeCharts: IStyleSizeChart[];
   /** Where the style is in its life (Properties → Promote / Demote). */
   promoteStatus: PromoteStatus;
+  /** What was changed on the Properties page; read it with `useStyleProperties`. */
+  properties: Partial<IStyleProperties>;
   /** Style → Colorways: cell comments per colorway code, then column key. */
   colorwayComments: Record<string, Record<string, ICellComment>>;
   /** Style → Colorways: row order (colorway codes) set by dragging. */
@@ -86,6 +89,7 @@ const seedFor = (articleId: string): IStyleWorkspace => {
       styleSkus: seedSkus(articleId),
       sizeCharts: seedSizeCharts(articleId),
       promoteStatus: "Concept",
+      properties: {},
       colorwayComments: {},
       colorwayOrder: [],
     };
@@ -115,6 +119,15 @@ export function useSizeChartsOfStyles(styles: string[]) {
     resolve(state, style).sizeCharts.map((chart) => ({ style, chart }))
   );
 }
+
+/** Workspaces of `styles`, demo data included. */
+export function useWorkspacesOf(styles: string[]) {
+  const state = store.useStore();
+  return styles.map((style) => ({ style, ws: resolve(state, style) }));
+}
+
+/** Saved data per style (styles nobody opened yet are missing). */
+export const useStoredWorkspaces = () => store.useStore().byArticle;
 
 /** Looks a style document up in the saved state (viewer tab, outside render). */
 export const findStyleDocument = (id: string): IStyleDocument | undefined => {

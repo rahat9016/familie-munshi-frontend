@@ -29,13 +29,13 @@ export default function PropertyCreatedDialog({
         <DialogHeader>
           <DialogTitle className="text-secondary text-xl font-semibold flex items-center gap-2">
             <CheckCircle2 className="size-5 text-emerald-600" />
-            Property Created
+            Style Created
           </DialogTitle>
         </DialogHeader>
 
         <p className="text-sm text-secondary-gary -mt-2">
-          A unique property code has been generated. Click it to view the full
-          details.
+          The next free style number was given to it. Click the number to open the
+          style.
         </p>
 
         <button
@@ -45,7 +45,7 @@ export default function PropertyCreatedDialog({
         >
           <div>
             <p className="text-xs font-medium text-secondary-gary uppercase tracking-wide mb-1">
-              Property Code
+              Style Number
             </p>
             <p className="text-2xl font-bold text-primary tracking-wide">
               {code}

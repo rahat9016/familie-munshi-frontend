@@ -33,9 +33,9 @@ export default function CreateStyleProperty({
       sizeChartTemplate: "",
       deliveryMonth: "",
       collectionType: "",
-      categoryId: "",
+      classification: [],
       supplierId: "",
-      assignedBranchId: "",
+      assignedBranchName: "",
       carryOver: false,
       autoProtoSr: false,
       autoSmsSr: false,
@@ -60,10 +60,10 @@ export default function CreateStyleProperty({
         if (!open) handleClose();
       }}
     >
-      <DialogContent className="bg-white sm:max-w-125">
+      <DialogContent className="max-h-[92vh] overflow-y-auto bg-white sm:max-w-125">
         <DialogHeader>
           <DialogTitle className="text-secondary text-xl font-semibold">
-            New Article
+            New Style
           </DialogTitle>
         </DialogHeader>
 

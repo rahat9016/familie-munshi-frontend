@@ -1,6 +1,6 @@
 "use client";
 
-import { dummyProducts } from "@/src/data/dummyProducts";
+import { useShopProducts } from "@/src/hooks/useShopProducts";
 import { addToCart } from "@/src/lib/redux/features/cart/cartSlice";
 import { selectCanAddToCart } from "@/src/lib/redux/features/permission/permissionSelectors";
 import { toggleTrialRoom } from "@/src/lib/redux/features/trialRoom/trialRoomSlice";
@@ -19,8 +19,9 @@ export default function WishlistPage() {
   const wishlistIds = useAppSelector((state) => state.wishlist.productIds);
   const canAddToCart = useAppSelector(selectCanAddToCart);
 
+  const shopProducts = useShopProducts();
   const wishlistProducts = wishlistIds
-    .map((id) => dummyProducts.find((p) => p.id === id))
+    .map((id) => shopProducts.find((p) => p.id === id))
     .filter(Boolean);
 
   const trialRoomIds = useAppSelector((state) => state.trialRoom.productIds);

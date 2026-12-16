@@ -1,6 +1,8 @@
 // Presentational types for the product details page (props-driven, no
 // fetching/redux) so each piece is reusable + independent.
 
+import { HomeProduct } from "../../common/homeTypes";
+
 export interface DetailColor {
   id: string;
   label: string;
@@ -9,6 +11,10 @@ export interface DetailColor {
   /** gallery images shown when this colour is selected */
   images?: string[];
   href?: string;
+  /** price of this colour when it differs from the product's */
+  price?: number;
+  lastLowest?: number;
+  discountLabel?: string;
 }
 
 export interface DetailSize {
@@ -42,4 +48,14 @@ export interface ProductDetail {
   details: DetailSpec[];
   sizeFit: DetailSpec[];
   articleNumber?: string;
+  /** "Details" answered in the admin; color = highlight of the answer */
+  questions?: { id: string; question: string; answer: string; color: string }[];
+  /** printed on the care label: designed in, address */
+  careLabelPrint?: DetailSpec[];
+  /** "Sustainable" badge on the pictures */
+  sustainable?: boolean;
+  /** virtual trial-room camera; shown unless false */
+  virtualTrial?: boolean;
+  /** the three carousels; demo products when absent */
+  related?: Record<"variations" | "betterTogether" | "recommendations", HomeProduct[]>;
 }

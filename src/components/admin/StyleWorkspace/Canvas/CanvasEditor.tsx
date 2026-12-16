@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "react-toastify";
-import { ARTICLE_IMAGES } from "../data/mockWorkspaceData";
+import { useStylePictures } from "../hooks/useStylePictures";
 import { updateWorkspace, useWorkspace } from "../hooks/useWorkspaceStore";
 import { ArticleRouteParams, articleRoute } from "../utils/workspaceUtils";
 import CanvasWorkspace from "./CanvasWorkspace";
@@ -22,6 +22,7 @@ import { CANVAS_TEMPLATES, newDoc } from "./utils/canvasDoc";
 export default function CanvasEditor({ route, reviewId }: { route: ArticleRouteParams; reviewId: string }) {
   const router = useRouter();
   const { reviews, samples } = useWorkspace(route.articleId);
+  const { pictures } = useStylePictures(route.articleId);
   const review = reviews.find((r) => r.id === reviewId);
   const sample = samples.find((s) => s.id === review?.sampleId);
   const [draft, setDraft] = useState<ICanvasDoc | null>(null);
@@ -104,7 +105,7 @@ export default function CanvasEditor({ route, reviewId }: { route: ArticleRouteP
           fileName={`${route.articleId} ${review.name}`}
           approved={approved}
           finished={review.state === "Final"}
-          itemImages={ARTICLE_IMAGES}
+          itemImages={pictures}
           dataRows={dataRows}
           onSave={save}
           onApprove={approve}

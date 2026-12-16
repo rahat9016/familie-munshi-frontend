@@ -1,4 +1,5 @@
 import ProductDetailView from "@/src/components/home/ProductDetails/detail/ProductDetailView";
+import PublishedProduct from "@/src/components/home/ProductDetails/detail/PublishedProduct";
 import { getProductDetail } from "@/src/components/home/ProductDetails/detail/detailData";
 
 export default async function ProductDetailPage({
@@ -7,7 +8,8 @@ export default async function ProductDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const product = getProductDetail(slug);
+  // Styles launched from the admin (Style → Properties).
+  if (slug.startsWith("style-")) return <PublishedProduct slug={slug} />;
 
-  return <ProductDetailView product={product} />;
+  return <ProductDetailView product={getProductDetail(slug)} />;
 }

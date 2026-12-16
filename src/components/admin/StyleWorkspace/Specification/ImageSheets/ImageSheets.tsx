@@ -5,8 +5,9 @@ import { IImageDataSheet } from "@/src/types/styleWorkspace";
 import { newLocalId, nowIso, patchById } from "@/src/utils/createLocalStore";
 import { CheckCircle2, Copy, Plus, X } from "lucide-react";
 import { toast } from "react-toastify";
-import { ARTICLE_IMAGES } from "../../data/mockWorkspaceData";
+import { useStyleProperties } from "../../hooks/useStyleProperties";
 import { updateWorkspace, useWorkspace } from "../../hooks/useWorkspaceStore";
+import { labeledImages } from "../../Properties/utils/imageSets";
 import SectionCard from "../../shared/SectionCard";
 import StatusPill from "../../shared/StatusPill";
 import { dateTime } from "../../utils/workspaceUtils";
@@ -19,6 +20,7 @@ const USER = "Md Shah Miran Munshi";
 /** Specification → Image (PDF p.33). */
 export default function ImageSheetsPage({ articleId }: { articleId: string }) {
   const { imageSheets } = useWorkspace(articleId);
+  const { p } = useStyleProperties(articleId);
   const [openId, setOpenId] = useUrlParam("sheet");
   const patch = (id: string, p: Partial<IImageDataSheet>) =>
     updateWorkspace(articleId, (ws) => ({ imageSheets: patchById(ws.imageSheets, id, { ...p, modifiedAt: nowIso(), modifiedBy: USER }) }));
@@ -27,13 +29,14 @@ export default function ImageSheetsPage({ articleId }: { articleId: string }) {
   if (open) return <ImageSheetViewer sheet={open} onChange={(images) => patch(open.id, { images })} onBack={() => setOpenId(undefined)} />;
 
   const create = () => {
+    if (!labeledImages(p.imageSets).length) toast.info("No picture has a label yet. Give one with the Label button in Style → Properties.");
     const sheet: IImageDataSheet = {
       id: newLocalId("img"),
       name: `Image Data Sheet ${imageSheets.length + 1}`,
       description: "",
       phase: "Sample",
       state: "DRAFT",
-      images: ARTICLE_IMAGES.map((i) => ({ src: i.src, label: "No Name" })),
+      images: labeledImages(p.imageSets),
       modifiedAt: nowIso(),
       modifiedBy: USER,
     };

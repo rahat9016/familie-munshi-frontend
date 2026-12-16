@@ -8,7 +8,6 @@ import { Input } from "@/src/components/ui/input";
 import { SAMPLE_TYPES } from "@/src/types/styleWorkspace";
 import { Loader2 } from "lucide-react";
 import { useFormContext, useWatch } from "react-hook-form";
-import { SELECTED_SIZES } from "../../data/mockWorkspaceData";
 import ChipMultiField from "../../shared/ChipMultiField";
 import { joinList, toOptions } from "../../utils/workspaceUtils";
 import { SampleFormType } from "../Schema";
@@ -29,6 +28,7 @@ export default function SampleForm({
   isEdit = false,
   articleId,
   colorwayOptions,
+  sizeOptions,
   sizeRangeOptions,
 }: SampleFormProps) {
   const methods = useFormContext<SampleFormType>();
@@ -79,7 +79,7 @@ export default function SampleForm({
         {values.colorsSizesMode !== "Colors only" && (
           <div>
             <InputLabel label="Sizes (selected on Properties)" required className={L} />
-            <ChipMultiField name="sizes" options={SELECTED_SIZES} />
+            <ChipMultiField name="sizes" options={sizeOptions} />
           </div>
         )}
         <div>

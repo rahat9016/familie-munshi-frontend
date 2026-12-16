@@ -22,6 +22,10 @@ export interface HomeProduct {
   href?: string;
   /** product slug — enables the virtual trial-room shortcut when present */
   slug?: string;
+  /** "Sustainable" badge on the image; shown unless false */
+  sustainable?: boolean;
+  /** virtual trial-room camera; shown unless false */
+  virtualTrial?: boolean;
 }
 
 export interface BannerContent {

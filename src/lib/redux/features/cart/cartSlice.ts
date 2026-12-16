@@ -1,7 +1,7 @@
 "use client";
 
 import { ICartItem } from "@/src/types/ecommerce/cart";
-import { createSlice, PayloadAction, createAsyncThunk } from "@reduxjs/toolkit";
+import { createSlice, current, isDraft, PayloadAction, createAsyncThunk } from "@reduxjs/toolkit";
 import { getCartData, saveCartData } from "@/src/lib/indexedDB";
 
 interface CartState {
@@ -27,7 +27,8 @@ export const initCart = createAsyncThunk("cart/init", async () => {
 const persistCart = (state: CartState) => {
   if (typeof window !== "undefined") {
     saveCartData("cartState", {
-      items: state.items,
+      // IndexedDB can't store the draft the reducer works on.
+      items: isDraft(state.items) ? current(state.items) : state.items,
       couponCode: state.couponCode,
       couponDiscount: state.couponDiscount,
     });

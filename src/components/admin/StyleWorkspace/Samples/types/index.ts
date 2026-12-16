@@ -9,6 +9,8 @@ export interface SampleFormProps {
   articleId: string;
   /** Active colorways of the style. */
   colorwayOptions: string[];
+  /** Sizes of the style (Properties). */
+  sizeOptions: string[];
   sizeRangeOptions: string[];
 }
 

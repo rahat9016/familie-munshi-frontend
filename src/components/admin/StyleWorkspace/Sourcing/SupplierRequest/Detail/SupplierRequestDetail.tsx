@@ -20,8 +20,9 @@ import { FormProvider, useForm } from "react-hook-form";
 import { toast } from "react-toastify";
 import { useSizeChartStore } from "../../../../SizeChart/hooks/useSizeChartStore";
 import Thumb from "../../../../SizeChart/shared/Thumb";
-import { ARTICLE_IMAGES } from "../../../data/mockWorkspaceData";
 import { useStyleColorways } from "../../../hooks/useStyleColorways";
+import { useStylePictures } from "../../../hooks/useStylePictures";
+import { useStyleSizeSetup } from "../../../hooks/useStyleSizeSetup";
 import { updateWorkspace, useWorkspace } from "../../../hooks/useWorkspaceStore";
 import SampleFormModal from "../../../Samples/SampleFormModal";
 import { SampleFormType, sampleSchema } from "../../../Samples/Schema";
@@ -61,6 +62,8 @@ const DETAIL_TABS = ["Samples", "Setup"] as const;
 export default function SupplierRequestDetail({ articleId, sr, samples, dataSheets, onChange, onBack }: SupplierRequestDetailProps) {
   const { quotes, reviews } = useWorkspace(articleId);
   const colorwayOptions = useStyleColorways(articleId);
+  const { main, pictures } = useStylePictures(articleId);
+  const { sizes } = useStyleSizeSetup(articleId);
   const { ranges } = useSizeChartStore();
   const [tab, setTab] = useUrlTab("view", DETAIL_TABS);
   const [showPackage, setShowPackage] = useUrlParam("package", ["packageTab"]);
@@ -86,6 +89,7 @@ export default function SupplierRequestDetail({ articleId, sr, samples, dataShee
         sheets,
         materials: quotes[0]?.materials ?? [],
         reviews,
+        pictures,
       });
       onChange({ pdf, ...(issue ? { state: "ISSUED" as const, stateModifiedAt: nowIso() } : {}) });
       toast.success(issue ? "Supplier request issued — PDF created" : "Data package PDF generated");
@@ -262,7 +266,7 @@ export default function SupplierRequestDetail({ articleId, sr, samples, dataShee
                 <tbody>
                   <tr>
                     <td className={`${TD} text-primary`}>{articleId}</td>
-                    <td className={TD}><Thumb src={ARTICLE_IMAGES[0].src} alt="Style" className="size-12" /></td>
+                    <td className={TD}><Thumb src={main} alt="Style" className="size-12" /></td>
                     <td className={TD} />
                     <td className={TD}>T-Shirt</td>
                     <td className={TD}>Men</td>
@@ -330,6 +334,7 @@ export default function SupplierRequestDetail({ articleId, sr, samples, dataShee
           isOpen={sampleOpen}
           articleId={articleId}
           colorwayOptions={colorwayOptions}
+          sizeOptions={sizes}
           sizeRangeOptions={ranges.map((r) => r.name)}
           onCancel={() => setSampleOpen(false)}
           onSubmit={(d, andNew) => {

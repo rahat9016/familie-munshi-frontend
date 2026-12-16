@@ -9,6 +9,18 @@ const STORAGE_KEY = "styleProperties";
 
 const generateCode = () => `ART-${nanoid(6).toUpperCase()}`;
 
+/** New styles get the next free 6-digit number, starting here. */
+const FIRST_STYLE_NUMBER = 214001;
+
+/** Next 6-digit style number after every style created so far. */
+export const nextStyleNumber = (items: Record<string, IStyleProperty>) =>
+  String(
+    Math.max(
+      FIRST_STYLE_NUMBER - 1,
+      ...Object.keys(items).filter((code) => /^\d{6}$/.test(code)).map(Number)
+    ) + 1
+  );
+
 const defaultCategory = mockCategoriesList[0];
 const defaultBranch = mockBranchesList[0];
 
@@ -87,11 +99,10 @@ const stylePropertySlice = createSlice({
         persistItems(state.items);
       },
       prepare: (
-        payload: Omit<IStyleProperty, "code" | "createdAt">
+        payload: Omit<IStyleProperty, "createdAt">
       ) => ({
         payload: {
           ...payload,
-          code: generateCode(),
           createdAt: new Date().toISOString(),
         },
       }),

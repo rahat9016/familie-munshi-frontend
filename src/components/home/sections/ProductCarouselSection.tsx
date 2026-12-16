@@ -1,7 +1,7 @@
-import ProductCarousel from "../common/ProductCarousel";
 import SectionCta from "../common/SectionCta";
 import SectionHeader from "../common/SectionHeader";
 import { HomeProduct } from "../common/homeTypes";
+import PromotedCarousel from "./PromotedCarousel";
 
 interface ProductCarouselSectionProps {
   title: string;
@@ -26,11 +26,7 @@ export default function ProductCarouselSection({
     <section>
       <SectionHeader title={title} subtitle={subtitle} />
       {ctaLabel && <SectionCta label={ctaLabel} href={ctaHref} />}
-      <ProductCarousel
-        products={products}
-        rows={rows}
-        tileWidth="auto-cols-[70%] sm:auto-cols-[45%] lg:auto-cols-[calc((100%-2.25rem)/4)]"
-      />
+      <PromotedCarousel title={title} products={products} rows={rows} />
     </section>
   );
 }

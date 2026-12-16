@@ -57,23 +57,3 @@ export const toFormValues = (source: IArticleItem): NewFromStyleFormType => ({
   styleData: STYLE_DEFAULT,
   dataSheets: SHEETS_DEFAULT,
 });
-
-/** New article row copying what the user ticked from the source. */
-export const toCopiedArticle = (source: IArticleItem, code: string, d: NewFromStyleFormType): IArticleItem => {
-  const keepStyle = d.template !== "Basic data only";
-  return {
-    ...source,
-    style: code,
-    month: d.deliveryMonth,
-    activeColor: d.template === "Without colorways" || !d.generalData.includes("Colorways") ? "" : d.colorways.join(", "),
-    supplier: d.styleData.includes("Supplier") ? d.supplier : "",
-    transportMode: d.styleData.includes("Transport Mode") ? source.transportMode : "",
-    sustainability: d.styleData.includes("Sustainability") ? source.sustainability : "",
-    retailPrice: d.styleData.includes("Rec Retail Price") ? source.retailPrice : "",
-    fabric: keepStyle ? source.fabric : "",
-    fabricDescription: keepStyle ? source.fabricDescription : "",
-    composition: keepStyle ? source.composition : "",
-    promoteStatus: "Concept",
-    exDelivery: "",
-  };
-};

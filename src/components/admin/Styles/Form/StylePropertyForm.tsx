@@ -1,6 +1,7 @@
 import { useSizeChartStore } from "@/src/components/admin/SizeChart/hooks/useSizeChartStore";
-import { mockCategoriesList } from "@/src/components/admin/Categories/data/mockCategoryHierarchy";
-import { mockBranchesList } from "@/src/components/admin/Branches/data/mockBranchData";
+import { useSupplierList } from "@/src/components/admin/Suppliers/hooks/useSupplierList";
+import ControlledPaginatedSelectField from "@/src/components/shared/FromController/ControlledPaginatedSelectField";
+import { IBranch } from "@/src/types/branch";
 import { ControlledCheckField } from "@/src/components/shared/FromController/ControlledCheckField";
 import ControlledSelectField from "@/src/components/shared/FromController/ControlledSelectField";
 import InputLabel from "@/src/components/shared/InputLabel";
@@ -11,19 +12,11 @@ import { monthOptions } from "../Schema/articleSchema";
 import {
   propertyCollectionTypeOptions,
   propertyStyleTypeOptions,
-  propertySupplierOptions,
   StylePropertyFormValues,
 } from "../Schema/stylePropertySchema";
+import StyleClassificationField from "./StyleClassificationField";
 
-const categoryOptions = mockCategoriesList.map((c) => ({
-  label: c.name,
-  value: c.id,
-}));
-
-const branchOptions = mockBranchesList.map((b) => ({
-  label: b.name ?? b.id,
-  value: b.id,
-}));
+const getBranchOption = (b: IBranch) => ({ value: b.name, label: b.name });
 
 export default function StylePropertyForm({
   onSubmit,
@@ -33,6 +26,7 @@ export default function StylePropertyForm({
   onCancel: () => void;
 }) {
   const { templates } = useSizeChartStore();
+  const suppliers = useSupplierList();
   const { handleSubmit } = useFormContext<StylePropertyFormValues>();
 
   return (
@@ -46,6 +40,8 @@ export default function StylePropertyForm({
           className="bg-white shadow-none"
         />
       </div>
+
+      <StyleClassificationField />
 
       <div>
         <InputLabel label="Size Chart Template" className="text-sm font-semibold text-secondary-dark" />
@@ -78,20 +74,10 @@ export default function StylePropertyForm({
       </div>
 
       <div>
-        <InputLabel label="Category" required className="text-sm font-semibold text-secondary-dark" />
-        <ControlledSelectField
-          name="categoryId"
-          options={categoryOptions}
-          placeholder="Select category"
-          className="bg-white shadow-none"
-        />
-      </div>
-
-      <div>
         <InputLabel label="Supplier" className="text-sm font-semibold text-secondary-dark" />
         <ControlledSelectField
           name="supplierId"
-          options={propertySupplierOptions}
+          options={suppliers.map((x) => ({ label: x.name, value: x.name }))}
           placeholder="Select supplier"
           className="bg-white shadow-none"
         />
@@ -99,11 +85,13 @@ export default function StylePropertyForm({
 
       <div>
         <InputLabel label="Assigned Branch" className="text-sm font-semibold text-secondary-dark" />
-        <ControlledSelectField
-          name="assignedBranchId"
-          options={branchOptions}
+        <ControlledPaginatedSelectField<IBranch>
+          name="assignedBranchName"
+          endpoint="/branches"
+          queryKey={["branches"]}
+          params={{ isActive: true }}
+          getOption={getBranchOption}
           placeholder="Select branch"
-          className="bg-white shadow-none"
         />
       </div>
 

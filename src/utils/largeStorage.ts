@@ -184,6 +184,10 @@ export const loadLargeStorage = () => {
   return loading;
 };
 
+/** One saved value for pages without a LargeStorageGate (the website). Read only. */
+export const peekLargeStorage = async (key: string): Promise<string | null> =>
+  (ready ? memory.get(key) : await read(key)) ?? null;
+
 export const isLargeStorageReady = () => ready;
 
 const assertReady = () => {

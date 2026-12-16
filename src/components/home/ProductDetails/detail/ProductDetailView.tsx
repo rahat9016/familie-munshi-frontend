@@ -4,7 +4,7 @@ import { addToCart } from "@/src/lib/redux/features/cart/cartSlice";
 import { toggleTrialRoom } from "@/src/lib/redux/features/trialRoom/trialRoomSlice";
 import { toggleWishlist } from "@/src/lib/redux/features/wishlist/wishlistSlice";
 import { useAppDispatch, useAppSelector } from "@/src/lib/redux/hooks";
-import { Bell, Camera, Heart, ShoppingBag } from "lucide-react";
+import { Bell, Camera, Heart, Leaf, ShoppingBag } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "react-toastify";
@@ -16,6 +16,12 @@ import DeliveryInfo from "./DeliveryInfo";
 import Gallery from "./Gallery";
 import SizeSelect from "./SizeSelect";
 import { ProductDetail } from "./detailTypes";
+
+const CAROUSELS = [
+  { key: "variations", title: "Variations of this style", subtitle: "Explore similar colors and designs", demo: "variations" },
+  { key: "betterTogether", title: "Better together", subtitle: "Complete your look with perfect pairings", demo: "better-together" },
+  { key: "recommendations", title: "Recommendations", subtitle: "Handpicked selections just for you", demo: "recommendations" },
+] as const;
 
 const fmt = (n: number) => `€${n.toFixed(2)}`;
 
@@ -31,12 +37,15 @@ export default function ProductDetailView({ product }: { product: ProductDetail 
   const [size, setSize] = useState<string | null>(null);
   const [sizeError, setSizeError] = useState(false);
 
-  const discounted = !!product.lastLowest && product.lastLowest > product.price;
-
   // Gallery images follow the selected colour (fallback to the product set).
   const selected = product.colors.find((c) => c.id === activeColor);
   const galleryImages =
     selected?.images && selected.images.length ? selected.images : product.images;
+
+  // A colour can have its own sale price.
+  const { price, lastLowest, discountLabel } = selected?.price !== undefined ? { ...selected, price: selected.price } : product;
+  const discounted = !!lastLowest && lastLowest > price;
+  const hasTrial = product.virtualTrial !== false;
 
   const handleAddToBag = () => {
     if (product.sizes.length && !size) {
@@ -54,9 +63,9 @@ export default function ProductDetailView({ product }: { product: ProductDetail 
         productId: product.id,
         name: product.title,
         slug: product.slug,
-        image: galleryImages[0] ?? product.images[0],
-        price: product.price,
-        compareAtPrice: product.lastLowest,
+        image: selected?.image || galleryImages[0] || product.images[0],
+        price,
+        compareAtPrice: lastLowest,
         quantity: 1,
         stock: product.inStock ? 99 : 0,
         variantName: selected?.label,
@@ -72,7 +81,18 @@ export default function ProductDetailView({ product }: { product: ProductDetail 
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
         {/* Gallery — 65% width on desktop; swaps with the selected colour */}
         <div className="w-full lg:w-[65%] lg:shrink-0">
-          <Gallery key={activeColor} images={galleryImages} alt={product.title} />
+          <Gallery
+            key={activeColor}
+            images={galleryImages}
+            alt={product.title}
+            badge={
+              product.sustainable && (
+                <span className="flex items-center gap-1 rounded-md bg-green-100 px-2 py-1 text-xs font-bold uppercase text-green-700">
+                  <Leaf size={14} /> Sustainable
+                </span>
+              )
+            }
+          />
         </div>
 
         {/* Info — fills the remaining ~35% after the gallery */}
@@ -93,16 +113,16 @@ export default function ProductDetailView({ product }: { product: ProductDetail 
           <div className="mt-3">
             <div className="flex items-baseline gap-2">
               <span className={`text-2xl font-bold ${discounted ? "text-primary" : "text-secondary"}`}>
-                {fmt(product.price)}
+                {fmt(price)}
               </span>
               <span className="text-xs text-gray-500">VAT included</span>
             </div>
             {discounted && (
               <p className="mt-0.5 text-xs text-gray-500">
                 Last lowest price:{" "}
-                <span className="line-through">{fmt(product.lastLowest!)}</span>{" "}
-                {product.discountLabel && (
-                  <span className="font-semibold text-primary">{product.discountLabel}</span>
+                <span className="line-through">{fmt(lastLowest!)}</span>{" "}
+                {discountLabel && (
+                  <span className="font-semibold text-primary">{discountLabel}</span>
                 )}
               </p>
             )}
@@ -111,7 +131,7 @@ export default function ProductDetailView({ product }: { product: ProductDetail 
           {/* Colour */}
           <div className="mt-5">
             <p className="mb-2 text-sm text-gray-600">
-              Colour: <span className="font-semibold text-secondary">{product.colourName}</span>
+              Colour: <span className="font-semibold text-secondary">{selected?.label || product.colourName}</span>
             </p>
             <ColorSwatches colors={product.colors} activeId={activeColor} onSelect={setActiveColor} />
           </div>
@@ -143,7 +163,8 @@ export default function ProductDetailView({ product }: { product: ProductDetail 
                 />
               </div>
 
-              {/* Recommended size */}
+              {/* Recommended size, measured with the camera */}
+              {hasTrial && <>
               <div className="flex-1 min-w-0">
                 <p className="mb-1.5 text-sm text-gray-600 truncate">Recommended Size</p>
                 <input
@@ -181,6 +202,7 @@ export default function ProductDetailView({ product }: { product: ProductDetail 
               >
                 <Camera size={20} className={inTrialRoom ? "text-primary" : ""} />
               </button>
+              </>}
             </div>
           )}
 
@@ -225,15 +247,36 @@ export default function ProductDetailView({ product }: { product: ProductDetail 
             </Accordion>
             <Accordion title="Details" defaultOpen>
               <SpecList items={product.details} />
+              {!!product.questions?.length && (
+                <dl className="space-y-2">
+                  {product.questions.map((q) => (
+                    <div key={q.id} className="text-sm">
+                      <dt className="font-semibold text-secondary">{q.question}</dt>
+                      <dd style={{ background: q.color || undefined }} className={`whitespace-pre-line text-gray-600 ${q.color ? "rounded px-2 py-1" : ""}`}>
+                        {q.answer}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
               {product.articleNumber && (
                 <p className="mt-2 text-sm text-gray-600">
                   <span className="font-semibold text-secondary">Article number:</span> {product.articleNumber}
                 </p>
               )}
             </Accordion>
-            <Accordion title="Size & fit">
-              <SpecList items={product.sizeFit} />
-            </Accordion>
+            {product.sizeFit.length > 0 && (
+              <Accordion title="Size & fit">
+                <SpecList items={product.sizeFit} />
+              </Accordion>
+            )}
+            {!!product.careLabelPrint?.length && (
+              <Accordion title="Printed on the care label">
+                <div className="whitespace-pre-line">
+                  <SpecList items={product.careLabelPrint} />
+                </div>
+              </Accordion>
+            )}
           </div>
 
           <p className="mt-4 text-xs text-gray-400">⚐ Report a legal concern</p>
@@ -241,38 +284,21 @@ export default function ProductDetailView({ product }: { product: ProductDetail 
       </div>
 
       <div className="mt-14 flex flex-col gap-12">
-        {/* 1. Variations of this style */}
-        <ProductCarousel
-          title="Variations of this style"
-          subtitle="Explore similar colors and designs"
-          ctaLabel="View all"
-          ctaHref="/categories"
-          products={makeProducts(`variations-${product.id}`, 12)}
-          tileWidth="auto-cols-[70%] sm:auto-cols-[45%] lg:auto-cols-[calc((100%-2.25rem)/4)]"
-          compact
-        />
-
-        {/* 2. Better together */}
-        <ProductCarousel
-          title="Better together"
-          subtitle="Complete your look with perfect pairings"
-          ctaLabel="View all"
-          ctaHref="/categories"
-          products={makeProducts(`better-together-${product.id}`, 12)}
-          tileWidth="auto-cols-[70%] sm:auto-cols-[45%] lg:auto-cols-[calc((100%-2.25rem)/4)]"
-          compact
-        />
-
-        {/* 3. Recommendations */}
-        <ProductCarousel
-          title="Recommendations"
-          subtitle="Handpicked selections just for you"
-          ctaLabel="View all"
-          ctaHref="/categories"
-          products={makeProducts(`recommendations-${product.id}`, 12)}
-          tileWidth="auto-cols-[70%] sm:auto-cols-[45%] lg:auto-cols-[calc((100%-2.25rem)/4)]"
-          compact
-        />
+        {CAROUSELS.map(({ key, title, subtitle, demo }) => {
+          const products = product.related ? product.related[key] : makeProducts(`${demo}-${product.id}`, 12);
+          return products.length ? (
+            <ProductCarousel
+              key={key}
+              title={title}
+              subtitle={subtitle}
+              ctaLabel="View all"
+              ctaHref="/categories"
+              products={products}
+              tileWidth="auto-cols-[70%] sm:auto-cols-[45%] lg:auto-cols-[calc((100%-2.25rem)/4)]"
+              compact
+            />
+          ) : null;
+        })}
       </div>
     </div>
   );

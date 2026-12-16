@@ -21,7 +21,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "react-toastify";
 import { BOM_TEMPLATES, OTHER_STYLE_BOMS } from "../../data/mockSpecificationData";
-import { ARTICLE_IMAGES } from "../../data/mockWorkspaceData";
+import { useStylePictures } from "../../hooks/useStylePictures";
 import { updateWorkspace, useWorkspace } from "../../hooks/useWorkspaceStore";
 import PickerModal from "../../shared/PickerModal";
 import SectionCard from "../../shared/SectionCard";
@@ -34,6 +34,7 @@ import { moveIds, newBom, withComment } from "./utils/bomUtils";
 /** Specification → BOM list (PDF p.34, review 10.12.26). */
 export default function BomsPage({ articleId }: { articleId: string }) {
   const { boms } = useWorkspace(articleId);
+  const { main } = useStylePictures(articleId);
   const { labels } = useCareLabelStore();
   // The open BOM and its tab live in the URL, so a refresh stays on the same page.
   const router = useRouter();
@@ -80,7 +81,7 @@ export default function BomsPage({ articleId }: { articleId: string }) {
   };
 
   const allColumns = GetBomColumns({
-    imageSrc: ARTICLE_IMAGES[0].src,
+    imageSrc: main,
     careLabels: labels,
     onOpen: (b) => setOpenId(b.id),
     onPatch: (b, p) => patch(b.id, p),

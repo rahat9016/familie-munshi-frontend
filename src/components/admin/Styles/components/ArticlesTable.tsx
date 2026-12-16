@@ -1,7 +1,8 @@
 "use client";
 
-import { mockCategoriesList } from "@/src/components/admin/Categories/data/mockCategoryHierarchy";
-import { mockBranchesList } from "@/src/components/admin/Branches/data/mockBranchData";
+import { resolveProperties } from "@/src/components/admin/StyleWorkspace/hooks/useStyleProperties";
+import { useStyleRouteNames } from "@/src/components/admin/StyleWorkspace/hooks/useStyleRouteNames";
+import { getWorkspace, updateWorkspace, useStoredWorkspaces } from "@/src/components/admin/StyleWorkspace/hooks/useWorkspaceStore";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -21,54 +22,27 @@ import {
 import { Input } from "@/src/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/src/components/ui/popover";
 import { cn } from "@/src/lib/utils";
-import { useAppDispatch } from "@/src/lib/redux/hooks";
-import { createProperty } from "@/src/lib/redux/features/styleProperty/stylePropertySlice";
+import { useAppDispatch, useAppSelector } from "@/src/lib/redux/hooks";
+import { createProperty, nextStyleNumber } from "@/src/lib/redux/features/styleProperty/stylePropertySlice";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import NewFromStyle from "../NewFromStyle/NewFromStyle";
 import { NewFromStyleFormType } from "../NewFromStyle/Schema";
-import { toCopiedArticle } from "../NewFromStyle/utils/newFromStyleData";
 import { Check, ChevronDown, ChevronRight, ChevronsUpDown, Plus, Search, Shirt } from "lucide-react";
 import { IArticleItem, mockArticlesListGrouped } from "../data/mockStyleData";
 import CreateStyleProperty from "../Form/CreateStyleProperty";
 import PropertyCreatedDialog from "../Form/PropertyCreatedDialog";
 import { StylePropertyFormValues } from "../Schema/stylePropertySchema";
+import { toArticleRow, toCopiedProperties } from "../utils/articleRows";
 import { toast } from "react-toastify";
-
-const categoryLookup = new Map(mockCategoriesList.map((c) => [c.id, c.name]));
-const branchLookup = new Map(mockBranchesList.map((b) => [b.id, b.name ?? b.id]));
 
 interface ArticlesTableProps {
   seasonId: string;
   departmentId: string;
   categoryId: string;
 }
-
-const seasonNames: Record<string, string> = {
-  "0000-dummy": "0000 Dummy",
-  "786-summer": "786 NOOS/Summer",
-  "786-winter": "786 NOOS/Winter",
-  "2027-main": "2027 Main Collection",
-  "2028-main": "2028 Main Collection",
-};
-
-const deptNames: Record<string, string> = {
-  women: "Women",
-  men: "Men",
-  kids: "Kids",
-  home: "Home",
-  specials: "Specials",
-  gifts: "Gifts",
-};
-
-const catNames: Record<string, string> = {
-  "t-shirts": "T-Shirt",
-  shirts: "Shirts",
-  blouses: "Blouses",
-  sweatshirts: "Sweatshirts",
-};
 
 const promoteStatusStyles: Record<string, string> = {
   Concept: "bg-blue-100 text-blue-800",
@@ -181,16 +155,15 @@ export default function ArticlesTable({
   departmentId,
   categoryId,
 }: ArticlesTableProps) {
-  const seasonName = seasonNames[seasonId] || "2027 Main Collection";
-  const deptName = deptNames[departmentId] || "Men";
-  const categoryName = catNames[categoryId] || "T-Shirt";
+  const { seasonName, deptName, categoryName } = useStyleRouteNames({ seasonId, departmentId, categoryId });
 
   const dispatch = useAppDispatch();
   const router = useRouter();
 
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [copyMode, setCopyMode] = useState<"new" | "move-from" | "move-to" | null>(null);
-  const [articles, setArticles] = useState<IArticleItem[]>(initialArticles);
+  const [demoArticles, setDemoArticles] = useState<IArticleItem[]>(initialArticles);
+  const [movedOut, setMovedOut] = useState<string[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [createdCode, setCreatedCode] = useState<string | null>(null);
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
@@ -199,6 +172,24 @@ export default function ArticlesTable({
   const [columnFilters, setColumnFilters] = useState<
     Partial<Record<keyof IArticleItem, string[]>>
   >({});
+
+  const created = useAppSelector((state) => state.styleProperty.items);
+  const stored = useStoredWorkspaces();
+
+  /** Demo styles plus the ones created here, with their current Properties values. */
+  const articles = useMemo(() => {
+    const own = Object.values(created).filter(
+      (c) =>
+        c.seasonId === seasonId &&
+        c.departmentId === departmentId &&
+        c.categoryId === categoryId &&
+        !demoArticles.some((a) => a.style === c.code)
+    );
+    return [
+      ...demoArticles.map((a) => toArticleRow(a, created[a.style], stored[a.style])),
+      ...own.map((c) => toArticleRow(undefined, c, stored[c.code])),
+    ].filter((a): a is IArticleItem => !!a && !movedOut.includes(a.style));
+  }, [created, stored, demoArticles, movedOut, seasonId, departmentId, categoryId]);
 
   const setColumnFilter = (key: keyof IArticleItem, value: string[]) => {
     setColumnFilters((prev) => ({ ...prev, [key]: value }));
@@ -273,85 +264,61 @@ export default function ArticlesTable({
   };
 
   const handleCopyFromStyle = (source: IArticleItem, values: NewFromStyleFormType) => {
-    const action = dispatch(
+    const code = nextStyleNumber(created);
+    const from = resolveProperties(source.style, getWorkspace(source.style), created[source.style]);
+    dispatch(
       createProperty({
+        code,
         styleType: "Apparel",
+        classification: from.classification,
+        copiedFrom: source.style,
         sizeChartTemplate: values.sizeChartTemplate ?? "",
         deliveryMonth: values.deliveryMonth,
         collectionType: values.collectionType,
-        categoryId: source.categoryId ?? categoryId,
+        categoryId,
         categoryName,
         seasonId,
         departmentId,
         supplierId: values.supplier ?? "",
         assignedBranchId: "",
-        assignedBranchName: source.assignedBranch,
+        assignedBranchName: from.assignedBranch,
         carryOver: !!values.carryOver,
         autoProtoSr: !!values.autoProtoSr,
         autoSmsSr: !!values.autoSmsSr,
         autoFfpSr: !!values.autoFfpSr,
       })
     );
-    const code = action.payload.code;
-    setArticles((prev) => [...prev, toCopiedArticle(source, code, values)]);
+    updateWorkspace(code, () => ({ properties: toCopiedProperties(from, values) }));
     setCreatedCode(code);
-    toast.success(`Article ${code} created from style ${source.style}`);
+    toast.success(`Style ${code} created from style ${source.style}`);
   };
 
   const handleCreateArticle = (values: StylePropertyFormValues) => {
-    const selectedCategoryName = categoryLookup.get(values.categoryId) ?? "";
-    const selectedBranchName =
-      branchLookup.get(values.assignedBranchId ?? "") ?? "";
-
-    const action = dispatch(
+    const code = nextStyleNumber(created);
+    dispatch(
       createProperty({
+        code,
         styleType: values.styleType,
-        sizeChartTemplate: values.sizeChartTemplate ?? "",
+        classification: values.classification,
+        sizeChartTemplate: values.sizeChartTemplate,
         deliveryMonth: values.deliveryMonth,
         collectionType: values.collectionType,
-        categoryId: values.categoryId,
-        categoryName: selectedCategoryName,
+        categoryId,
+        categoryName,
         seasonId,
         departmentId,
-        supplierId: values.supplierId ?? "",
-        assignedBranchId: values.assignedBranchId ?? "",
-        assignedBranchName: selectedBranchName,
-        carryOver: !!values.carryOver,
-        autoProtoSr: !!values.autoProtoSr,
-        autoSmsSr: !!values.autoSmsSr,
-        autoFfpSr: !!values.autoFfpSr,
+        supplierId: values.supplierId,
+        assignedBranchId: "",
+        assignedBranchName: values.assignedBranchName,
+        carryOver: values.carryOver,
+        autoProtoSr: values.autoProtoSr,
+        autoSmsSr: values.autoSmsSr,
+        autoFfpSr: values.autoFfpSr,
       })
     );
-    const code = action.payload.code;
-
-    const newArticle: IArticleItem = {
-      style: code,
-      fit: "",
-      image:
-        "https://images.unsplash.com/photo-1521572267360-ee0c2909d518?auto=format&fit=crop&w=200&q=80",
-      month: values.deliveryMonth,
-      retailPrice: "",
-      fob: "",
-      activeColor: "",
-      sizeRange: "",
-      fabric: "",
-      fabricDescription: "",
-      composition: "",
-      promoteStatus: "Concept",
-      assignedBranch: selectedBranchName,
-      packingCode: "",
-      transportMode: "",
-      supplier: values.supplierId ?? "",
-      exDelivery: "",
-      sustainability: "",
-      seasonId,
-      categoryId: values.categoryId,
-    };
-
-    setArticles((prev) => [...prev, newArticle]);
     setIsModalOpen(false);
     setCreatedCode(code);
-    toast.success(`Property ${code} created`);
+    toast.success(`Style ${code} created`);
   };
 
   const handleViewCreatedProperty = () => {
@@ -559,12 +526,16 @@ export default function ArticlesTable({
                         <td className={`${columnClass} text-secondary-dark`}>{item.fit}</td>
                         <td className={columnClass}>
                           <div data-cell-image className="relative w-8 h-8 rounded-md border border-light-dark overflow-hidden bg-light">
-                            <Image
-                              src={item.image}
-                              alt={`Style ${item.style}`}
-                              fill
-                              className="object-cover"
-                            />
+                            {item.image ? (
+                              <Image
+                                src={item.image}
+                                alt={`Style ${item.style}`}
+                                fill
+                                className="object-cover"
+                              />
+                            ) : (
+                              <Shirt aria-label="No picture yet" className="m-2 size-4 text-secondary-gary/50" />
+                            )}
                           </div>
                         </td>
                         <td className={`${columnClass} text-secondary-dark`}>{item.month}</td>
@@ -614,11 +585,11 @@ export default function ArticlesTable({
         seasonName={seasonName}
         onCreate={handleCopyFromStyle}
         onMoveIn={(items) => {
-          setArticles((prev) => [...prev, ...items.map((i) => ({ ...i, seasonId, categoryId }))]);
+          setDemoArticles((prev) => [...prev, ...items.map((i) => ({ ...i, seasonId, categoryId }))]);
           toast.success(`${items.length} article(s) moved into ${seasonName}`);
         }}
         onMoveOut={(items, target) => {
-          setArticles((prev) => prev.filter((a) => !items.some((i) => i.style === a.style)));
+          setMovedOut((prev) => [...prev, ...items.map((i) => i.style)]);
           toast.success(`${items.length} article(s) moved to ${target}`);
         }}
         onClose={() => setCopyMode(null)}

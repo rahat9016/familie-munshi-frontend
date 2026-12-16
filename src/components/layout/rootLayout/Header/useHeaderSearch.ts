@@ -1,7 +1,7 @@
 "use client";
 
-import { dummyProducts } from "@/src/data/dummyProducts";
 import { useDebounce } from "@/src/hooks/useDebounce";
+import { useShopProducts } from "@/src/hooks/useShopProducts";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -17,18 +17,20 @@ export function useHeaderSearch() {
   // Derive isSearching from query mismatch — no setState in effect needed
   const isSearching = searchQuery.length >= 2 && searchQuery !== debouncedQuery;
 
+  const shopProducts = useShopProducts();
   const searchResults = useMemo(() => {
     if (debouncedQuery.length < 2) return [];
     const q = debouncedQuery.toLowerCase();
-    return dummyProducts
+    return shopProducts
       .filter(
         (p) =>
           p.name.toLowerCase().includes(q) ||
           p.category.name.toLowerCase().includes(q) ||
+          p.sku.toLowerCase().includes(q) ||
           p.brand?.name.toLowerCase().includes(q)
       )
       .slice(0, 10);
-  }, [debouncedQuery]);
+  }, [debouncedQuery, shopProducts]);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {

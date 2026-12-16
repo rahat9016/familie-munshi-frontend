@@ -17,7 +17,8 @@ import Link from "next/link";
 import { useCallback, useRef, useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import { toast } from "react-toastify";
-import { ACTIVE_COLORWAYS, SELECTED_SIZES } from "../data/mockWorkspaceData";
+import { ACTIVE_COLORWAYS } from "../data/mockWorkspaceData";
+import { useStyleSizeSetup } from "../hooks/useStyleSizeSetup";
 import { updateWorkspace, useWorkspace } from "../hooks/useWorkspaceStore";
 import { moveIds, withComment } from "../Specification/Bom/utils/bomUtils";
 import { ArticleRouteParams, articleRoute, colorwayRoute } from "../utils/workspaceUtils";
@@ -70,6 +71,7 @@ export default function SkusPage({ route }: { route: ArticleRouteParams }) {
   const active = [...new Set(styleColorways.filter(([, c]) => c.active).map(([, c]) => c.colorway))];
   // Until the style has its own colorways, use the demo ones (as Samples / Inspections do).
   const colorways = styleColorways.length ? active : ACTIVE_COLORWAYS;
+  const { sizes } = useStyleSizeSetup(articleId);
   const existing = skus.map(cellKey);
 
   const patch = (id: string, p: Partial<IStyleSku>) =>
@@ -93,7 +95,7 @@ export default function SkusPage({ route }: { route: ArticleRouteParams }) {
   };
 
   const onCreate = (data: SkuCreateFormType, andNew: boolean) => {
-    if (!create(selectedPairs(data, colorways, SELECTED_SIZES))) return;
+    if (!create(selectedPairs(data, colorways, sizes))) return;
     createMethods.reset(emptyCreateForm());
     if (!andNew) setCreating(false);
   };
@@ -201,7 +203,7 @@ export default function SkusPage({ route }: { route: ArticleRouteParams }) {
             <Button
               variant="outline"
               disabled={!colorways.length}
-              onClick={() => create(allPairs(colorways, SELECTED_SIZES))}
+              onClick={() => create(allPairs(colorways, sizes))}
               title="Create a SKU for every active colorway and size"
               className="h-11 gap-1.5"
             >
@@ -261,7 +263,7 @@ export default function SkusPage({ route }: { route: ArticleRouteParams }) {
         <SkuCreateModal
           isOpen={creating}
           colorways={colorways}
-          sizes={SELECTED_SIZES}
+          sizes={sizes}
           existing={existing}
           onSubmit={onCreate}
           onCancel={() => setCreating(false)}
@@ -273,7 +275,7 @@ export default function SkusPage({ route }: { route: ArticleRouteParams }) {
           isOpen={!!editing}
           articleId={articleId}
           colorways={colorways}
-          sizes={SELECTED_SIZES}
+          sizes={sizes}
           onSubmit={onUpdate}
           onCancel={() => setEditing(undefined)}
         />

@@ -10,21 +10,20 @@ export const propertyCollectionTypeOptions = [
   { label: "NOOS", value: "NOOS" },
 ];
 
-export const propertySupplierOptions = [
-  { label: "Square", value: "Square" },
-  { label: "Epyllion Group", value: "Epyllion Group" },
-  { label: "Fakir Fashion", value: "Fakir Fashion" },
-  { label: "Beximco", value: "Beximco" },
-];
+/** The five steps that make up a style's "Article" number, e.g. 1.5.1.1.1. */
+export const CLASSIFICATION_LEVELS = ["Group", "Parent Category", "Segment", "Category", "Sub Category"] as const;
 
 export const stylePropertySchema = Yup.object({
   styleType: Yup.string().required("Style type is required"),
+  classification: Yup.array()
+    .of(Yup.object({ id: Yup.string().required(), name: Yup.string().required(), position: Yup.number().required() }))
+    .length(CLASSIFICATION_LEVELS.length, "Pick all five categories")
+    .required(),
   sizeChartTemplate: Yup.string().default(""),
   deliveryMonth: Yup.string().required("Delivery month is required"),
   collectionType: Yup.string().required("Collection type is required"),
-  categoryId: Yup.string().required("Category is required"),
   supplierId: Yup.string().default(""),
-  assignedBranchId: Yup.string().default(""),
+  assignedBranchName: Yup.string().default(""),
   carryOver: Yup.boolean().default(false),
   autoProtoSr: Yup.boolean().default(false),
   autoSmsSr: Yup.boolean().default(false),

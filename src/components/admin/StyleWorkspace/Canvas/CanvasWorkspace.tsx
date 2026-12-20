@@ -9,11 +9,13 @@ import {
   PAPER_SIZES,
 } from "@/src/types/styleWorkspace";
 import { newLocalId } from "@/src/utils/createLocalStore";
+import { BoxSelect, ClipboardPaste, Copy, CopyPlus, Scissors, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "react-toastify";
 import { addCanvasUpload, removeCanvasUpload, useCanvasUploads } from "../hooks/useWorkspaceStore";
 import { dateTime } from "../utils/workspaceUtils";
 import CanvasAssetsPanel from "./CanvasAssetsPanel";
+import CanvasContextMenu from "./CanvasContextMenu";
 import CanvasFormatPanel from "./CanvasFormatPanel";
 import CanvasPage from "./CanvasPage";
 import CanvasPagesRail from "./CanvasPagesRail";
@@ -23,7 +25,17 @@ import CanvasNotes from "./Notes/CanvasNotes";
 import { useCanvasHistory } from "./hooks/useCanvasHistory";
 import { useCanvasLayout } from "./hooks/useCanvasLayout";
 import { useFitZoom } from "./hooks/useFitZoom";
-import { AlignMode, ArrangeMode, CanvasHeader, CanvasTool, CanvasZoom, DrawStyle, ElementsUpdater } from "./types";
+import {
+  AlignMode,
+  ArrangeMode,
+  CanvasHeader,
+  CanvasMenuItem,
+  CanvasTool,
+  CanvasZoom,
+  DrawStyle,
+  ElementsUpdater,
+} from "./types";
+import { CanvasClip, copyToClip, placeClip, readClip } from "./utils/canvasClipboard";
 import { HEADER_H, bounds, makeElement, newPage, toCanvasUpload } from "./utils/canvasDoc";
 import { visualBox } from "./utils/geometry";
 import { cropPatch, hugPatch, imageRatio, keepsRatio, ratioCrop, FULL_CROP } from "./utils/imageCrop";
@@ -41,6 +53,8 @@ interface CanvasWorkspaceProps {
   itemImages: { src: string; label: string }[];
   dataRows: { label: string; value: string }[];
   onSave: (doc: ICanvasDoc, finish: boolean) => void;
+  /** Leaving with unsaved work (back arrow, other page, closing the tab) keeps it. */
+  onAutoSave: (doc: ICanvasDoc) => void;
   onApprove: (doc: ICanvasDoc) => void;
   onBackToDraft: () => void;
   onCancel: () => void;
@@ -57,14 +71,15 @@ export default function CanvasWorkspace({
   itemImages,
   dataRows,
   onSave,
+  onAutoSave,
   onApprove,
   onBackToDraft,
   onCancel,
 }: CanvasWorkspaceProps) {
   const history = useCanvasHistory(initialDoc);
   const { doc, set, preview, replace, commit, undo, redo } = history;
+  const { hasUnsaved, latest, markSaved } = history;
   const uploads = useCanvasUploads();
-  const pasteRef = useRef<(files: File[]) => void>(() => {});
 
   const [pageIndex, setPageIndex] = useState(0);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -72,6 +87,7 @@ export default function CanvasWorkspace({
   const [croppingId, setCroppingId] = useState<string | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [finished, setFinished] = useState(initialFinished);
   const readOnly = approved || finished;
   const layout = useCanvasLayout();
@@ -122,6 +138,48 @@ export default function CanvasWorkspace({
     }, "set");
     setSelectedIds(copies.map((c) => c.id));
   }, [selectedIds, updateElements]);
+
+  const selectAll = () => {
+    setSelectedIds(page.elements.map((e) => e.id));
+    setTool("select");
+  };
+
+  // ── Clipboard: Ctrl+C / X / V — onto this page, another page or another canvas ──
+  const pasteClip = (clip: CanvasClip) => {
+    const copies = placeClip(clip, page.elements);
+    updateElements((els) => [...els, ...copies], "set");
+    setSelectedIds(copies.map((c) => c.id));
+    setTool("select");
+  };
+
+  /** Menu Copy / Cut: goes through a real copy event, so Ctrl+V and other tabs see it too. */
+  const copyFromMenu = (cut: boolean) => {
+    let copied = false;
+    try {
+      copied = document.execCommand("copy");
+    } catch {
+      // Unsupported here — the in-memory copy below still serves Paste.
+    }
+    if (!copied) copyToClip(selected);
+    if (cut) deleteSelected();
+  };
+
+  /** Menu Paste: canvas elements first, else a picture on the system clipboard. */
+  const pasteFromMenu = async () => {
+    const clip = readClip();
+    if (clip) return pasteClip(clip);
+    try {
+      const files: File[] = [];
+      for (const item of await navigator.clipboard.read()) {
+        const type = item.types.find((t) => t.startsWith("image/"));
+        if (type) files.push(new File([await item.getType(type)], "pasted-image", { type }));
+      }
+      if (files.length) return void insertFiles(files);
+    } catch {
+      // No permission to read the clipboard — Ctrl+V still works.
+    }
+    toast.info("Nothing to paste here — copy something first, or press Ctrl+V.");
+  };
 
   const align = (mode: AlignMode) => {
     const target = selected.length > 1 ? bounds(selected) : { x: 0, y: HEADER_H, w: paper.w, h: paper.h - HEADER_H };
@@ -341,6 +399,28 @@ export default function CanvasWorkspace({
     setSelectedIds([]);
   };
 
+  // Latest handlers for the keyboard and clipboard listeners below.
+  const clipboardRef = useRef<{
+    selected: ICanvasElement[];
+    copy: (data: DataTransfer | null, cut: boolean) => void;
+    paste: (clip: CanvasClip) => void;
+    files: (files: File[]) => void;
+  } | null>(null);
+  const selectAllRef = useRef(selectAll);
+  useEffect(() => {
+    selectAllRef.current = selectAll;
+    clipboardRef.current = {
+      selected,
+      copy: (data, cut) => {
+        copyToClip(selected, data);
+        if (cut) deleteSelected();
+      },
+      paste: pasteClip,
+      // Pictures copied from elsewhere (Snip tool, browser, …).
+      files: (files) => void insertFiles(files),
+    };
+  });
+
   // Keyboard shortcuts (ignored while typing).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -357,6 +437,9 @@ export default function CanvasWorkspace({
       } else if (mod && e.key.toLowerCase() === "d") {
         e.preventDefault();
         duplicateSelected();
+      } else if (mod && e.key.toLowerCase() === "a") {
+        e.preventDefault();
+        selectAllRef.current();
       } else if (e.key === "Delete" || e.key === "Backspace") {
         e.preventDefault();
         deleteSelected();
@@ -377,23 +460,47 @@ export default function CanvasWorkspace({
     return () => window.removeEventListener("keydown", onKey);
   }, [readOnly, editingId, selectedIds, undo, redo, deleteSelected, duplicateSelected, updateElements]);
 
-  // Ctrl+V: pictures copied from elsewhere (Snip tool, browser, …).
-  useEffect(() => {
-    pasteRef.current = (files) => void insertFiles(files);
-  });
   useEffect(() => {
     if (readOnly) return;
-    const onPaste = (e: ClipboardEvent) => {
+    // Typing, editing text, or real text selected on the page: leave the clipboard to the browser.
+    const busyElsewhere = (e: ClipboardEvent) => {
       const t = e.target as HTMLElement;
-      if (t.isContentEditable || ["INPUT", "TEXTAREA"].includes(t.tagName)) return;
+      return (
+        !!editingId ||
+        t.isContentEditable ||
+        ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName) ||
+        !!window.getSelection()?.toString()
+      );
+    };
+    const onCopy = (e: ClipboardEvent) => {
+      const handlers = clipboardRef.current;
+      if (!handlers || busyElsewhere(e) || !handlers.selected.length) return;
+      e.preventDefault();
+      handlers.copy(e.clipboardData, e.type === "cut");
+    };
+    const onPaste = (e: ClipboardEvent) => {
+      const handlers = clipboardRef.current;
+      if (!handlers || busyElsewhere(e)) return;
+      const clip = readClip(e.clipboardData);
+      if (clip) {
+        e.preventDefault();
+        handlers.paste(clip);
+        return;
+      }
       const files = Array.from(e.clipboardData?.files ?? []).filter((f) => f.type.startsWith("image/"));
       if (!files.length) return;
       e.preventDefault();
-      pasteRef.current(files);
+      handlers.files(files);
     };
-    window.addEventListener("paste", onPaste);
-    return () => window.removeEventListener("paste", onPaste);
-  }, [readOnly]);
+    document.addEventListener("copy", onCopy);
+    document.addEventListener("cut", onCopy);
+    document.addEventListener("paste", onPaste);
+    return () => {
+      document.removeEventListener("copy", onCopy);
+      document.removeEventListener("cut", onCopy);
+      document.removeEventListener("paste", onPaste);
+    };
+  }, [readOnly, editingId]);
 
   useEffect(() => {
     const onChange = () => setFullscreen(!!document.fullscreenElement);
@@ -401,13 +508,30 @@ export default function CanvasWorkspace({
     return () => document.removeEventListener("fullscreenchange", onChange);
   }, []);
 
-  // Warn before leaving with unsaved changes.
+  // Leaving keeps the work: the back arrow, any other page, or closing the tab.
+  const onAutoSaveRef = useRef(onAutoSave);
+  const discarded = useRef(false);
   useEffect(() => {
-    if (!history.dirty) return;
-    const onLeave = (e: BeforeUnloadEvent) => e.preventDefault();
+    onAutoSaveRef.current = onAutoSave;
+  });
+  useEffect(() => {
+    const flags = discarded;
+    const autoSave = () => {
+      if (flags.current || !hasUnsaved()) return false;
+      onAutoSaveRef.current(latest());
+      markSaved();
+      return true;
+    };
+    // Still ask before closing the tab, so the browser has time to store it.
+    const onLeave = (e: BeforeUnloadEvent) => {
+      if (autoSave()) e.preventDefault();
+    };
     window.addEventListener("beforeunload", onLeave);
-    return () => window.removeEventListener("beforeunload", onLeave);
-  }, [history.dirty]);
+    return () => {
+      window.removeEventListener("beforeunload", onLeave);
+      autoSave();
+    };
+  }, [hasUnsaved, latest, markSaved]);
 
   /** Back to looking only: nothing selected, no tool in hand. */
   const stopEditing = () => {
@@ -471,6 +595,17 @@ export default function CanvasWorkspace({
     }
   };
 
+  const closeMenu = useCallback(() => setMenu(null), []);
+  const hasSelection = selected.length > 0;
+  const menuItems: CanvasMenuItem[] = [
+    { key: "cut", label: "Cut", icon: Scissors, shortcut: "Ctrl+X", disabled: !hasSelection, onSelect: () => copyFromMenu(true) },
+    { key: "copy", label: "Copy", icon: Copy, shortcut: "Ctrl+C", disabled: !hasSelection, onSelect: () => copyFromMenu(false) },
+    { key: "paste", label: "Paste", icon: ClipboardPaste, shortcut: "Ctrl+V", onSelect: () => void pasteFromMenu() },
+    { key: "duplicate", label: "Duplicate", icon: CopyPlus, shortcut: "Ctrl+D", disabled: !hasSelection, onSelect: duplicateSelected },
+    { key: "delete", label: "Delete", icon: Trash2, shortcut: "Del", disabled: !hasSelection, danger: true, onSelect: deleteSelected },
+    { key: "all", label: "Select all", icon: BoxSelect, shortcut: "Ctrl+A", disabled: !page.elements.length, onSelect: selectAll },
+  ];
+
   const hasNotes = page.notes.length > 0;
   const notesPane = readOnly ? "viewNotes" : "notes";
 
@@ -504,7 +639,10 @@ export default function CanvasWorkspace({
         onSave={() => save(false)}
         onSaveFinish={() => save(true)}
         onCancel={() => {
-          if (!history.dirty || window.confirm("Discard unsaved canvas changes?")) onCancel();
+          if (hasUnsaved() && !window.confirm("Discard unsaved canvas changes?")) return;
+          // Cancel throws the changes away — no auto-save on the way out.
+          discarded.current = true;
+          onCancel();
         }}
         approved={approved}
         finished={finished}
@@ -558,6 +696,7 @@ export default function CanvasWorkspace({
                 commit={commit}
                 onDropImage={(src, x, y) => insertImage(src, x, y)}
                 onDropFiles={(files, x, y) => void insertFiles(Array.from(files), x, y)}
+                onContextMenu={setMenu}
               />
             </div>
           </div>
@@ -581,6 +720,10 @@ export default function CanvasWorkspace({
             onCommit={commit}
           />
         </div>
+
+        {menu && !readOnly && (
+          <CanvasContextMenu at={menu} items={menuItems} onClose={closeMenu} />
+        )}
 
         {/* Right panel */}
         {!readOnly && (

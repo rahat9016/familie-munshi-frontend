@@ -159,7 +159,7 @@ export default function CanvasFormatPanel({
   return (
     <div className="px-3 text-xs">
       <p className="pt-3 text-[11px] text-secondary-gary">
-        {selected.length} selected · Shift+click to add more
+        {selected.length} selected · Shift/Ctrl+click or drag a box to add more
       </p>
       {isImage && (
         <Group title="Image options">

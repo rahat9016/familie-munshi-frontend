@@ -13,6 +13,8 @@ type Updater = ICanvasDoc | ((d: ICanvasDoc) => ICanvasDoc);
 export function useCanvasHistory(initial: ICanvasDoc) {
   const [doc, setDoc] = useState(initial);
   const current = useRef(initial);
+  /** The document as last saved; anything else is unsaved work. */
+  const saved = useRef(initial);
   const past = useRef<ICanvasDoc[]>([]);
   const future = useRef<ICanvasDoc[]>([]);
   const gestureStart = useRef<ICanvasDoc | null>(null);
@@ -53,7 +55,22 @@ export function useCanvasHistory(initial: ICanvasDoc) {
   }, []);
 
   /** Changes the document without an undo step or unsaved mark. */
-  const replace = useCallback((next: (d: ICanvasDoc) => ICanvasDoc) => apply(next(current.current)), []);
+  const replace = useCallback((next: (d: ICanvasDoc) => ICanvasDoc) => {
+    const wasSaved = current.current === saved.current;
+    apply(next(current.current));
+    if (wasSaved) saved.current = current.current;
+  }, []);
+
+  const markSaved = useCallback(() => {
+    saved.current = current.current;
+    setDirty(false);
+  }, []);
+
+  /** Unsaved work — also a live edit not committed yet (text being typed). */
+  const hasUnsaved = useCallback(() => current.current !== saved.current, []);
+
+  /** The latest document, for callbacks that outlive a render (leaving the page). */
+  const latest = useCallback(() => current.current, []);
 
   const commit = useCallback(() => {
     const start = gestureStart.current;
@@ -97,6 +114,8 @@ export function useCanvasHistory(initial: ICanvasDoc) {
     canUndo: counts.undo > 0,
     canRedo: counts.redo > 0,
     dirty,
-    markSaved: () => setDirty(false),
+    markSaved,
+    hasUnsaved,
+    latest,
   };
 }

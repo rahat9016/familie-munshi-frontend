@@ -25,7 +25,6 @@ export default function CanvasEditor({ route, reviewId }: { route: ArticleRouteP
   const { pictures } = useStylePictures(route.articleId);
   const review = reviews.find((r) => r.id === reviewId);
   const sample = samples.find((s) => s.id === review?.sampleId);
-  const [draft, setDraft] = useState<ICanvasDoc | null>(null);
   const [pickTemplate, setPickTemplate] = useState(false);
   const back = articleRoute(route, "Samples");
 
@@ -41,7 +40,21 @@ export default function CanvasEditor({ route, reviewId }: { route: ArticleRouteP
     );
   }
 
-  const doc = draft ?? review.canvas;
+  const doc = review.canvas;
+
+  /** A new canvas is stored right away, so leaving never loses it. */
+  const start = (canvas: ICanvasDoc) =>
+    updateWorkspace(route.articleId, (ws) => ({
+      reviews: patchById(ws.reviews, review.id, { canvas, state: "Draft" }),
+    }));
+
+  /** Left with unsaved work (back arrow, other page, tab closed): keep it as a draft. */
+  const autoSave = (next: ICanvasDoc) => {
+    updateWorkspace(route.articleId, (ws) => ({
+      reviews: patchById(ws.reviews, review.id, { canvas: { ...next, updatedAt: nowIso() }, state: "Draft" }),
+    }));
+    toast.success(`"${review.name}" saved automatically`);
+  };
 
   const save = (next: ICanvasDoc, finish: boolean) => {
     const canvas = { ...next, updatedAt: nowIso() };
@@ -108,6 +121,7 @@ export default function CanvasEditor({ route, reviewId }: { route: ArticleRouteP
           itemImages={pictures}
           dataRows={dataRows}
           onSave={save}
+          onAutoSave={autoSave}
           onApprove={approve}
           onBackToDraft={backToDraft}
           onCancel={() => router.push(back)}
@@ -117,7 +131,7 @@ export default function CanvasEditor({ route, reviewId }: { route: ArticleRouteP
           <h2 className="text-2xl font-bold text-secondary">Get Started with Canvas</h2>
           <p className="text-sm text-secondary-gary">You can add images, sketch, annotate and add notes</p>
           <div className="mt-3 flex gap-2">
-            <Button type="button" onClick={() => setDraft(newDoc())} className="bg-sky-600 text-white hover:bg-sky-700">
+            <Button type="button" onClick={() => start(newDoc())} className="bg-sky-600 text-white hover:bg-sky-700">
               Create a new Canvas
             </Button>
             <Button type="button" variant="outline" onClick={() => setPickTemplate(true)}>
@@ -138,7 +152,7 @@ export default function CanvasEditor({ route, reviewId }: { route: ArticleRouteP
                 key={t.id}
                 type="button"
                 onClick={() => {
-                  setDraft(newDoc(t.build("A4"), "A4"));
+                  start(newDoc(t.build("A4"), "A4"));
                   setPickTemplate(false);
                 }}
                 className="rounded-lg border border-light-dark p-3 text-left hover:border-sky-500 hover:bg-sky-50"

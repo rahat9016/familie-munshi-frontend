@@ -10,10 +10,12 @@ interface RearrangeMenuProps {
   labels: Record<string, string>;
   onChange: (order: string[]) => void;
   onReset: () => void;
+  /** Extra classes for the trigger button, e.g. a compact toolbar. */
+  className?: string;
 }
 
 /** Toolbar "Re-arrange": drag column names up/down to reorder the whole table. */
-export default function RearrangeMenu({ order, labels, onChange, onReset }: RearrangeMenuProps) {
+export default function RearrangeMenu({ order, labels, onChange, onReset, className }: RearrangeMenuProps) {
   const [dragKey, setDragKey] = useState<string>();
   const [overKey, setOverKey] = useState<string>();
 
@@ -38,7 +40,10 @@ export default function RearrangeMenu({ order, labels, onChange, onReset }: Rear
       <PopoverTrigger asChild>
         <button
           type="button"
-          className="flex h-11 items-center gap-6 rounded-md border border-light-dark bg-white px-3 text-sm text-secondary-gary hover:border-primary"
+          className={cn(
+            "flex h-11 items-center gap-6 rounded-md border border-light-dark bg-white px-3 text-sm text-secondary-gary hover:border-primary",
+            className
+          )}
         >
           <span>
             Re-arrange: <span className="text-secondary-dark">Columns</span>

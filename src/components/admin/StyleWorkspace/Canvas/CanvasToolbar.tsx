@@ -128,7 +128,7 @@ export default function CanvasToolbar(p: CanvasToolbarProps) {
         <Trash2 className="size-4" />
       </ToolBtn>
       <Sep />
-      <ToolBtn title="Select (V)" active={p.tool === "select"} onClick={() => p.onTool("select")}>
+      <ToolBtn title="Select (V) — drag a box or Shift/Ctrl+click to pick several; right-click for Copy / Paste" active={p.tool === "select"} onClick={() => p.onTool("select")}>
         <MousePointer2 className="size-4" />
       </ToolBtn>
       <ToolBtn title="Line (L)" active={p.tool === "line"} onClick={() => p.onTool("line")}>

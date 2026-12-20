@@ -7,7 +7,17 @@ import CanvasCropOverlay from "./CanvasCropOverlay";
 import CanvasSelection, { RESIZE_HANDLES, rotateSide } from "./CanvasSelection";
 import { CanvasHeader, CanvasPageProps } from "./types";
 import { HEADER_H, makeElement } from "./utils/canvasDoc";
-import { FramePoint, MIN_SIZE as MIN, angleTo, centerOf, framePosition, isLine, resizeElement, snapAngle } from "./utils/geometry";
+import {
+  FramePoint,
+  MIN_SIZE as MIN,
+  angleTo,
+  centerOf,
+  framePosition,
+  isLine,
+  resizeElement,
+  snapAngle,
+  visualBox,
+} from "./utils/geometry";
 import { keepsRatio } from "./utils/imageCrop";
 import { safeLink } from "./utils/textLayout";
 
@@ -16,7 +26,15 @@ type Gesture =
   | { type: "resize"; handle: FramePoint; el: ICanvasElement; grab: { x: number; y: number } }
   | { type: "rotate"; el: ICanvasElement; from: number }
   | { type: "draw"; id: string; sx: number; sy: number; kind: CanvasElementKind }
-  | { type: "pen"; id: string; pts: number[] };
+  | { type: "pen"; id: string; pts: number[] }
+  /** Drag on empty space: select everything inside the box (`base` = kept selection). */
+  | { type: "band"; sx: number; sy: number; base: string[] }
+  /** Right button on an element: the menu opens on release. */
+  | { type: "menu" };
+
+type Box = { x: number; y: number; w: number; h: number };
+
+const inside = (a: Box, b: Box) => a.x >= b.x && a.y >= b.y && a.x + a.w <= b.x + b.w && a.y + a.h <= b.y + b.h;
 
 const rotated = (el: ICanvasElement) => {
   const c = centerOf(el);
@@ -63,10 +81,13 @@ export default function CanvasPage({
   commit,
   onDropImage,
   onDropFiles,
+  onContextMenu,
 }: CanvasPageProps) {
   const svgRef = useRef<SVGSVGElement>(null);
   const gesture = useRef<Gesture | null>(null);
   const [turning, setTurning] = useState<{ side?: FramePoint }>();
+  const [band, setBand] = useState<Box | null>(null);
+  const unit = 100 / zoom;
 
   const pt = (e: { clientX: number; clientY: number }) => {
     const svg = svgRef.current!;
@@ -79,13 +100,31 @@ export default function CanvasPage({
   const patch = (id: string, p: Partial<ICanvasElement>) =>
     updateElements((els) => els.map((el) => (el.id === id ? { ...el, ...p } : el)), "preview");
 
+  /** Shift, Ctrl or Cmd adds to / removes from the selection. */
+  const startBand = (p: { x: number; y: number }, keep: boolean) => {
+    if (!keep) onSelect([]);
+    gesture.current = { type: "band", sx: p.x, sy: p.y, base: keep ? selectedIds : [] };
+  };
+
   const onPointerDown = (e: PointerEvent<SVGSVGElement>) => {
-    if (e.button !== 0 || editingId || readOnly) return;
+    // Left button edits; right button selects and opens the menu.
+    if ((e.button !== 0 && e.button !== 2) || editingId || readOnly) return;
     const target = e.target as Element;
     const handle = target.closest("[data-handle]")?.getAttribute("data-handle");
     const elId = target.closest("[data-el]")?.getAttribute("data-el") ?? null;
     const p = pt(e);
+    const toggle = e.shiftKey || e.ctrlKey || e.metaKey;
     svgRef.current?.setPointerCapture(e.pointerId);
+
+    if (e.button === 2) {
+      // A right-click inside the selection keeps it, so the menu acts on all of it.
+      if (!elId) startBand(p, toggle);
+      else {
+        if (!selectedIds.includes(elId)) onSelect(toggle ? [...selectedIds, elId] : [elId]);
+        gesture.current = { type: "menu" };
+      }
+      return;
+    }
 
     const only = selectedIds.length === 1 ? page.elements.find((x) => x.id === selectedIds[0]) : undefined;
     if (only && target.closest("[data-rotate]")) {
@@ -102,10 +141,10 @@ export default function CanvasPage({
 
     if (tool === "select") {
       if (!elId) {
-        onSelect([]);
+        startBand(p, toggle);
         return;
       }
-      const ids = e.shiftKey
+      const ids = toggle
         ? selectedIds.includes(elId)
           ? selectedIds.filter((i) => i !== elId)
           : [...selectedIds, elId]
@@ -147,10 +186,15 @@ export default function CanvasPage({
 
   const onPointerMove = (e: PointerEvent<SVGSVGElement>) => {
     const g = gesture.current;
-    if (!g) return;
+    if (!g || g.type === "menu") return;
     const p = pt(e);
 
-    if (g.type === "move") {
+    if (g.type === "band") {
+      const box = { x: Math.min(g.sx, p.x), y: Math.min(g.sy, p.y), w: Math.abs(p.x - g.sx), h: Math.abs(p.y - g.sy) };
+      setBand(box);
+      const hits = page.elements.filter((el) => inside(visualBox(el), box)).map((el) => el.id);
+      onSelect([...new Set([...g.base, ...hits])]);
+    } else if (g.type === "move") {
       const dx = p.x - g.sx;
       const dy = p.y - g.sy;
       updateElements(
@@ -193,11 +237,14 @@ export default function CanvasPage({
     }
   };
 
-  const onPointerUp = () => {
+  const onPointerUp = (e: PointerEvent<SVGSVGElement>) => {
     const g = gesture.current;
     gesture.current = null;
     setTurning(undefined);
+    setBand(null);
     if (!g) return;
+    if (e.button === 2 && e.type === "pointerup") onContextMenu({ x: e.clientX, y: e.clientY });
+    if (g.type === "band" || g.type === "menu") return;
     if (g.type === "draw") {
       // A plain click drops a default-sized shape.
       updateElements(
@@ -228,6 +275,10 @@ export default function CanvasPage({
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
+      // Our own menu opens on release instead (see onPointerUp).
+      onContextMenu={(e) => {
+        if (!readOnly) e.preventDefault();
+      }}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
@@ -290,6 +341,20 @@ export default function CanvasPage({
             turning={turning}
           />
         ))}
+
+      {band && (
+        <rect
+          x={band.x}
+          y={band.y}
+          width={band.w}
+          height={band.h}
+          fill="rgba(14, 165, 233, 0.08)"
+          stroke="#0EA5E9"
+          strokeWidth={unit}
+          strokeDasharray={`${4 * unit} ${3 * unit}`}
+          pointerEvents="none"
+        />
+      )}
 
       {cropping && (
         <CanvasCropOverlay

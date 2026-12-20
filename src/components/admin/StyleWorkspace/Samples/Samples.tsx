@@ -167,16 +167,17 @@ export default function SamplesPage({ route }: { route: ArticleRouteParams }) {
     <div>
       {/* clip, not hidden: hidden would trap the sticky scroll arrows */}
       <section className="overflow-clip rounded-lg border border-light-dark bg-white">
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-light-dark px-4 py-3">
-          <h2 className="text-base font-semibold text-secondary">Samples</h2>
-          <div className="flex flex-wrap items-center gap-3">
-            <label className="flex h-11 w-72 max-w-full items-center gap-2 rounded-md border border-light-dark px-3">
-              <Search className="size-4 text-secondary-gary" />
+        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-light-dark px-3 py-1.5">
+          <h2 className="text-sm font-semibold text-secondary">Samples</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="flex h-8 w-44 max-w-full items-center gap-1.5 rounded-md border border-light-dark px-2">
+              <Search className="size-3.5 shrink-0 text-secondary-gary" />
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search sample, type, colorway…"
-                className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none"
+                placeholder="Search samples…"
+                aria-label="Search sample, type, colorway"
+                className="h-full min-w-0 flex-1 bg-transparent text-xs outline-none"
               />
             </label>
             <RearrangeMenu
@@ -184,12 +185,13 @@ export default function SamplesPage({ route }: { route: ArticleRouteParams }) {
               labels={Object.fromEntries(movable.map((c) => [c.key, c.header]))}
               onChange={layout.setOrder}
               onReset={layout.reset}
+              className="h-8 gap-2 px-2 text-xs"
             />
             <Button
               onClick={() => openForm()}
-              className="h-11 gap-1.5 bg-primary text-white hover:bg-primary/90"
+              className="h-8! gap-1 bg-primary px-2.5 text-xs text-white hover:bg-primary/90"
             >
-              <Plus className="size-4" /> New Sample
+              <Plus className="size-3.5" /> New Sample
             </Button>
           </div>
         </header>

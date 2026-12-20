@@ -1,3 +1,4 @@
+import { LucideIcon } from "lucide-react";
 import {
   CanvasShapeKind,
   ICanvasElement,
@@ -49,6 +50,25 @@ export interface CanvasPageProps {
   onDropImage: (src: string, x: number, y: number) => void;
   /** Picture files dragged in from the computer. */
   onDropFiles: (files: FileList, x: number, y: number) => void;
+  /** Right mouse button released: open the menu there (screen position). */
+  onContextMenu: (at: { x: number; y: number }) => void;
+}
+
+export interface CanvasMenuItem {
+  key: string;
+  label: string;
+  icon: LucideIcon;
+  shortcut?: string;
+  disabled?: boolean;
+  danger?: boolean;
+  onSelect: () => void;
+}
+
+export interface CanvasContextMenuProps {
+  /** Screen position (clientX / clientY). */
+  at: { x: number; y: number };
+  items: CanvasMenuItem[];
+  onClose: () => void;
 }
 
 export interface CanvasToolbarProps {

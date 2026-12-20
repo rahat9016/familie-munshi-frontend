@@ -1,4 +1,5 @@
 import { ICellComment } from "../common/cellComment";
+import { CURRENCY_NAMES } from "../common/currency";
 import { IStoredFile } from "../document";
 
 /**
@@ -11,13 +12,29 @@ export type SupplierState = (typeof SUPPLIER_STATES)[number];
 
 export const BUSINESS_PARTNER_TYPES = ["Vendor", "Manufacturer", "Agent", "Trader"] as const;
 export const PAYMENT_TERMS = ["LC at sight", "LC 30 days", "LC 60 days", "LC 90 days", "TT advance", "TT 30 days", "Open account"] as const;
-export const CURRENCIES = ["US Dollar", "Euro", "Bangladeshi Taka", "Chinese Yuan", "Indian Rupee", "Pakistani Rupee", "Turkish Lira"] as const;
+/** Every world currency by name (review 20.12.2026). */
+export const CURRENCIES = CURRENCY_NAMES;
+
+/** Factory bank details ("Account Information" box, review 20.12.2026). */
+export interface ISupplierAccount {
+  accountHolder: string;
+  accountNumber: string;
+  bankNumber: string;
+  bankName: string;
+  iban: string;
+  swift: string;
+  /** When the box was last saved — a saved box shows light green. */
+  savedAt?: string;
+  savedBy?: string;
+}
 
 export interface ISupplierDocument {
   id: string;
   file: IStoredFile;
   addedAt: string;
   addedBy: string;
+  /** Per-cell comments in the Document grid, keyed by column. */
+  cellComments?: Record<string, ICellComment>;
 }
 
 export interface ISupplier {
@@ -51,6 +68,7 @@ export interface ISupplier {
   leadTime: string;
   initialMoq: string;
   reorderMoq: string;
+  accountInfo?: ISupplierAccount;
   documents: ISupplierDocument[];
   cellComments: Record<string, ICellComment>;
   createdAt: string;

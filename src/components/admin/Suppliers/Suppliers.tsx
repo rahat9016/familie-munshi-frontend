@@ -1,5 +1,7 @@
 "use client";
 
+import RearrangeMenu from "@/src/components/admin/Materials/MaterialGrid/RearrangeMenu";
+import { useColumnOrder } from "@/src/components/admin/shared/CommentGrid/useColumnOrder";
 import CommentGrid, { CommentGridColumn } from "@/src/components/admin/shared/CommentGrid/CommentGrid";
 import { commentText } from "@/src/components/shared/CellComment/commentColors";
 import CommentModal from "@/src/components/shared/CellComment/CommentModal";
@@ -77,11 +79,15 @@ export default function SuppliersPage() {
     supplierActions.reorder([...rest.slice(0, at), ...moving, ...rest.slice(at)].map((s) => s.id));
   };
 
-  const columns = GetSupplierColumns({
+  const allColumns = GetSupplierColumns({
     onView: (s) => router.push(supplierRoute(s.id)),
     onEdit: openForm,
     onDelete: setDeleting,
   });
+  // "Action" always stays last; every other column can be moved.
+  const movable = allColumns.filter((c) => c.key !== "actions");
+  const layout = useColumnOrder("suppliers", movable.map((c) => c.key));
+  const columns = [...layout.order, "actions"].flatMap((k) => allColumns.filter((c) => c.key === k));
 
   return (
     <div className="space-y-3">
@@ -103,15 +109,24 @@ export default function SuppliersPage() {
               className="h-full flex-1 bg-transparent text-sm outline-none placeholder:text-[#BDBDBD]"
             />
           </label>
-          <span className="hidden text-xs text-secondary-gary sm:block">
-            {rows.length} of {suppliers.length} factories
-          </span>
+          <div className="flex items-center gap-3">
+            <span className="hidden text-xs text-secondary-gary sm:block">
+              {rows.length} of {suppliers.length} factories
+            </span>
+            <RearrangeMenu
+              order={layout.order}
+              labels={Object.fromEntries(movable.map((c) => [c.key, c.header]))}
+              onChange={layout.setOrder}
+              onReset={layout.reset}
+            />
+          </div>
         </div>
         <CommentGrid
           columns={columns}
           rows={rows}
           emptyMessage="No factories found"
           onMove={search ? undefined : move}
+          onColumnMove={layout.move}
           onEditComment={(row, column) => setCommenting({ row, column })}
           onResetComment={(row, column) => supplierActions.setComment(row.id, column.key, null)}
         />

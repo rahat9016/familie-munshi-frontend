@@ -2,6 +2,7 @@ import { CommentGridColumn } from "@/src/components/admin/shared/CommentGrid/Com
 import RowActionsMenu from "@/src/components/shared/RowActionsMenu/RowActionsMenu";
 import { cn } from "@/src/lib/utils";
 import { ISupplier } from "@/src/types/supplier";
+import { formatDateTime } from "@/src/utils/formatDateTime";
 import { Check, Eye, Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { STATE_TONE, supplierRoute } from "../utils/supplierFormData";
@@ -76,6 +77,13 @@ export const GetSupplierColumns = ({ onView, onEdit, onDelete }: SupplierRowActi
   num("initialMoq", "Initial MOQ"),
   num("reorderMoq", "Re-Order MOQ"),
   text("portOfOrigin", "Port of Origin"),
+  {
+    key: "modified",
+    header: "Modified",
+    minWidth: "min-w-40",
+    filterValue: (s) => formatDateTime(s.modifiedAt),
+    render: (s) => <span className="text-secondary-gary">{formatDateTime(s.modifiedAt)}</span>,
+  },
   {
     key: "actions",
     header: "Action",

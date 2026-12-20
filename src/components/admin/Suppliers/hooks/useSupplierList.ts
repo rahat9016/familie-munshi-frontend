@@ -3,6 +3,7 @@
 import { ICellComment } from "@/src/types/common/cellComment";
 import { ISupplier, ISupplierDocument } from "@/src/types/supplier";
 import { createLocalStore, newLocalId, nowIso, patchById } from "@/src/utils/createLocalStore";
+import { moveIds, withComment } from "../../StyleWorkspace/Specification/Bom/utils/bomUtils";
 import { SEED_SUPPLIERS } from "../data/mockSuppliers";
 
 /**
@@ -47,6 +48,7 @@ export const supplierActions = {
       ...data,
       id: newLocalId("sup"),
       code: nextCode(store.getState().suppliers),
+      accountInfo: undefined,
       documents: [],
       cellComments: {},
       createdAt: nowIso(),
@@ -77,6 +79,35 @@ export const supplierActions = {
   addDocument: (id: string, doc: ISupplierDocument) =>
     store.setState((s) => ({
       suppliers: s.suppliers.map((x) => (x.id === id ? { ...x, documents: [...x.documents, doc] } : x)),
+    })),
+  renameDocument: (id: string, docId: string, name: string) =>
+    store.setState((s) => ({
+      suppliers: s.suppliers.map((x) =>
+        x.id === id
+          ? {
+              ...x,
+              documents: x.documents.map((d) => (d.id === docId ? { ...d, file: { ...d.file, name } } : d)),
+            }
+          : x
+      ),
+    })),
+  /** Drag & drop: move documents `ids` before / after `targetId`. */
+  moveDocuments: (id: string, ids: string[], targetId: string, after: boolean) =>
+    store.setState((s) => ({
+      suppliers: s.suppliers.map((x) => (x.id === id ? { ...x, documents: moveIds(x.documents, ids, targetId, after) } : x)),
+    })),
+  setDocumentComment: (id: string, docId: string, key: string, comment: ICellComment | null) =>
+    store.setState((s) => ({
+      suppliers: s.suppliers.map((x) =>
+        x.id === id
+          ? {
+              ...x,
+              documents: x.documents.map((d) =>
+                d.id === docId ? { ...d, cellComments: withComment(d.cellComments, key, comment) } : d
+              ),
+            }
+          : x
+      ),
     })),
   removeDocument: (id: string, docId: string) =>
     store.setState((s) => ({

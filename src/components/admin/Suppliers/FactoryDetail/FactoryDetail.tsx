@@ -14,16 +14,19 @@ import {
 import { format } from "date-fns";
 import { ArrowLeft, SearchX } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useUrlTab } from "@/src/hooks/useUrlParam";
 import { supplierActions, useSupplierList } from "../hooks/useSupplierList";
 import { STATE_TONE, SUPPLIER_ROUTE } from "../utils/supplierFormData";
-import FactoryDocuments from "./FactoryDocuments";
+import AccountInfo from "./AccountInfo/AccountInfo";
+import FactoryDocuments from "./Documents/FactoryDocuments";
 
 type TextField = {
   [K in keyof ISupplier]-?: ISupplier[K] extends string ? K : never;
 }[keyof ISupplier];
 type FlagField = "hasPlmAccess" | "isAgent" | "isSupplier" | "compliant";
 type Row = DetailRow<TextField, FlagField>;
+
+const FACTORY_TABS = ["Properties", "Document"] as const;
 
 const PRODUCT_TYPES = ["Fabric", "Garment", "Yarn", "Denim", "Trims", "Accessories", "Labelling", "Packing", "Interlining", "Footwear"];
 
@@ -41,7 +44,8 @@ export default function FactoryDetail({ supplierId }: { supplierId: string }) {
   const supplier = suppliers.find((s) => s.id === supplierId);
   const { firstName, lastName } = useAppSelector((s) => s.auth.userInformation);
   const me = [firstName, lastName].filter(Boolean).join(" ") || "Super Admin";
-  const [tab, setTab] = useState<"Properties" | "Document">("Properties");
+  // In the URL so the document reader's Back returns to the Document tab.
+  const [tab, setTab] = useUrlTab("tab", FACTORY_TABS);
 
   if (!supplier) {
     return (
@@ -115,7 +119,7 @@ export default function FactoryDetail({ supplierId }: { supplierId: string }) {
       </div>
 
       <div className="flex gap-4 border-b border-light-dark">
-        {(["Properties", "Document"] as const).map((t) => (
+        {FACTORY_TABS.map((t) => (
           <button
             key={t}
             type="button"
@@ -134,9 +138,12 @@ export default function FactoryDetail({ supplierId }: { supplierId: string }) {
       {tab === "Properties" ? (
         <div className="grid gap-4 lg:grid-cols-2">
           <DetailFieldColumn rows={general} record={supplier} onText={onText} onFlag={onFlag} />
-          <div className="space-y-2">
-            <h2 className="text-sm font-semibold text-secondary-dark">Commercial terms</h2>
-            <DetailFieldColumn rows={commercial} record={supplier} onText={onText} onFlag={onFlag} />
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <h2 className="text-sm font-semibold text-secondary-dark">Commercial terms</h2>
+              <DetailFieldColumn rows={commercial} record={supplier} onText={onText} onFlag={onFlag} />
+            </div>
+            <AccountInfo key={supplier.id} supplier={supplier} savedBy={me} />
           </div>
         </div>
       ) : (

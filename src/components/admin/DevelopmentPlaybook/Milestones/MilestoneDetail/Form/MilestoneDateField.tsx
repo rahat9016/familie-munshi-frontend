@@ -17,6 +17,7 @@ const INPUT =
 export default function MilestoneDateField({
   milestone,
   next,
+  note,
 }: MilestoneDateFieldProps) {
   const { register, setValue, control, formState } =
     useFormContext<MilestoneFormType>();
@@ -46,6 +47,11 @@ export default function MilestoneDateField({
         className="pt-2 text-sm font-semibold text-secondary"
       >
         {label}
+        {note && (
+          <span className="mt-0.5 block text-xs font-normal text-amber-700">
+            {note}
+          </span>
+        )}
       </label>
       <div>
         <input

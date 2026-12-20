@@ -1,6 +1,8 @@
-import { PropertiesPatch } from "../../hooks/useStyleProperties";
-import { IStyleProperties } from "@/src/types/styleProperties";
+import { MilestoneFormType } from "@/src/components/admin/DevelopmentPlaybook/Milestones/MilestoneDetail/Schema";
+import { ITimeSchedule, MilestoneDates } from "@/src/types/playbook";
+import { IStyleImageSet, IStyleProperties } from "@/src/types/styleProperties";
 import { ReactNode } from "react";
+import { PropertiesPatch } from "../../hooks/useStyleProperties";
 
 /** One label + box of the property sheet. */
 export interface PropertyRow {
@@ -25,4 +27,52 @@ export interface OptionCellProps {
   /** Why the box can't be changed right now (tooltip). */
   hint?: string;
   clearable?: boolean;
+}
+
+export interface StyleScheduleModalProps {
+  articleId: string;
+  schedule: ITimeSchedule;
+  /** Dates already changed for this style. */
+  overrides: Partial<MilestoneDates>;
+  readOnly: boolean;
+  onSave: (overrides: Partial<MilestoneDates>) => void;
+  onClose: () => void;
+}
+
+export interface StyleScheduleFormProps {
+  schedule: ITimeSchedule;
+  readOnly: boolean;
+  onSubmit: (data: MilestoneFormType) => void;
+  onCancel: () => void;
+}
+
+export interface TimeScheduleCellProps {
+  value: string;
+  options: string[];
+  /** Transfer is on: another schedule can be picked. */
+  canPick: boolean;
+  hint?: string;
+  /** Milestones whose date differs from the playbook for this style. */
+  changedCount: number;
+  onPick: (name: string) => void;
+  onOpen: () => void;
+}
+
+export interface ImageSetCardProps {
+  set: IStyleImageSet;
+  colorways: string[];
+  locked: boolean;
+  onChange: (update: (set: IStyleImageSet) => IStyleImageSet) => void;
+  /** 1-based place of the box = its order on the website. */
+  position: number;
+  count: number;
+  onPosition: (position: number) => void;
+  /** The drag handle was picked up (true) or let go (false). */
+  onDragHandle: (dragging: boolean) => void;
+}
+
+export interface ImageSetsProps extends Omit<PropertySectionProps, "articleId"> {
+  colorways: string[];
+  /** Shown beside the first image box (workflow buttons + property sheet). */
+  aside: ReactNode;
 }

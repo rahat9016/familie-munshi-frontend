@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@/src/lib/utils";
+import { ReactNode } from "react";
 
 export const WORKSPACE_GROUPS = {
   Style: ["Properties", "Colorways", "Samples", "SKUs", "Documents", "Issues"],
@@ -14,12 +15,12 @@ export const groupOf = (tab: string): WorkspaceGroup =>
     (WORKSPACE_GROUPS[g] as readonly string[]).includes(tab)
   ) ?? "Style";
 
-/** Style · Sourcing · Specification, then the active group's sub tabs. */
-export default function WorkspaceTabs({ tab, onTab }: { tab: string; onTab: (tab: string) => void }) {
+/** Style · Sourcing · Specification (+ `actions` on the far right), then the active group's sub tabs. */
+export default function WorkspaceTabs({ tab, onTab, actions }: { tab: string; onTab: (tab: string) => void; actions?: ReactNode }) {
   const group = groupOf(tab);
   return (
-    <div className="space-y-2">
-      <div className="flex w-max items-center gap-1 border-b border-light-dark">
+    <div className="space-y-1.5">
+      <div className="flex flex-wrap items-end gap-x-1 gap-y-1.5 border-b border-light-dark">
         {(Object.keys(WORKSPACE_GROUPS) as WorkspaceGroup[]).map((g) => (
           <button
             key={g}
@@ -33,6 +34,7 @@ export default function WorkspaceTabs({ tab, onTab }: { tab: string; onTab: (tab
             {g}
           </button>
         ))}
+        {actions && <div className="mb-1 ml-auto flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
       <div className="flex w-full max-w-full items-center gap-1 overflow-x-auto rounded-lg border border-light-dark bg-white p-1.5 shadow-sm scrollbar-hide">
         {WORKSPACE_GROUPS[group].map((t) => (

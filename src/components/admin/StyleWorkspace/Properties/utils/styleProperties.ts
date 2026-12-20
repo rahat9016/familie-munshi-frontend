@@ -53,6 +53,7 @@ export const defaultProperties = (articleId: string, created?: IStyleProperty): 
     collection: "",
     promotionalMonth: created?.deliveryMonth ?? "January",
     timeSchedule: "",
+    scheduleDates: {},
     category: "",
     department: "",
     fit: demo?.fit ?? "",

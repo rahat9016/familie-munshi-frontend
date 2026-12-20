@@ -5,9 +5,11 @@ import { getMegaMenu } from "@/src/components/layout/rootLayout/Header/megaMenuD
 import { COMMENT_COLORS } from "@/src/components/shared/CellComment/commentColors";
 import { cn } from "@/src/lib/utils";
 import { IDetailAnswer, IStyleProperties } from "@/src/types/styleProperties";
+import { textColorOn } from "@/src/utils/hexColor";
 import { ReactNode } from "react";
 import MultiSelectCell from "../shared/MultiSelectCell";
 import CommentBox from "./Cells/CommentBox";
+import HexColorField from "./Cells/HexColorField";
 import { TextCell } from "./Cells/InputCells";
 import LinkedStylesCell from "./Cells/LinkedStylesCell";
 import OptionCell, { YesNoCell } from "./Cells/OptionCell";
@@ -92,9 +94,16 @@ export default function MarketingInfo({ articleId, p, locked, change, marketing 
                     <TextCell label={`Question ${i + 1}`} value={d.question} disabled={locked} onChange={(question) => detail(d.id, { question })} className="font-semibold" />
                   </div>
                   <div className="ml-4 rounded border border-light-dark" style={{ background: d.color || undefined }}>
-                    <TextCell label={`Answer ${i + 1}`} value={d.answer} disabled={locked} placeholder="Write the answer…" onChange={(answer) => detail(d.id, { answer })} className="min-h-12" />
+                    <TextCell
+                      label={`Answer ${i + 1}`}
+                      value={d.answer}
+                      disabled={locked}
+                      placeholder="Write the answer…"
+                      onChange={(answer) => detail(d.id, { answer })}
+                      className={cn("min-h-12", textColorOn(d.color) && "text-white placeholder:text-white/60 focus:bg-black/10")}
+                    />
                     {!locked && (
-                      <div className="flex justify-end gap-1 px-2 pb-1.5">
+                      <div className="flex flex-wrap items-center justify-end gap-1 px-2 pb-1.5">
                         {COMMENT_COLORS.map((c) => (
                           <button
                             key={c.label}
@@ -107,6 +116,10 @@ export default function MarketingInfo({ articleId, p, locked, change, marketing 
                             className={cn("size-4 rounded-sm border", d.color === c.value ? "border-sky-600 ring-1 ring-sky-400" : "border-gray-300")}
                           />
                         ))}
+                        {/* Own color (hex) — the website shows it too. */}
+                        <span className="ml-1 border-l border-gray-300 pl-1.5">
+                          <HexColorField label={`Answer ${i + 1} color`} value={d.color} onChange={(color) => detail(d.id, { color })} />
+                        </span>
                       </div>
                     )}
                   </div>

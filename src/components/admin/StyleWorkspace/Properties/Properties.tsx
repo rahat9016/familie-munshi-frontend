@@ -53,7 +53,8 @@ export default function StylePropertiesPage({ route }: { route: ArticleRoutePara
     }),
     [saved, names.seasonName, names.deptName, names.categoryName]
   );
-  const locked = p.approved || p.transferring;
+  // Data Locked = "Yes" freezes every box of this page (client review 20.12.2026).
+  const locked = p.approved || p.transferring || p.dataLocked;
   const launched = promoteStatus === "Product Launched" && p.active;
 
   // A launched style stays up to date on the website; otherwise it is not shown.
@@ -135,7 +136,7 @@ export default function StylePropertiesPage({ route }: { route: ArticleRoutePara
         ["Promote Status", promoteStatus],
         ["Collection", p.collection],
         ["Promotional Month", p.promotionalMonth],
-        ["Time Schedule", p.timeSchedule],
+        ["Time Schedule", p.timeSchedule && Object.keys(p.scheduleDates ?? {}).length ? `${p.timeSchedule} (dates changed for this style)` : p.timeSchedule],
         ["Category", p.category],
         ["Department", p.department],
         ["Fit", p.fit],
@@ -174,24 +175,31 @@ export default function StylePropertiesPage({ route }: { route: ArticleRoutePara
   return (
     <CommentProvider value={{ comments: p.cellComments, readOnly: locked, setComment }}>
       <div className="space-y-5">
-        <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-          <ImageSets p={p} locked={locked} change={change} colorways={colorways} />
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <WorkflowActions p={p} status={promoteStatus} onAction={onAction} />
-              <PdfActions build={buildPdf} fileName={`style-${articleId}.pdf`} />
+        <ImageSets
+          p={p}
+          locked={locked}
+          change={change}
+          colorways={colorways}
+          aside={
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <WorkflowActions p={p} status={promoteStatus} onAction={onAction} />
+                <PdfActions build={buildPdf} fileName={`style-${articleId}.pdf`} />
+              </div>
+              {locked && (
+                <p className="flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                  <Lock className="size-3.5 shrink-0" />
+                  {p.approved
+                    ? "This style is approved. Click Approve again to make changes."
+                    : p.dataLocked
+                      ? "Data Locked is on: nothing on this page can be changed. Set Data Locked to No to edit again."
+                      : "Transfer is on: change Collection, Promotional Month and Time Schedule, then click Transfer again."}
+                </p>
+              )}
+              <PropertyGrid {...section} status={promoteStatus} setup={setup} colorways={colorways} />
             </div>
-            {locked && (
-              <p className="flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                <Lock className="size-3.5 shrink-0" />
-                {p.approved
-                  ? "This style is approved. Click Approve again to make changes."
-                  : "Transfer is on: change Collection, Promotional Month and Time Schedule, then click Transfer again."}
-              </p>
-            )}
-            <PropertyGrid {...section} status={promoteStatus} setup={setup} colorways={colorways} />
-          </div>
-        </div>
+          }
+        />
         <MarketingInfo {...section} marketing={marketing} />
       </div>
     </CommentProvider>

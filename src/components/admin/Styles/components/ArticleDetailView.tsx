@@ -8,7 +8,6 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/src/components/ui/breadcrumb";
-import { Shirt } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Fragment } from "react";
@@ -22,7 +21,7 @@ import WorkspaceTabs from "../../StyleWorkspace/WorkspaceTabs";
 
 const BASE = "/admin/product-development";
 
-/** Page of one style number: header with search, tabs and the active tab. */
+/** Page of one style number: breadcrumb, tabs (search on the right) and the active tab. */
 export default function ArticleDetailView(route: ArticleRouteParams) {
   const { seasonId, departmentId, categoryId, articleId } = route;
   const { seasonName, deptName, categoryName } = useStyleRouteNames(route);
@@ -40,43 +39,38 @@ export default function ArticleDetailView(route: ArticleRouteParams) {
   ];
 
   return (
-    <div className="w-full space-y-4">
-      <div className="rounded-lg border border-light-dark bg-white shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
-          <div className="flex items-center gap-3">
-            <div className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <Shirt className="size-5" />
-            </div>
-            <div className="text-lg font-bold tracking-wide text-secondary-dark">FAMILIE MUNSHI</div>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <GlobalSearch key={articleId} route={{ seasonId, departmentId, categoryId, articleId }} />
-            <span className="inline-block rounded-md bg-primary/10 px-3 py-1.5 text-sm font-semibold text-primary">Product Development</span>
-          </div>
-        </div>
-
-        <div className="border-t border-light-dark bg-light/60 px-5 py-2.5">
-          <Breadcrumb>
-            <BreadcrumbList className="text-xs text-secondary-gary md:text-sm">
-              {crumbs.map((c) => (
-                <Fragment key={c.href}>
-                  <BreadcrumbItem>
-                    <BreadcrumbLink asChild>
-                      <Link href={c.href}>{c.label}</Link>
-                    </BreadcrumbLink>
-                  </BreadcrumbItem>
-                  <BreadcrumbSeparator />
-                </Fragment>
-              ))}
-              <BreadcrumbItem>
-                <BreadcrumbPage className="font-semibold">{articleId}</BreadcrumbPage>
-              </BreadcrumbItem>
-            </BreadcrumbList>
-          </Breadcrumb>
-        </div>
+    <div className="w-full space-y-1.5">
+      {/* Right under the Style · Material · … bar (client review 20.12.2026). */}
+      <div className="rounded-lg border border-light-dark bg-white px-4 py-1.5 shadow-sm">
+        <Breadcrumb>
+          <BreadcrumbList className="text-xs text-secondary-gary md:text-sm">
+            {crumbs.map((c) => (
+              <Fragment key={c.href}>
+                <BreadcrumbItem>
+                  <BreadcrumbLink asChild>
+                    <Link href={c.href}>{c.label}</Link>
+                  </BreadcrumbLink>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator />
+              </Fragment>
+            ))}
+            <BreadcrumbItem>
+              <BreadcrumbPage className="font-semibold">{articleId}</BreadcrumbPage>
+            </BreadcrumbItem>
+          </BreadcrumbList>
+        </Breadcrumb>
       </div>
 
-      <WorkspaceTabs tab={tab} onTab={setTab} />
+      <WorkspaceTabs
+        tab={tab}
+        onTab={setTab}
+        actions={
+          <>
+            <GlobalSearch key={articleId} route={{ seasonId, departmentId, categoryId, articleId }} />
+            <span className="inline-flex h-9 items-center rounded-md bg-primary/10 px-3 text-sm font-semibold text-primary">Product Development</span>
+          </>
+        }
+      />
 
       {tab === "Properties" ? (
         <StylePropertiesPage key={articleId} route={route} />

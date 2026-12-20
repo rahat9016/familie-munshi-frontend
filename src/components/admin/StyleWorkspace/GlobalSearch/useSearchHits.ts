@@ -1,11 +1,12 @@
 "use client";
 
+import { COLORWAYS_ENDPOINT, COLORWAYS_QUERY_KEY, colorwayRoute } from "@/src/components/admin/Colorways/utils/colorwayFormData";
 import { useMaterials } from "@/src/components/admin/Materials/hooks/useMaterials";
 import { useSizeChartStore } from "@/src/components/admin/SizeChart/hooks/useSizeChartStore";
 import { useSupplierList } from "@/src/components/admin/Suppliers/hooks/useSupplierList";
 import { useDebounce } from "@/src/hooks/useDebounce";
 import { useInfiniteGet } from "@/src/hooks/useInfiniteGet";
-import { useAppSelector } from "@/src/lib/redux/hooks";
+import { IColorway } from "@/src/types/colorway";
 import { IDepartment } from "@/src/types/department";
 import { ISeason } from "@/src/types/season";
 import { useAllStyles } from "../hooks/useAllStyles";
@@ -16,6 +17,14 @@ import { SearchHit, SearchScope, SearchType } from "./types";
 const BASE = "/admin/product-development";
 const MAX_HITS = 50;
 
+/** Search words, lower case. Commas always separate; colorway numbers may also be split by spaces. */
+const splitTerms = (text: string, spaces: boolean) =>
+  text
+    .toLowerCase()
+    .split(spaces ? /[,;\s]+/ : /[,;]+/)
+    .map((t) => t.trim())
+    .filter(Boolean);
+
 /** What the header search finds for one type. */
 export function useSearchHits(type: SearchType, text: string, scope: SearchScope, route: ArticleRouteParams) {
   const styles = useAllStyles();
@@ -23,8 +32,15 @@ export function useSearchHits(type: SearchType, text: string, scope: SearchScope
   const { templates } = useSizeChartStore();
   const { materials } = useMaterials();
   const suppliers = useSupplierList();
-  const colorways = useAppSelector((s) => s.colorway.items);
   const search = useDebounce(text.trim(), 300);
+  // "1015, 5978" → every colorway written; one word goes to the server search.
+  const terms = splitTerms(text, type === "Color Specification");
+  const colorways = useInfiniteGet<IColorway>(
+    COLORWAYS_ENDPOINT,
+    [COLORWAYS_QUERY_KEY, "search"],
+    { search: splitTerms(search, true).length > 1 ? "" : search },
+    { enabled: type === "Color Specification", size: 100 }
+  );
   const seasons = useInfiniteGet<ISeason>("/seasons", ["seasons"], { search }, { enabled: type === "Season" });
   const departments = useInfiniteGet<IDepartment>("/departments", ["departments"], { search }, { enabled: type === "SubDivision" });
 
@@ -38,7 +54,14 @@ export function useSearchHits(type: SearchType, text: string, scope: SearchScope
       case "Style":
         return styles.map((s) => ({ key: s.style, title: s.style, detail: [s.category, s.fit].filter(Boolean).join(" · "), href: styleHref(s.style) }));
       case "Color Specification":
-        return Object.values(colorways).map((c) => ({ key: c.code, title: `${c.colorway} ${c.name}`, detail: c.code, href: `${BASE}/color-way/${c.code}` }));
+        // The Color Way list (API) — opens that colorway's page.
+        return colorways.items.map((c) => ({
+          key: c.id,
+          title: [c.name, c.marketingName].filter(Boolean).join(" "),
+          detail: [c.colorSpecification, c.colorReference, c.code].filter(Boolean).join(" · "),
+          href: colorwayRoute(c.id),
+          swatch: c.hexCode ?? "",
+        }));
       case "Material":
       case "Print Design":
         return materials
@@ -68,11 +91,11 @@ export function useSearchHits(type: SearchType, text: string, scope: SearchScope
     }
   };
 
-  const q = text.trim().toLowerCase();
+  const starts = (h: SearchHit) => terms.some((t) => h.title.toLowerCase().startsWith(t));
   const hits = all()
-    .filter((h) => !q || `${h.title} ${h.detail}`.toLowerCase().includes(q))
+    .filter((h) => !terms.length || terms.some((t) => `${h.title} ${h.detail}`.toLowerCase().includes(t)))
     // An exact start ("2126…") comes before a match somewhere in the middle.
-    .sort((a, b) => Number(b.title.toLowerCase().startsWith(q)) - Number(a.title.toLowerCase().startsWith(q)));
-  const api = type === "Season" ? seasons : type === "SubDivision" ? departments : undefined;
+    .sort((a, b) => Number(starts(b)) - Number(starts(a)));
+  const api = type === "Season" ? seasons : type === "SubDivision" ? departments : type === "Color Specification" ? colorways : undefined;
   return { hits: hits.slice(0, MAX_HITS), total: hits.length, isLoading: !!api?.isLoading, isError: !!api?.isError };
 }

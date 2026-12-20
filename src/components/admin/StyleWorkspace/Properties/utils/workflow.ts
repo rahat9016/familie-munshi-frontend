@@ -11,13 +11,14 @@ import { amountOf } from "./money";
 export type WorkflowAction = "Promote" | "Demote" | "Cancel" | "Re-activate" | "Transfer" | "Approve";
 export const WORKFLOW_ACTIONS: WorkflowAction[] = ["Promote", "Demote", "Cancel", "Re-activate", "Transfer", "Approve"];
 
-type Flags = Pick<IStyleProperties, "approved" | "transferring" | "cancelled">;
+type Flags = Pick<IStyleProperties, "approved" | "transferring" | "cancelled" | "dataLocked">;
 
 const rank = (status: PromoteStatus) => PROMOTE_STATUSES.indexOf(status);
 
 /** Why a button does nothing right now; undefined = it works. */
 export const blockedReason = (action: WorkflowAction, p: Flags, status: PromoteStatus): string | undefined => {
   if (p.approved) return action === "Approve" ? undefined : "The style is approved. Click Approve again to unlock it.";
+  if (p.dataLocked) return "Data Locked is on. Set Data Locked to No to make changes.";
   if (p.transferring) return action === "Transfer" ? undefined : "Click Transfer again to finish the transfer first.";
   switch (action) {
     case "Promote":

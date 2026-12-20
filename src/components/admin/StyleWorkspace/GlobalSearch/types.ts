@@ -25,4 +25,6 @@ export interface SearchHit {
   title: string;
   detail: string;
   href: string;
+  /** Color chip shown before the title (colorways). */
+  swatch?: string;
 }

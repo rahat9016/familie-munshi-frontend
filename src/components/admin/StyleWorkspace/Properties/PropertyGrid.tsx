@@ -10,10 +10,13 @@ import { ISeason } from "@/src/types/season";
 import { IStyleProperties } from "@/src/types/styleProperties";
 import { IStyleCategory } from "@/src/types/styleCategory";
 import { PromoteStatus } from "@/src/types/styleWorkspace";
+import { useState } from "react";
 import { StyleSizeSetup } from "../hooks/useStyleSizeSetup";
 import CommentBox from "./Cells/CommentBox";
 import { MoneyCell, NumberCell, TextCell } from "./Cells/InputCells";
 import OptionCell, { ApiOptionCell, YesNoCell } from "./Cells/OptionCell";
+import StyleScheduleModal from "./Schedule/StyleScheduleModal";
+import TimeScheduleCell from "./Schedule/TimeScheduleCell";
 import SizesCell from "./Sizes/SizesCell";
 import { PropertyRow, PropertySectionProps } from "./types";
 import { articleNumber } from "./utils/styleProperties";
@@ -39,12 +42,14 @@ export default function PropertyGrid({ articleId, p, locked, change, status, set
   const { options, schedules } = usePlaybookStore();
   const { templates, ranges, sizes: master } = useSizeChartStore();
   const suppliers = useSupplierList();
+  const [scheduleOpen, setScheduleOpen] = useState(false);
+  const schedule = schedules.find((s) => s.name === p.timeSchedule);
 
   const set = (key: TextKey) => (value: string) => change({ [key]: value });
   // Collection, month and schedule only change while "Transfer" is on.
   const transfer = {
-    disabled: p.approved || !p.transferring,
-    hint: p.transferring || p.approved ? undefined : "Click Transfer to change this",
+    disabled: p.approved || p.dataLocked || !p.transferring,
+    hint: p.transferring || p.approved || p.dataLocked ? undefined : "Click Transfer to change this",
     clearable: false,
   };
   const playbook = (type: string) =>
@@ -60,10 +65,10 @@ export default function PropertyGrid({ articleId, p, locked, change, status, set
     label,
     cell: <NumberCell label={label} value={p[key]} disabled={locked} onChange={set(key)} />,
   });
-  const flag = (key: FlagKey, label: string, hint?: string): PropertyRow => ({
+  const flag = (key: FlagKey, label: string, hint?: string, disabled = locked): PropertyRow => ({
     key,
     label,
-    cell: <YesNoCell label={label} value={p[key]} disabled={locked || !!hint} hint={hint} onChange={(v) => change({ [key]: v })} />,
+    cell: <YesNoCell label={label} value={p[key]} disabled={disabled || !!hint} hint={hint} onChange={(v) => change({ [key]: v })} />,
   });
   const pick = (key: TextKey, label: string, list: string[], emptyMessage?: string, extra?: object): PropertyRow => ({
     key,
@@ -85,7 +90,22 @@ export default function PropertyGrid({ articleId, p, locked, change, status, set
     },
     { key: "collection", label: "Collection", cell: <ApiOptionCell label="Collection" value={p.collection} source={SEASON_SOURCE} onChange={set("collection")} {...transfer} /> },
     pick("promotionalMonth", "Promotional Month", MONTHS, undefined, transfer),
-    pick("timeSchedule", "Time Schedule", schedules.map((s) => s.name), "Add one in Development Playbook → Milestones.", transfer),
+    {
+      key: "timeSchedule",
+      label: "Time Schedule",
+      cell: (
+        <TimeScheduleCell
+          value={p.timeSchedule}
+          options={schedules.map((s) => s.name)}
+          canPick={!transfer.disabled}
+          hint={transfer.hint}
+          changedCount={Object.keys(p.scheduleDates ?? {}).length}
+          // Another schedule brings its own dates; this style's changes were for the old one.
+          onPick={(timeSchedule) => change({ timeSchedule, scheduleDates: {} })}
+          onOpen={() => (schedule ? setScheduleOpen(true) : undefined)}
+        />
+      ),
+    },
     { key: "category", label: "Category", cell: <ApiOptionCell label="Category" value={p.category} source={CATEGORY_SOURCE} disabled={locked} onChange={set("category")} /> },
     { key: "department", label: "Department", cell: <ApiOptionCell label="Department" value={p.department} source={DEPARTMENT_SOURCE} disabled={locked} onChange={set("department")} /> },
     pick("fit", "Fit", playbook("Fit"), 'Add a "Fit" list in Development Playbook → Others.'),
@@ -136,7 +156,8 @@ export default function PropertyGrid({ articleId, p, locked, change, status, set
     fixed("copiedFrom", "Copied From", p.copiedFrom),
     flag("active", "Active", p.cancelled ? "The style is cancelled. Re-activate it first." : undefined),
     text("cancellationReason", "Cancellation Reason"),
-    flag("dataLocked", "Data Locked"),
+    // Stays switchable while it is the only lock, so the page can be unlocked.
+    flag("dataLocked", "Data Locked", undefined, p.approved || p.transferring),
     flag("autoProtoRequest", "Auto Proto Request"),
     flag("autoSmsRequest", "Auto SMS Request"),
     flag("autoFfpRequest", "Auto FFP Request"),
@@ -163,6 +184,17 @@ export default function PropertyGrid({ articleId, p, locked, change, status, set
 
   return (
     <div className="overflow-x-auto rounded-lg border border-light-dark bg-white shadow-sm">
+      {scheduleOpen && schedule && (
+        <StyleScheduleModal
+          articleId={articleId}
+          schedule={schedule}
+          overrides={p.scheduleDates ?? {}}
+          // Transfer is not needed for dates; only approval or Data Locked freeze them.
+          readOnly={p.approved || p.dataLocked}
+          onSave={(scheduleDates) => change({ scheduleDates })}
+          onClose={() => setScheduleOpen(false)}
+        />
+      )}
       <table className="w-full min-w-[44rem] table-fixed border-collapse text-xs">
         <tbody>
           {left.map((row, i) => (

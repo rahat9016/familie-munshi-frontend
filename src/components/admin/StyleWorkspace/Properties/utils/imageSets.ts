@@ -3,6 +3,19 @@ import { IImageDataSheet } from "@/src/types/styleWorkspace";
 
 export const MAIN_LABEL = "Main Sketch";
 
+/** Drag data type of an image box being re-arranged (vs. files dropped in). */
+export const IMAGE_SET_DRAG_TYPE = "application/x-style-image-set";
+
+/** Moves one image box to `index` (0-based); the website shows them in this order. */
+export const moveImageSet = (sets: IStyleImageSet[], id: string, index: number): IStyleImageSet[] => {
+  const from = sets.findIndex((s) => s.id === id);
+  if (from < 0) return sets;
+  const next = [...sets];
+  const [item] = next.splice(from, 1);
+  next.splice(Math.max(0, Math.min(index, next.length)), 0, item);
+  return next;
+};
+
 /** "No Name" and pictures without a label stay on the Properties page only. */
 export const isLabeled = (m: IStyleMedia) => !!m.label && m.label !== "No Name";
 

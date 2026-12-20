@@ -1,4 +1,5 @@
 import { ICellComment } from "@/src/types/common/cellComment";
+import { MilestoneDates } from "@/src/types/playbook";
 import { PromoteStatus } from "@/src/types/styleWorkspace";
 
 /**
@@ -74,6 +75,11 @@ export interface IStyleProperties {
   collection: string;
   promotionalMonth: string;
   timeSchedule: string;
+  /**
+   * Milestone dates changed for this style only; the rest follow the
+   * Development Playbook schedule (which itself never changes from here).
+   */
+  scheduleDates: Partial<MilestoneDates>;
   category: string;
   department: string;
   fit: string;

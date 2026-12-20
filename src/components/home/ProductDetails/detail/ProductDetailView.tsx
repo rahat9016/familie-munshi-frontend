@@ -4,6 +4,7 @@ import { addToCart } from "@/src/lib/redux/features/cart/cartSlice";
 import { toggleTrialRoom } from "@/src/lib/redux/features/trialRoom/trialRoomSlice";
 import { toggleWishlist } from "@/src/lib/redux/features/wishlist/wishlistSlice";
 import { useAppDispatch, useAppSelector } from "@/src/lib/redux/hooks";
+import { textColorOn } from "@/src/utils/hexColor";
 import { Bell, Camera, Heart, Leaf, ShoppingBag } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
@@ -252,7 +253,7 @@ export default function ProductDetailView({ product }: { product: ProductDetail 
                   {product.questions.map((q) => (
                     <div key={q.id} className="text-sm">
                       <dt className="font-semibold text-secondary">{q.question}</dt>
-                      <dd style={{ background: q.color || undefined }} className={`whitespace-pre-line text-gray-600 ${q.color ? "rounded px-2 py-1" : ""}`}>
+                      <dd style={{ background: q.color || undefined, color: textColorOn(q.color) }} className={`whitespace-pre-line text-gray-600 ${q.color ? "rounded px-2 py-1" : ""}`}>
                         {q.answer}
                       </dd>
                     </div>

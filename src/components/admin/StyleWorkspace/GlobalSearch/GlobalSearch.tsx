@@ -29,7 +29,7 @@ function HitList({ type, text, scope, route, onOpen }: { type: SearchType; text:
   }, [hits, index, onOpen]);
 
   return (
-    <div role="listbox" aria-label={`${type} results`} className="absolute left-0 top-12 z-30 max-h-80 w-full min-w-80 overflow-y-auto rounded-lg border border-light-dark bg-white py-1 shadow-lg">
+    <div role="listbox" aria-label={`${type} results`} className="absolute left-0 top-10 z-30 max-h-80 w-full min-w-80 overflow-y-auto rounded-lg border border-light-dark bg-white py-1 shadow-lg">
       {isLoading ? (
         <p className="flex items-center justify-center gap-2 py-5 text-xs text-secondary-gary"><Loader2 className="size-4 animate-spin" /> Loading…</p>
       ) : isError ? (
@@ -47,7 +47,12 @@ function HitList({ type, text, scope, route, onOpen }: { type: SearchType; text:
             onClick={() => onOpen(hit)}
             className={cn("flex w-full items-baseline justify-between gap-4 px-4 py-2 text-left", i === index && "bg-primary/5")}
           >
-            <span className="text-sm font-semibold text-secondary">{hit.title}</span>
+            <span className="flex min-w-0 items-center gap-2 text-sm font-semibold text-secondary">
+              {hit.swatch !== undefined && (
+                <span aria-hidden style={{ background: hit.swatch || undefined }} className={cn("size-4 shrink-0 self-center rounded-full border border-light-dark", !hit.swatch && "bg-light")} />
+              )}
+              {hit.title}
+            </span>
             <span className="truncate text-xs text-secondary-gary">{hit.detail}</span>
           </button>
         ))
@@ -85,7 +90,7 @@ export default function GlobalSearch({ route }: { route: ArticleRouteParams }) {
 
   return (
     <div ref={box} onKeyDown={(e: KeyboardEvent) => e.key === "Escape" && setOpen(false)} className="relative">
-      <div className="flex h-11 items-center overflow-hidden rounded-[6px] border border-light-dark bg-white focus-within:border-primary/50">
+      <div className="flex h-9 items-center overflow-hidden rounded-[6px] border border-light-dark bg-white focus-within:border-primary/50">
         <select
           aria-label="Search for"
           value={type}
@@ -102,7 +107,7 @@ export default function GlobalSearch({ route }: { route: ArticleRouteParams }) {
           ref={input}
           aria-label={`Search ${type}`}
           value={text}
-          placeholder={`Search ${type}…`}
+          placeholder={type === "Color Specification" ? "e.g. 1015, 5978…" : `Search ${type}…`}
           onFocus={(e) => e.currentTarget.select()}
           onClick={() => setOpen(true)}
           onChange={(e) => {

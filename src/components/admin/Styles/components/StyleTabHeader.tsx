@@ -42,9 +42,11 @@ export default function StyleTabHeader() {
   const pathname = usePathname();
 
   return (
+    // Sits close under the admin menu bar: the negative top margin takes
+    // back two thirds of the page padding (client review 20.12.2026).
     <nav
       aria-label="Style sections"
-      className="w-full mb-3 overflow-x-auto scrollbar-hide"
+      className="-mt-2 mb-1.5 w-full overflow-x-auto scrollbar-hide sm:-mt-2.5"
     >
       <div className="flex w-max min-w-full items-center gap-1 bg-white border border-light-dark rounded-lg p-1.5 shadow-sm">
         {STYLE_TABS.map((tab) => {

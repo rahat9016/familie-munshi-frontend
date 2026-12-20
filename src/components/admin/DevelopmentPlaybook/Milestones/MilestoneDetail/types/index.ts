@@ -11,4 +11,6 @@ export interface MilestoneDateFieldProps {
   milestone: MilestoneKey;
   /** Next milestone in the list — its date moves when the duration changes. */
   next?: MilestoneKey;
+  /** Small line under the label, e.g. the playbook date a style changed. */
+  note?: string;
 }

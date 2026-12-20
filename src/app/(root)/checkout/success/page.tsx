@@ -2,10 +2,17 @@
 
 import { CheckCircle, Package, ShoppingBag } from "lucide-react";
 import Link from "next/link";
+import { useIsClient } from "@/src/hooks/useIsClient";
+import { useState } from "react";
+
+const newOrderNumber = () => `ORD-${Date.now().toString(36).toUpperCase()}`;
 
 export default function CheckoutSuccessPage() {
   // Generate a random order number
-  const orderNumber = `ORD-${Date.now().toString(36).toUpperCase()}`;
+  // Made in the browser only, so the server markup can't disagree with it.
+  const isClient = useIsClient();
+  const [stamp] = useState(newOrderNumber);
+  const orderNumber = isClient ? stamp : "";
 
   return (
     <div className="container">

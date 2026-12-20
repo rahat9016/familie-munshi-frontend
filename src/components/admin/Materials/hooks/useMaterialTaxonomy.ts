@@ -2,6 +2,7 @@
 
 import { largeStorage } from "@/src/utils/largeStorage";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useIsClient } from "@/src/hooks/useIsClient";
 import {
   MATERIAL_TYPES,
   materialHierarchy,
@@ -82,12 +83,14 @@ export function useMaterialTaxonomy() {
   const [subClasses, setSubClasses] =
     useState<IMaterialSubClass[]>(getDefaultSubClasses);
   const [hydrated, setHydrated] = useState(false);
-
-  useEffect(() => {
+  const isClient = useIsClient();
+  // Swap in the saved values once hydration is over (a render-time update,
+  // so there's no extra effect pass).
+  if (isClient && !hydrated) {
+    setHydrated(true);
     setClasses(load(CLASS_STORAGE_KEY, getDefaultClasses));
     setSubClasses(load(SUB_CLASS_STORAGE_KEY, getDefaultSubClasses));
-    setHydrated(true);
-  }, []);
+  }
 
   useEffect(() => {
     if (hydrated) persist(CLASS_STORAGE_KEY, classes);

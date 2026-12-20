@@ -71,6 +71,12 @@ interface OrderDetailProps {
   orderId: string;
 }
 
+/** Unique bits for a refund entry, made when the admin confirms. */
+const refundStamp = () => {
+  const now = Date.now();
+  return { id: String(now), code: now.toString(36).toUpperCase() };
+};
+
 export default function OrderDetail({ orderId }: OrderDetailProps) {
   const order = dummyOrders.find((o) => o.id === orderId);
   const { firstName, lastName } = useAppSelector((s) => s.auth.userInformation);
@@ -141,14 +147,15 @@ export default function OrderDetail({ orderId }: OrderDetailProps) {
 
     if (shouldAutoRefund) {
       setPaymentStatus(PaymentStatus.REFUNDED);
+      const stamp = refundStamp();
       // Add refund entry to history
       const refundEntry: IPaymentHistoryEntry = {
-        id: `refund-${Date.now()}`,
+        id: `refund-${stamp.id}`,
         type: "refund",
         method: order.paymentMethod,
         amount: order.total,
         status: "success",
-        transactionId: `RFD-${order.paymentMethod}-${order.id.toUpperCase()}-${Date.now().toString(36).toUpperCase()}`,
+        transactionId: `RFD-${order.paymentMethod}-${order.id.toUpperCase()}-${stamp.code}`,
         date: new Date().toISOString(),
         note: pendingOrderStatus === OrderStatus.CANCELLED
           ? `Full refund — order cancelled by admin.${cancelMessage ? ` Reason: ${cancelMessage}` : ""}`

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useIsClient } from "@/src/hooks/useIsClient";
 import { IColoredMaterial, IMaterialSize } from "@/src/types/material";
 import { normalizeGalleryImages } from "@/src/utils/galleryImage";
 import { deleteImage } from "@/src/utils/imageStore";
@@ -276,11 +277,13 @@ export function useMaterials() {
   // after mount (client-only).
   const [materials, setMaterials] = useState<IMaterial[]>(getDefaultMaterials);
   const [hydrated, setHydrated] = useState(false);
-
-  useEffect(() => {
-    setMaterials(loadMaterials());
+  const isClient = useIsClient();
+  // Swap in the saved value once hydration is over (a render-time update,
+  // so there's no extra effect pass).
+  if (isClient && !hydrated) {
     setHydrated(true);
-  }, []);
+    setMaterials(loadMaterials());
+  }
 
   useEffect(() => {
     if (hydrated) persistMaterials(materials);

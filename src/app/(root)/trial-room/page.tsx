@@ -6,7 +6,8 @@ import { Camera, Sparkles, X, ShoppingBag } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { toast } from "react-toastify";
-import { Suspense, useState, useEffect } from "react";
+import { Suspense, useState } from "react";
+import { useIsClient } from "@/src/hooks/useIsClient";
 import { useAppSelector, useAppDispatch } from "@/src/lib/redux/hooks";
 import { removeFromTrialRoom } from "@/src/lib/redux/features/trialRoom/trialRoomSlice";
 import { addToCart } from "@/src/lib/redux/features/cart/cartSlice";
@@ -26,19 +27,11 @@ function TrialRoom() {
 
   // Default active product is the first one, or null
   const [activeProductId, setActiveProductId] = useState<string | null>(null);
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  useEffect(() => {
-    if (selectedProducts.length > 0 && !activeProductId) {
-      setActiveProductId(selectedProducts[0].id);
-    } else if (selectedProducts.length === 0 && activeProductId !== null) {
-      setActiveProductId(null);
-    }
-  }, [selectedProducts, activeProductId]);
+  const mounted = useIsClient();
+  // The picked product while it's still in the room, else the first one.
+  const activeId = selectedProducts.some((p) => p.id === activeProductId)
+    ? activeProductId
+    : (selectedProducts[0]?.id ?? null);
 
   if (!mounted) {
     return (
@@ -48,7 +41,7 @@ function TrialRoom() {
     );
   }
 
-  const activeProduct = selectedProducts.find((p) => p.id === activeProductId);
+  const activeProduct = selectedProducts.find((p) => p.id === activeId);
   const activePrimaryImage = activeProduct?.images.find((img) => img.isPrimary) ?? activeProduct?.images[0];
 
   const handleAddToCart = (product: IProduct) => {
@@ -135,7 +128,7 @@ function TrialRoom() {
                 {selectedProducts.map((product) => {
                   const primaryImage = product.images.find((img) => img.isPrimary) ?? product.images[0];
                   const hasDiscount = product.compareAtPrice && product.compareAtPrice > product.price;
-                  const isActive = activeProductId === product.id;
+                  const isActive = activeId === product.id;
 
                   return (
                     <div

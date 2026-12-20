@@ -4,45 +4,32 @@ import { townHallSummary } from "@/src/data/dashboard/townHallData";
 import { useAppSelector } from "@/src/lib/redux/hooks";
 import { motion } from "framer-motion";
 import { CalendarDays, LayoutDashboard } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useIsClient } from "@/src/hooks/useIsClient";
 
-/** Morning / afternoon / evening — resolved after mount to keep SSR markup stable */
-function useGreeting() {
-  const [greeting, setGreeting] = useState("Welcome back");
+/** Morning / afternoon / evening for the browser's clock. */
+const greetingNow = () => {
+  const hour = new Date().getHours();
+  if (hour < 12) return "Good morning";
+  if (hour < 17) return "Good afternoon";
+  return "Good evening";
+};
 
-  useEffect(() => {
-    const hour = new Date().getHours();
-    if (hour < 12) setGreeting("Good morning");
-    else if (hour < 17) setGreeting("Good afternoon");
-    else setGreeting("Good evening");
-  }, []);
-
-  return greeting;
-}
-
-function useToday() {
-  const [today, setToday] = useState("");
-
-  useEffect(() => {
-    setToday(
-      new Date().toLocaleDateString("en-US", {
-        weekday: "long",
-        day: "numeric",
-        month: "long",
-        year: "numeric",
-      })
-    );
-  }, []);
-
-  return today;
-}
+const todayLabel = () =>
+  new Date().toLocaleDateString("en-US", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
 
 export default function DashboardWelcome() {
   const {
     userInformation: { firstName, role },
   } = useAppSelector((state) => state.auth);
-  const greeting = useGreeting();
-  const today = useToday();
+  // Resolved after hydration so the server markup stays stable.
+  const isClient = useIsClient();
+  const greeting = isClient ? greetingNow() : "Welcome back";
+  const today = isClient ? todayLabel() : "";
   const { year, month } = townHallSummary;
 
   return (

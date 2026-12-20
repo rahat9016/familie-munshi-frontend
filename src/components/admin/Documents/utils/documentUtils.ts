@@ -179,11 +179,6 @@ export const documentViewerHref = (id: string) =>
 export const documentImageHref = (id: string) =>
   `${documentViewerHref(id)}?view=image`;
 
-/** Document name → read it in a new tab (PDF, image, video, text); no download. */
-export const openDocument = (id: string) => {
-  window.open(documentViewerHref(id), "_blank", "noopener");
-};
-
 /** Small inline thumbnail for the table's Image column. */
 export const toThumbnail = (file: File) => readImageFile(file, 320);
 

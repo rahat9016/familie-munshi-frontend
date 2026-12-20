@@ -5,7 +5,6 @@ import {
 } from "@/src/types/document";
 import { saveDocumentImage, saveFileBody } from "../../../utils/documentUtils";
 import { PersonnelDocumentFormType } from "../Schema";
-import { PersonnelDocumentFilterField, PersonnelDocumentFilters } from "../types";
 
 export const PERSONNEL_DOCUMENT_TYPE_OPTIONS = PERSONNEL_DOCUMENT_TYPES.map((t) => ({
   label: t,
@@ -42,36 +41,13 @@ export const toPersonnelDocument = async (
   };
 };
 
-export const filterValueOf = (
-  item: IPersonnelDocument,
-  field: PersonnelDocumentFilterField
-) => (field === "file" ? (item.file?.name ?? "") : item[field]);
-
-export const filterOptionsOf = (
-  items: IPersonnelDocument[],
-  field: PersonnelDocumentFilterField
-) =>
-  [...new Set(items.map((d) => filterValueOf(d, field)).filter(Boolean))].sort((a, b) =>
-    a.localeCompare(b)
-  );
-
-export const applyFilters = (
-  items: IPersonnelDocument[],
-  filters: PersonnelDocumentFilters,
-  search: string
-) => {
+/** Free-text search over the visible fields. */
+export const searchDocuments = (items: IPersonnelDocument[], search: string) => {
   const q = search.trim().toLowerCase();
-  return items.filter((d) => {
-    if (
-      q &&
-      !`${d.name} ${d.personName} ${d.documentType} ${d.description} ${d.file?.name ?? ""}`
-        .toLowerCase()
-        .includes(q)
-    )
-      return false;
-    return (Object.keys(filters) as PersonnelDocumentFilterField[]).every((field) => {
-      const selected = filters[field];
-      return !selected?.length || selected.includes(filterValueOf(d, field));
-    });
-  });
+  if (!q) return items;
+  return items.filter((d) =>
+    `${d.name} ${d.documentType} ${d.description} ${d.personName} ${d.file?.name ?? ""}`
+      .toLowerCase()
+      .includes(q)
+  );
 };

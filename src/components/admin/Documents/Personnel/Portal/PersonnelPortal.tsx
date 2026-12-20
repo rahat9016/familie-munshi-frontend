@@ -1,45 +1,38 @@
 "use client";
 
+import RearrangeMenu from "@/src/components/admin/Materials/MaterialGrid/RearrangeMenu";
+import CommentGrid from "@/src/components/admin/shared/CommentGrid/CommentGrid";
+import { useColumnOrder } from "@/src/components/admin/shared/CommentGrid/useColumnOrder";
+import { commentText } from "@/src/components/shared/CellComment/commentColors";
+import CommentModal from "@/src/components/shared/CellComment/CommentModal";
 import DeleteConfirmDialog from "@/src/components/shared/DeleteConfirmDialog";
 import ImagePreviewModal from "@/src/components/shared/ImagePreviewModal/ImagePreviewModal";
 import { IPersonnelDocument } from "@/src/types/document";
 import { yupResolver } from "@hookform/resolvers/yup";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import { toast } from "react-toastify";
-import { useClientPagination } from "../../../Materials/hooks/useClientPagination";
-import {
-  documentActions,
-  newDocumentId,
-  useDocumentStore,
-} from "../../hooks/useDocumentStore";
+import { documentActions, newDocumentId, useDocumentStore } from "../../hooks/useDocumentStore";
 import { useDocumentImagePreview } from "../../hooks/useDocumentImagePreview";
-import { downloadDocument, openDocument } from "../../utils/documentUtils";
+import DocumentsToolbar from "../../shared/DocumentsToolbar";
+import { documentViewerHref, downloadDocument } from "../../utils/documentUtils";
 import PersonnelDocumentFormModal from "./PersonnelDocumentFormModal";
-import PersonnelDocumentsTable from "./PersonnelDocumentsTable";
 import { PersonnelDocumentFormType, personnelDocumentSchema } from "./Schema";
 import { GetPersonnelDocumentColumns } from "./TableColumns/PersonnelDocumentColumns";
-import {
-  PersonnelDocumentFilterField,
-  PersonnelDocumentFilters,
-  PersonnelDocumentFormState,
-} from "./types";
-import {
-  applyFilters,
-  filterOptionsOf,
-  toPersonnelDocument,
-  toFormValues,
-} from "./utils/personnelDocumentFormData";
+import { PersonnelDocumentCommentState, PersonnelDocumentFormState } from "./types";
+import { searchDocuments, toPersonnelDocument, toFormValues } from "./utils/personnelDocumentFormData";
 
 /** Document → Personnel → Portal: certificates and documents per person. */
-export default function PersonnelPortalPage() {
+export default function PersonnelDocumentsPage() {
+  const router = useRouter();
   const { personnel } = useDocumentStore();
   const [formState, setFormState] = useState<PersonnelDocumentFormState>({ open: false });
   const [deleting, setDeleting] = useState<IPersonnelDocument>();
+  const [commenting, setCommenting] = useState<PersonnelDocumentCommentState>();
   const [isPending, setIsPending] = useState(false);
   const [search, setSearch] = useState("");
   const { previewProps, openPreview } = useDocumentImagePreview();
-  const [filters, setFilters] = useState<PersonnelDocumentFilters>({});
 
   const methods = useForm<PersonnelDocumentFormType>({
     resolver: yupResolver(personnelDocumentSchema),
@@ -56,11 +49,7 @@ export default function PersonnelPortalPage() {
     const editing = formState.item;
     setIsPending(true);
     try {
-      const record = await toPersonnelDocument(
-        editing?.id ?? newDocumentId("pd"),
-        data,
-        editing
-      );
+      const record = await toPersonnelDocument(editing?.id ?? newDocumentId("pd"), data, editing);
       if (editing) {
         documentActions.updatePersonnel(editing.id, record);
         toast.success(`"${record.name}" updated`);
@@ -83,56 +72,52 @@ export default function PersonnelPortalPage() {
     setDeleting(undefined);
   };
 
-  const filtered = useMemo(
-    () => applyFilters(personnel, filters, search),
-    [personnel, filters, search]
-  );
-  const pagination = useClientPagination(filtered);
+  const rows = useMemo(() => searchDocuments(personnel, search), [personnel, search]);
 
-  const filterOptions = useMemo(
-    () => ({
-      name: filterOptionsOf(personnel, "name"),
-      documentType: filterOptionsOf(personnel, "documentType"),
-      description: filterOptionsOf(personnel, "description"),
-      file: filterOptionsOf(personnel, "file"),
-      personName: filterOptionsOf(personnel, "personName"),
-    }),
-    [personnel]
-  );
-
-  const columns = GetPersonnelDocumentColumns({
-    onOpen: (item) => openDocument(item.id),
-    onDownload: (item) => downloadDocument(item),
+  const allColumns = GetPersonnelDocumentColumns({
+    onOpen: (item) => router.push(documentViewerHref(item.id)),
+    onDownload: (item) => void downloadDocument(item),
     onPreviewImage: openPreview,
     onEdit: openForm,
     onDelete: setDeleting,
-    filters,
-    filterOptions,
-    onFilterChange: (field: PersonnelDocumentFilterField, value: string[]) => {
-      setFilters((prev) => ({ ...prev, [field]: value }));
-      pagination.resetPage();
-    },
   });
+  // "Action" always stays last; every other column can be moved.
+  const movable = allColumns.filter((c) => c.key !== "actions");
+  const layout = useColumnOrder("personnel-documents", movable.map((c) => c.key));
+  const columns = [...layout.order, "actions"].flatMap((k) => allColumns.filter((c) => c.key === k));
+  const commented = personnel.find((d) => d.id === commenting?.id);
 
   return (
     <div>
-      <PersonnelDocumentsTable
-        columns={columns}
-        data={pagination.pagedItems}
-        totalItems={pagination.totalItems}
-        currentPage={pagination.currentPage}
-        itemsPerPage={pagination.itemsPerPage}
-        setCurrentPage={pagination.setCurrentPage}
-        setItemsPerPage={pagination.setItemsPerPage}
+      <DocumentsToolbar
         search={search}
-        handleSearchChange={(e) => {
-          setSearch(e.target.value);
-          pagination.resetPage();
-        }}
-        showCreateButton
-        createTitle="Add Document"
-        setIsModalOpen={() => openForm()}
+        onSearchChange={setSearch}
+        searchPlaceholder="Search document, person or file..."
+        rearrange={
+          <RearrangeMenu
+            order={layout.order}
+            labels={Object.fromEntries(movable.map((c) => [c.key, c.header]))}
+            onChange={layout.setOrder}
+            onReset={layout.reset}
+          />
+        }
+        addLabel="Add Documents"
+        title="Personnel Portal"
+        onAdd={() => openForm()}
       />
+
+      <div className="overflow-hidden rounded-lg border border-light-dark bg-white">
+        <CommentGrid
+          columns={columns}
+          rows={rows}
+          emptyMessage="No documents yet — add certificates or personal documents."
+          showCount
+          onMove={search ? undefined : documentActions.movePersonnel}
+          onColumnMove={layout.move}
+          onEditComment={(row, column) => setCommenting({ id: row.id, key: column.key, header: column.header })}
+          onResetComment={(row, column) => documentActions.setPersonnelComment(row.id, column.key, null)}
+        />
+      </div>
 
       <FormProvider {...methods}>
         <PersonnelDocumentFormModal
@@ -144,6 +129,19 @@ export default function PersonnelPortalPage() {
           currentFileName={formState.item?.file?.name}
         />
       </FormProvider>
+
+      {commenting && commented && (
+        <CommentModal
+          key={`${commenting.id}-${commenting.key}`}
+          context={`${commenting.header} · ${commented.name}`}
+          initial={commented.cellComments?.[commenting.key]}
+          onSave={(c) => {
+            documentActions.setPersonnelComment(commented.id, commenting.key, commentText(c.html) || c.color ? c : null);
+            setCommenting(undefined);
+          }}
+          onClose={() => setCommenting(undefined)}
+        />
+      )}
 
       <ImagePreviewModal {...previewProps} size="large" />
 

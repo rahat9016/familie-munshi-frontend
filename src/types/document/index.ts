@@ -4,6 +4,8 @@
  * No backend yet — file bodies live in IndexedDB, metadata in the store.
  */
 
+import { ICellComment } from "../common/cellComment";
+
 export const COMPANY_DOCUMENT_TYPES = [
   "General Training",
   "Training for Supplier",
@@ -39,6 +41,10 @@ interface IDocumentBase {
   /** Small inline thumbnail (data URL). */
   image?: string;
   createdAt: string;
+  /** Last edit (form save or inline change). */
+  modifiedAt?: string;
+  /** Review comments: column key → comment. */
+  cellComments?: Record<string, ICellComment>;
 }
 
 export interface ICompanyDocument extends IDocumentBase {

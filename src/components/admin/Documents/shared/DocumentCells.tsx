@@ -1,16 +1,36 @@
 import { IStoredFile } from "@/src/types/document";
 import { Download, ExternalLink, ImageIcon, ZoomIn } from "lucide-react";
+import Link from "next/link";
 import { fileSizeLabel } from "../utils/documentUtils";
 
-/** Document name — a real link that opens the reader in a new tab. */
-export function DocumentLinkCell({ label, href }: { label: string; href: string }) {
+/**
+ * Document name — a real link to the reader. `newTab` keeps the page
+ * behind it open (style documents); otherwise it opens in this tab.
+ */
+export function DocumentLinkCell({
+  label,
+  href,
+  newTab = true,
+}: {
+  label: string;
+  href: string;
+  newTab?: boolean;
+}) {
+  const className =
+    "group inline-flex max-w-72 items-start gap-1.5 text-left text-sm text-primary hover:underline";
+  if (!newTab)
+    return (
+      <Link href={href} title={`Open "${label}"`} className={className}>
+        <span className="wrap-break-word whitespace-normal">{label}</span>
+      </Link>
+    );
   return (
     <a
       href={href}
       target="_blank"
       rel="noopener noreferrer"
       title={`Open "${label}" in a new tab`}
-      className="group inline-flex max-w-72 items-start gap-1.5 text-left text-sm text-primary hover:underline"
+      className={className}
     >
       <span className="wrap-break-word whitespace-normal">{label}</span>
       <ExternalLink className="mt-0.5 size-3.5 shrink-0 opacity-60 transition-opacity group-hover:opacity-100" />

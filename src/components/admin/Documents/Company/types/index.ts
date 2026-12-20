@@ -18,6 +18,9 @@ export interface CompanyDocumentFormState {
   item?: ICompanyDocument;
 }
 
-export type CompanyDocumentFilterField = "name" | "documentType" | "description" | "file";
-
-export type CompanyDocumentFilters = Partial<Record<CompanyDocumentFilterField, string[]>>;
+/** Cell whose comment is being edited. */
+export interface CompanyDocumentCommentState {
+  id: string;
+  key: string;
+  header: string;
+}

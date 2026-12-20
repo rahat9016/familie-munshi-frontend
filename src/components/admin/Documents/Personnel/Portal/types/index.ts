@@ -18,6 +18,9 @@ export interface PersonnelDocumentFormState {
   item?: IPersonnelDocument;
 }
 
-export type PersonnelDocumentFilterField = "name" | "documentType" | "description" | "file" | "personName";
-
-export type PersonnelDocumentFilters = Partial<Record<PersonnelDocumentFilterField, string[]>>;
+/** Cell whose comment is being edited. */
+export interface PersonnelDocumentCommentState {
+  id: string;
+  key: string;
+  header: string;
+}

@@ -1,45 +1,38 @@
 "use client";
 
+import RearrangeMenu from "@/src/components/admin/Materials/MaterialGrid/RearrangeMenu";
+import CommentGrid from "@/src/components/admin/shared/CommentGrid/CommentGrid";
+import { useColumnOrder } from "@/src/components/admin/shared/CommentGrid/useColumnOrder";
+import { commentText } from "@/src/components/shared/CellComment/commentColors";
+import CommentModal from "@/src/components/shared/CellComment/CommentModal";
 import DeleteConfirmDialog from "@/src/components/shared/DeleteConfirmDialog";
 import ImagePreviewModal from "@/src/components/shared/ImagePreviewModal/ImagePreviewModal";
 import { ICompanyDocument } from "@/src/types/document";
 import { yupResolver } from "@hookform/resolvers/yup";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import { toast } from "react-toastify";
-import { useClientPagination } from "../../Materials/hooks/useClientPagination";
-import {
-  documentActions,
-  newDocumentId,
-  useDocumentStore,
-} from "../hooks/useDocumentStore";
+import { documentActions, newDocumentId, useDocumentStore } from "../hooks/useDocumentStore";
 import { useDocumentImagePreview } from "../hooks/useDocumentImagePreview";
-import { downloadDocument, openDocument } from "../utils/documentUtils";
+import DocumentsToolbar from "../shared/DocumentsToolbar";
+import { documentViewerHref, downloadDocument } from "../utils/documentUtils";
 import CompanyDocumentFormModal from "./CompanyDocumentFormModal";
-import CompanyDocumentsTable from "./CompanyDocumentsTable";
 import { CompanyDocumentFormType, companyDocumentSchema } from "./Schema";
 import { GetCompanyDocumentColumns } from "./TableColumns/CompanyDocumentColumns";
-import {
-  CompanyDocumentFilterField,
-  CompanyDocumentFilters,
-  CompanyDocumentFormState,
-} from "./types";
-import {
-  applyFilters,
-  filterOptionsOf,
-  toCompanyDocument,
-  toFormValues,
-} from "./utils/companyDocumentFormData";
+import { CompanyDocumentCommentState, CompanyDocumentFormState } from "./types";
+import { searchDocuments, toCompanyDocument, toFormValues } from "./utils/companyDocumentFormData";
 
 /** Document → Company: trainings, guidelines and company certificates. */
 export default function CompanyDocumentsPage() {
+  const router = useRouter();
   const { company } = useDocumentStore();
   const [formState, setFormState] = useState<CompanyDocumentFormState>({ open: false });
   const [deleting, setDeleting] = useState<ICompanyDocument>();
+  const [commenting, setCommenting] = useState<CompanyDocumentCommentState>();
   const [isPending, setIsPending] = useState(false);
   const [search, setSearch] = useState("");
   const { previewProps, openPreview } = useDocumentImagePreview();
-  const [filters, setFilters] = useState<CompanyDocumentFilters>({});
 
   const methods = useForm<CompanyDocumentFormType>({
     resolver: yupResolver(companyDocumentSchema),
@@ -56,11 +49,7 @@ export default function CompanyDocumentsPage() {
     const editing = formState.item;
     setIsPending(true);
     try {
-      const record = await toCompanyDocument(
-        editing?.id ?? newDocumentId("cd"),
-        data,
-        editing
-      );
+      const record = await toCompanyDocument(editing?.id ?? newDocumentId("cd"), data, editing);
       if (editing) {
         documentActions.updateCompany(editing.id, record);
         toast.success(`"${record.name}" updated`);
@@ -83,55 +72,51 @@ export default function CompanyDocumentsPage() {
     setDeleting(undefined);
   };
 
-  const filtered = useMemo(
-    () => applyFilters(company, filters, search),
-    [company, filters, search]
-  );
-  const pagination = useClientPagination(filtered);
+  const rows = useMemo(() => searchDocuments(company, search), [company, search]);
 
-  const filterOptions = useMemo(
-    () => ({
-      name: filterOptionsOf(company, "name"),
-      documentType: filterOptionsOf(company, "documentType"),
-      description: filterOptionsOf(company, "description"),
-      file: filterOptionsOf(company, "file"),
-    }),
-    [company]
-  );
-
-  const columns = GetCompanyDocumentColumns({
-    onOpen: (item) => openDocument(item.id),
-    onDownload: (item) => downloadDocument(item),
+  const allColumns = GetCompanyDocumentColumns({
+    onOpen: (item) => router.push(documentViewerHref(item.id)),
+    onDownload: (item) => void downloadDocument(item),
     onPreviewImage: openPreview,
     onEdit: openForm,
     onDelete: setDeleting,
-    filters,
-    filterOptions,
-    onFilterChange: (field: CompanyDocumentFilterField, value: string[]) => {
-      setFilters((prev) => ({ ...prev, [field]: value }));
-      pagination.resetPage();
-    },
   });
+  // "Action" always stays last; every other column can be moved.
+  const movable = allColumns.filter((c) => c.key !== "actions");
+  const layout = useColumnOrder("company-documents", movable.map((c) => c.key));
+  const columns = [...layout.order, "actions"].flatMap((k) => allColumns.filter((c) => c.key === k));
+  const commented = company.find((d) => d.id === commenting?.id);
 
   return (
     <div>
-      <CompanyDocumentsTable
-        columns={columns}
-        data={pagination.pagedItems}
-        totalItems={pagination.totalItems}
-        currentPage={pagination.currentPage}
-        itemsPerPage={pagination.itemsPerPage}
-        setCurrentPage={pagination.setCurrentPage}
-        setItemsPerPage={pagination.setItemsPerPage}
+      <DocumentsToolbar
         search={search}
-        handleSearchChange={(e) => {
-          setSearch(e.target.value);
-          pagination.resetPage();
-        }}
-        showCreateButton
-        createTitle="Add Documents"
-        setIsModalOpen={() => openForm()}
+        onSearchChange={setSearch}
+        searchPlaceholder="Search document, type or file..."
+        rearrange={
+          <RearrangeMenu
+            order={layout.order}
+            labels={Object.fromEntries(movable.map((c) => [c.key, c.header]))}
+            onChange={layout.setOrder}
+            onReset={layout.reset}
+          />
+        }
+        addLabel="Add Documents"
+        onAdd={() => openForm()}
       />
+
+      <div className="overflow-hidden rounded-lg border border-light-dark bg-white">
+        <CommentGrid
+          columns={columns}
+          rows={rows}
+          emptyMessage="No documents yet — add trainings, guidelines or certificates."
+          showCount
+          onMove={search ? undefined : documentActions.moveCompany}
+          onColumnMove={layout.move}
+          onEditComment={(row, column) => setCommenting({ id: row.id, key: column.key, header: column.header })}
+          onResetComment={(row, column) => documentActions.setCompanyComment(row.id, column.key, null)}
+        />
+      </div>
 
       <FormProvider {...methods}>
         <CompanyDocumentFormModal
@@ -143,6 +128,19 @@ export default function CompanyDocumentsPage() {
           currentFileName={formState.item?.file?.name}
         />
       </FormProvider>
+
+      {commenting && commented && (
+        <CommentModal
+          key={`${commenting.id}-${commenting.key}`}
+          context={`${commenting.header} · ${commented.name}`}
+          initial={commented.cellComments?.[commenting.key]}
+          onSave={(c) => {
+            documentActions.setCompanyComment(commented.id, commenting.key, commentText(c.html) || c.color ? c : null);
+            setCommenting(undefined);
+          }}
+          onClose={() => setCommenting(undefined)}
+        />
+      )}
 
       <ImagePreviewModal {...previewProps} size="large" />
 

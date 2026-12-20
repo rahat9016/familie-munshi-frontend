@@ -5,7 +5,6 @@ import {
 } from "@/src/types/document";
 import { saveDocumentImage, saveFileBody } from "../../utils/documentUtils";
 import { CompanyDocumentFormType } from "../Schema";
-import { CompanyDocumentFilterField, CompanyDocumentFilters } from "../types";
 
 export const COMPANY_DOCUMENT_TYPE_OPTIONS = COMPANY_DOCUMENT_TYPES.map((t) => ({
   label: t,
@@ -39,36 +38,13 @@ export const toCompanyDocument = async (
   };
 };
 
-export const filterValueOf = (
-  item: ICompanyDocument,
-  field: CompanyDocumentFilterField
-) => (field === "file" ? (item.file?.name ?? "") : item[field]);
-
-export const filterOptionsOf = (
-  items: ICompanyDocument[],
-  field: CompanyDocumentFilterField
-) =>
-  [...new Set(items.map((d) => filterValueOf(d, field)).filter(Boolean))].sort((a, b) =>
-    a.localeCompare(b)
-  );
-
-export const applyFilters = (
-  items: ICompanyDocument[],
-  filters: CompanyDocumentFilters,
-  search: string
-) => {
+/** Free-text search over the visible fields. */
+export const searchDocuments = (items: ICompanyDocument[], search: string) => {
   const q = search.trim().toLowerCase();
-  return items.filter((d) => {
-    if (
-      q &&
-      !`${d.name} ${d.documentType} ${d.description} ${d.file?.name ?? ""}`
-        .toLowerCase()
-        .includes(q)
-    )
-      return false;
-    return (Object.keys(filters) as CompanyDocumentFilterField[]).every((field) => {
-      const selected = filters[field];
-      return !selected?.length || selected.includes(filterValueOf(d, field));
-    });
-  });
+  if (!q) return items;
+  return items.filter((d) =>
+    `${d.name} ${d.documentType} ${d.description} ${d.file?.name ?? ""}`
+      .toLowerCase()
+      .includes(q)
+  );
 };

@@ -1,4 +1,5 @@
 import { BulkAccept, CheckResult, IInspection, INSPECTION_CHECKS } from "@/src/types/styleWorkspace";
+import { SUPER_ADMIN_ROLE } from "@/src/constants/auth/permissions";
 import { UserRole } from "@/src/utils/UserRoleEnum";
 
 /** Checkpoint click cycle: not checked → Pass → Marginal → Fail → not checked. */
@@ -14,13 +15,15 @@ const results = (i: IInspection) => INSPECTION_CHECKS.map((c) => i.checks[c] ?? 
 export const hasFailedCheck = (i: IInspection) => results(i).includes("Fail");
 
 /**
- * Ready to Ship may turn green when no checkpoint failed and Fabric Quality
- * has been checked (Pass or Marginal). Unchecked ("normal") checkpoints don't
- * block it — e.g. only Fabric Quality green, or all Marginal with one blank.
+ * Ready to Ship may turn green when no checkpoint failed and either Fabric
+ * Quality has been checked (Pass or Marginal) or only one checkpoint is
+ * still blank. Unchecked ("normal") checkpoints don't block it — e.g. only
+ * Fabric Quality green, or all Marginal with any one blank (review 10.12.26).
  */
 export const readyToShipBlocker = (i: IInspection): string | null => {
   if (hasFailedCheck(i)) return "A checkpoint failed — clear the failure first.";
-  if (!i.checks["Fabric Quality"]) return "Check Fabric Quality first.";
+  const blanks = results(i).filter((r) => !r).length;
+  if (!i.checks["Fabric Quality"] && blanks > 1) return "Check Fabric Quality first.";
   return null;
 };
 
@@ -41,9 +44,10 @@ export const nextBulkAccept = (i: IInspection): BulkAccept => {
 
 /**
  * Only branch managers may change Bulk Accept. The app has no dedicated role
- * yet, so the branch account and the admins count as branch managers.
+ * yet, so the branch account and the admins count as branch managers —
+ * including the backend's super admin (SYS_SUPER_ADMIN).
  */
-const BRANCH_MANAGER_ROLES: string[] = [UserRole.BRANCH, UserRole.ADMIN, UserRole.SUPER_ADMIN];
+const BRANCH_MANAGER_ROLES: string[] = [UserRole.BRANCH, UserRole.ADMIN, UserRole.SUPER_ADMIN, SUPER_ADMIN_ROLE];
 
 export const isBranchManager = (role?: string | null) =>
   !!role && BRANCH_MANAGER_ROLES.includes(role.toUpperCase());

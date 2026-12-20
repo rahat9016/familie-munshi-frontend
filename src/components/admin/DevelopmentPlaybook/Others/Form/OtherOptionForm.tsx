@@ -10,6 +10,7 @@ import { useFormContext } from "react-hook-form";
 import { OtherOptionFormType } from "../Schema";
 import { OtherOptionFormProps } from "../types";
 import { APPLICATION_AREA_OPTIONS } from "../utils/otherOptionFormData";
+import OtherOptionImagesField from "./OtherOptionImagesField";
 import OtherOptionTypeField from "./OtherOptionTypeField";
 
 export default function OtherOptionForm({
@@ -56,6 +57,11 @@ export default function OtherOptionForm({
           placeholder="Optional note"
           className="h-20"
         />
+      </div>
+
+      <div>
+        <InputLabel label="Pictures" />
+        <OtherOptionImagesField />
       </div>
 
       <div className="flex items-center justify-end gap-4 pt-2">

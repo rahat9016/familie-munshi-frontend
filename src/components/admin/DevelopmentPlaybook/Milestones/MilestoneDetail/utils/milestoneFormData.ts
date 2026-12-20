@@ -33,3 +33,12 @@ export const toSchedulePatch = (
   description: data.description.trim(),
   dates: { ...emptyDates(), ...data.dates },
 });
+
+/** Milestone · Date · Duration row; Date / Duration widths are adjustable. */
+export const MILESTONE_ROW_GRID =
+  "grid grid-cols-[minmax(0,1fr)_var(--ms-date,9.5rem)_var(--ms-dur,5.5rem)] gap-3";
+
+/** The two halves of the milestone list, split by a divider with room around it. */
+export const MILESTONE_HALVES = "grid xl:grid-cols-2";
+export const MILESTONE_HALF =
+  "xl:first:pr-10 xl:last:border-l xl:last:border-light-dark xl:last:pl-10";

@@ -1,5 +1,8 @@
 "use client";
 
+import { useColumnOrder } from "@/src/components/admin/shared/CommentGrid/useColumnOrder";
+import { commentText } from "@/src/components/shared/CellComment/commentColors";
+import CommentModal from "@/src/components/shared/CellComment/CommentModal";
 import DeleteConfirmDialog from "@/src/components/shared/DeleteConfirmDialog";
 import { ITimeSchedule } from "@/src/types/playbook";
 import { yupResolver } from "@hookform/resolvers/yup";
@@ -7,22 +10,16 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import { toast } from "react-toastify";
-import { useClientPagination } from "../../Materials/hooks/useClientPagination";
 import { playbookActions, usePlaybookStore } from "../hooks/usePlaybookStore";
 import { scheduleRoute } from "../utils/playbookUtils";
 import MilestonesTable from "./MilestonesTable";
 import { TimeScheduleFormType, timeScheduleSchema } from "./Schema";
 import { GetTimeScheduleColumns } from "./TableColumns/TimeScheduleColumns";
 import TimeScheduleFormModal from "./TimeScheduleFormModal";
+import { TimeScheduleCommentState, TimeScheduleFormState } from "./types";
 import {
-  TimeScheduleFilterField,
-  TimeScheduleFilters,
-  TimeScheduleFormState,
-} from "./types";
-import {
-  applyFilters,
-  filterOptionsOf,
   isDuplicateSchedule,
+  searchSchedules,
   toFormValues,
   toNewSchedule,
 } from "./utils/timeScheduleFormData";
@@ -37,7 +34,7 @@ export default function MilestonesPage() {
   const [formState, setFormState] = useState<TimeScheduleFormState>({ open: false });
   const [deleting, setDeleting] = useState<ITimeSchedule>();
   const [search, setSearch] = useState("");
-  const [filters, setFilters] = useState<TimeScheduleFilters>({});
+  const [commenting, setCommenting] = useState<TimeScheduleCommentState>();
 
   const methods = useForm<TimeScheduleFormType>({
     resolver: yupResolver(timeScheduleSchema),
@@ -76,54 +73,56 @@ export default function MilestonesPage() {
     setDeleting(undefined);
   };
 
-  const filtered = useMemo(
-    () => applyFilters(schedules, filters, search),
-    [schedules, filters, search]
-  );
-  const pagination = useClientPagination(filtered);
-
-  const filterOptions = useMemo(
-    () => ({
-      name: filterOptionsOf(schedules, "name"),
-      collectionType: filterOptionsOf(schedules, "collectionType"),
-      totalDuration: filterOptionsOf(schedules, "totalDuration"),
-    }),
-    [schedules]
-  );
-
-  const columns = GetTimeScheduleColumns({
+  const allColumns = GetTimeScheduleColumns({
     onOpen: (item) => router.push(scheduleRoute(item.id)),
     onEdit: openForm,
     onDelete: setDeleting,
     onDescriptionChange: (item, description) =>
       playbookActions.updateSchedule(item.id, { description }),
-    filters,
-    filterOptions,
-    onFilterChange: (field: TimeScheduleFilterField, value: string[]) => {
-      setFilters((prev) => ({ ...prev, [field]: value }));
-      pagination.resetPage();
-    },
   });
+  // "Action" always stays last; every other column can be moved.
+  const movable = allColumns.filter((c) => c.key !== "actions");
+  const layout = useColumnOrder("playbook-milestones", movable.map((c) => c.key));
+  const columns = [...layout.order, "actions"].flatMap((k) => allColumns.filter((c) => c.key === k));
+
+  const rows = useMemo(() => searchSchedules(schedules, search), [schedules, search]);
+  const commented = schedules.find((s) => s.id === commenting?.id);
 
   return (
     <div>
       <MilestonesTable
         columns={columns}
-        data={pagination.pagedItems}
-        totalItems={pagination.totalItems}
-        currentPage={pagination.currentPage}
-        itemsPerPage={pagination.itemsPerPage}
-        setCurrentPage={pagination.setCurrentPage}
-        setItemsPerPage={pagination.setItemsPerPage}
+        rows={rows}
         search={search}
-        handleSearchChange={(e) => {
-          setSearch(e.target.value);
-          pagination.resetPage();
-        }}
-        showCreateButton
-        createTitle="Create Time Schedule"
-        setIsModalOpen={() => openForm()}
+        onSearch={setSearch}
+        columnOrder={layout.order}
+        columnLabels={Object.fromEntries(movable.map((c) => [c.key, c.header]))}
+        onColumnOrder={layout.setOrder}
+        onColumnReset={layout.reset}
+        createLabel="Create Time Schedule"
+        onCreate={() => openForm()}
+        onMove={playbookActions.moveSchedules}
+        onColumnMove={layout.move}
+        onEditComment={(row, column) => setCommenting({ id: row.id, key: column.key, header: column.header })}
+        onResetComment={(row, column) => playbookActions.setScheduleComment(row.id, column.key, null)}
       />
+
+      {commenting && commented && (
+        <CommentModal
+          key={`${commenting.id}-${commenting.key}`}
+          context={`${commenting.header} · ${commented.name}`}
+          initial={commented.cellComments?.[commenting.key]}
+          onSave={(c) => {
+            playbookActions.setScheduleComment(
+              commented.id,
+              commenting.key,
+              commentText(c.html) || c.color ? c : null
+            );
+            setCommenting(undefined);
+          }}
+          onClose={() => setCommenting(undefined)}
+        />
+      )}
 
       <FormProvider {...methods}>
         <TimeScheduleFormModal

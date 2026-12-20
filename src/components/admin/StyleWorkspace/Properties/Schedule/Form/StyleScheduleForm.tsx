@@ -2,7 +2,13 @@
 
 import MilestoneDateField from "@/src/components/admin/DevelopmentPlaybook/Milestones/MilestoneDetail/Form/MilestoneDateField";
 import { MilestoneFormType } from "@/src/components/admin/DevelopmentPlaybook/Milestones/MilestoneDetail/Schema";
-import { MILESTONE_COLUMNS } from "@/src/components/admin/DevelopmentPlaybook/Milestones/MilestoneDetail/utils/milestoneFormData";
+import MilestoneHeaderRow from "@/src/components/admin/DevelopmentPlaybook/Milestones/MilestoneDetail/Form/MilestoneHeaderRow";
+import {
+  MILESTONE_COLUMNS,
+  MILESTONE_HALF,
+  MILESTONE_HALVES,
+} from "@/src/components/admin/DevelopmentPlaybook/Milestones/MilestoneDetail/utils/milestoneFormData";
+import { useMilestoneColumnWidths } from "@/src/components/admin/DevelopmentPlaybook/hooks/useMilestoneColumnWidths";
 import { durationLabel, totalDuration } from "@/src/components/admin/DevelopmentPlaybook/utils/playbookUtils";
 import { Button } from "@/src/components/ui/button";
 import { MILESTONE_KEYS, MilestoneDates } from "@/src/types/playbook";
@@ -17,6 +23,7 @@ const nextOf = (index: number) => MILESTONE_KEYS[index + 1];
 export default function StyleScheduleForm({ schedule, readOnly, onSubmit, onCancel }: StyleScheduleFormProps) {
   const methods = useFormContext<MilestoneFormType>();
   const dates = useWatch({ control: methods.control, name: "dates" }) as MilestoneDates;
+  const widths = useMilestoneColumnWidths();
   const changed = MILESTONE_KEYS.filter((k) => (dates[k] ?? "") !== (schedule.dates[k] ?? ""));
 
   const usePlaybookDates = () =>
@@ -35,14 +42,10 @@ export default function StyleScheduleForm({ schedule, readOnly, onSubmit, onCanc
       </div>
 
       {/* A disabled fieldset turns every date box read-only at once. */}
-      <fieldset disabled={readOnly} className="grid min-h-0 flex-1 gap-x-8 overflow-y-auto px-6 py-2 xl:grid-cols-2">
+      <fieldset disabled={readOnly} className={`${MILESTONE_HALVES} min-h-0 flex-1 overflow-y-auto px-6 py-2`} style={widths.style}>
         {MILESTONE_COLUMNS.map((column, c) => (
-          <div key={c}>
-            <div className="grid grid-cols-[minmax(0,1fr)_9.5rem_5.5rem] gap-2 border-b border-light-dark py-2 text-xs font-medium uppercase tracking-wide text-secondary-gary">
-              <span>Milestone</span>
-              <span>Date</span>
-              <span className="text-right">Duration</span>
-            </div>
+          <div key={c} className={MILESTONE_HALF}>
+            <MilestoneHeaderRow />
             {column.map((key) => (
               <MilestoneDateField
                 key={key}

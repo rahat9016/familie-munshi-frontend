@@ -17,6 +17,8 @@ export interface TimeScheduleFormState {
   item?: ITimeSchedule;
 }
 
-export type TimeScheduleFilterField = "name" | "collectionType" | "totalDuration";
-
-export type TimeScheduleFilters = Partial<Record<TimeScheduleFilterField, string[]>>;
+export interface TimeScheduleCommentState {
+  id: string;
+  key: string;
+  header: string;
+}

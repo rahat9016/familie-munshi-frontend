@@ -13,11 +13,18 @@ import {
   productionDuration,
   totalDuration,
 } from "../../../utils/playbookUtils";
+import { useMilestoneColumnWidths } from "../../../hooks/useMilestoneColumnWidths";
 import { COLLECTION_TYPE_OPTIONS } from "../../utils/timeScheduleFormData";
 import { MilestoneFormType } from "../Schema";
 import { MilestoneFormProps } from "../types";
-import { MILESTONE_COLUMNS, QUARTER_OPTIONS } from "../utils/milestoneFormData";
+import {
+  MILESTONE_COLUMNS,
+  MILESTONE_HALF,
+  MILESTONE_HALVES,
+  QUARTER_OPTIONS,
+} from "../utils/milestoneFormData";
 import MilestoneDateField from "./MilestoneDateField";
+import MilestoneHeaderRow from "./MilestoneHeaderRow";
 
 const nextOf = (index: number) => MILESTONE_KEYS[index + 1];
 
@@ -29,6 +36,7 @@ export default function MilestoneForm({
   const methods = useFormContext<MilestoneFormType>();
   const dates = useWatch({ control: methods.control, name: "dates" }) as MilestoneDates;
   const { isDirty } = methods.formState;
+  const widths = useMilestoneColumnWidths();
 
   return (
     <form onSubmit={methods.handleSubmit(onSubmit)} className="space-y-4">
@@ -55,14 +63,10 @@ export default function MilestoneForm({
           </div>
         </header>
 
-        <div className="grid gap-x-8 px-5 py-2 xl:grid-cols-2">
+        <div className={`${MILESTONE_HALVES} px-5 py-2`} style={widths.style}>
           {MILESTONE_COLUMNS.map((column, c) => (
-            <div key={c}>
-              <div className="grid grid-cols-[minmax(0,1fr)_9.5rem_5.5rem] gap-2 border-b border-light-dark py-2 text-xs font-medium uppercase tracking-wide text-secondary-gary">
-                <span>Milestone</span>
-                <span>Date</span>
-                <span className="text-right">Duration</span>
-              </div>
+            <div key={c} className={MILESTONE_HALF}>
+              <MilestoneHeaderRow />
               {column.map((key) => (
                 <MilestoneDateField
                   key={key}

@@ -4,7 +4,6 @@ import {
   IOtherOption,
 } from "@/src/types/playbook";
 import { OtherOptionFormType } from "../Schema";
-import { OtherOptionFilterField, OtherOptionFilters } from "../types";
 
 export const APPLICATION_AREA_OPTIONS = APPLICATION_AREAS.map((a) => ({
   label: a,
@@ -16,6 +15,7 @@ export const toFormValues = (item?: IOtherOption): OtherOptionFormType => ({
   type: item?.type ?? "",
   applicationArea: item?.applicationArea ?? "Style",
   description: item?.description ?? "",
+  images: item?.images ?? [],
 });
 
 /** Reuse the stored spelling of an existing type ("fit" → "Fit"). */
@@ -29,6 +29,7 @@ export const toOptionPayload = (
     type: existingTypes.find((t) => t.toLowerCase() === type.toLowerCase()) ?? type,
     applicationArea: data.applicationArea as ApplicationArea,
     description: data.description.trim(),
+    images: data.images,
   };
 };
 
@@ -48,28 +49,11 @@ export const isDuplicateOption = (
 export const typesOf = (options: IOtherOption[]) =>
   [...new Set(options.map((o) => o.type))].sort((a, b) => a.localeCompare(b));
 
-export const filterOptionsOf = (
-  options: IOtherOption[],
-  field: OtherOptionFilterField
-) => [...new Set(options.map((o) => o[field]))].sort((a, b) => a.localeCompare(b));
-
-export const applyFilters = (
-  options: IOtherOption[],
-  filters: OtherOptionFilters,
-  search: string
-) => {
+/** Free-text search over every text column. */
+export const searchOptions = (options: IOtherOption[], search: string) => {
   const q = search.trim().toLowerCase();
-  return options.filter((o) => {
-    if (
-      q &&
-      !`${o.name} ${o.type} ${o.applicationArea} ${o.description}`
-        .toLowerCase()
-        .includes(q)
-    )
-      return false;
-    return (Object.keys(filters) as OtherOptionFilterField[]).every((field) => {
-      const selected = filters[field];
-      return !selected?.length || selected.includes(o[field]);
-    });
-  });
+  if (!q) return options;
+  return options.filter((o) =>
+    `${o.name} ${o.type} ${o.applicationArea} ${o.description}`.toLowerCase().includes(q)
+  );
 };

@@ -1,43 +1,41 @@
 "use client";
 
-import { DataTable } from "@/src/components/ui/data-table";
-import { ITableProps } from "@/src/types/common/common";
+import CommentGrid, { CommentGridColumn } from "@/src/components/admin/shared/CommentGrid/CommentGrid";
+import { IOtherOption } from "@/src/types/playbook";
 import { ListPlus } from "lucide-react";
+import PlaybookGridCard, { PlaybookGridCardProps } from "../shared/PlaybookGridCard";
 
-const OthersTable = <T,>({
+interface OthersTableProps extends Omit<PlaybookGridCardProps, "title" | "icon" | "searchPlaceholder" | "children"> {
+  columns: CommentGridColumn<IOtherOption>[];
+  rows: IOtherOption[];
+  onMove: (ids: string[], targetId: string, after: boolean) => void;
+  onColumnMove: (key: string, targetKey: string, after: boolean) => void;
+  onEditComment: (row: IOtherOption, column: CommentGridColumn<IOtherOption>) => void;
+  onResetComment: (row: IOtherOption, column: CommentGridColumn<IOtherOption>) => void;
+}
+
+/** Others card + comment grid (filters, row drag, cell comments). */
+export default function OthersTable({
   columns,
-  data,
-  totalItems = 0,
-  currentPage = 1,
-  itemsPerPage = 10,
-  setCurrentPage,
-  setItemsPerPage,
-  search = "",
-  handleSearchChange,
-  setIsModalOpen,
-  showCreateButton = false,
-  createTitle,
-}: ITableProps<T>) => (
-  <DataTable
-    columns={columns}
-    data={Array.isArray(data) ? data : []}
-    totalItems={totalItems}
-    currentPage={currentPage}
-    itemsPerPage={itemsPerPage}
-    onPageChange={setCurrentPage}
-    setItemsPerPage={setItemsPerPage}
-    icon={<ListPlus />}
-    title="Others"
-    showSearch
-    searchValue={search}
-    onSearchChange={handleSearchChange}
-    searchPlaceholder="Search option, type or area..."
-    isShowStatus={false}
-    showColumnFilters
-    createTitle={createTitle}
-    IsCreate={showCreateButton}
-    setIsModalOpen={setIsModalOpen}
-  />
-);
-
-export default OthersTable;
+  rows,
+  onMove,
+  onColumnMove,
+  onEditComment,
+  onResetComment,
+  ...card
+}: OthersTableProps) {
+  return (
+    <PlaybookGridCard title="Others" icon={<ListPlus />} searchPlaceholder="Search option, type or area..." {...card}>
+      <CommentGrid
+        columns={columns}
+        rows={rows}
+        emptyMessage="No options yet"
+        showCount
+        onMove={onMove}
+        onColumnMove={onColumnMove}
+        onEditComment={onEditComment}
+        onResetComment={onResetComment}
+      />
+    </PlaybookGridCard>
+  );
+}

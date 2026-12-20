@@ -1,5 +1,6 @@
 "use client";
 
+import { ICellComment } from "@/src/types/common/cellComment";
 import { IOtherOption, ITimeSchedule } from "@/src/types/playbook";
 import {
   createLocalStore,
@@ -11,6 +12,7 @@ import {
   SEED_OTHER_OPTIONS,
   SEED_TIME_SCHEDULES,
 } from "../data/mockPlaybookData";
+import { moveIds, withComment } from "../../StyleWorkspace/Specification/Bom/utils/bomUtils";
 
 /** Local store for the Development Playbook until the backend exists. */
 export interface PlaybookState {
@@ -32,7 +34,20 @@ export const playbookActions = {
     return item;
   },
   updateSchedule: (id: string, patch: Partial<ITimeSchedule>) =>
-    store.setState((s) => ({ ...s, schedules: patchById(s.schedules, id, patch) })),
+    store.setState((s) => ({
+      ...s,
+      schedules: patchById(s.schedules, id, { ...patch, modifiedAt: nowIso() }),
+    })),
+  /** Drag & drop: move `ids` before / after `targetId`. */
+  moveSchedules: (ids: string[], targetId: string, after: boolean) =>
+    store.setState((s) => ({ ...s, schedules: moveIds(s.schedules, ids, targetId, after) })),
+  setScheduleComment: (id: string, key: string, comment: ICellComment | null) =>
+    store.setState((s) => ({
+      ...s,
+      schedules: s.schedules.map((x) =>
+        x.id === id ? { ...x, cellComments: withComment(x.cellComments, key, comment) } : x
+      ),
+    })),
   deleteSchedule: (id: string) =>
     store.setState((s) => ({
       ...s,
@@ -46,6 +61,15 @@ export const playbookActions = {
   },
   updateOption: (id: string, patch: Partial<IOtherOption>) =>
     store.setState((s) => ({ ...s, options: patchById(s.options, id, patch) })),
+  moveOptions: (ids: string[], targetId: string, after: boolean) =>
+    store.setState((s) => ({ ...s, options: moveIds(s.options, ids, targetId, after) })),
+  setOptionComment: (id: string, key: string, comment: ICellComment | null) =>
+    store.setState((s) => ({
+      ...s,
+      options: s.options.map((x) =>
+        x.id === id ? { ...x, cellComments: withComment(x.cellComments, key, comment) } : x
+      ),
+    })),
   deleteOption: (id: string) =>
     store.setState((s) => ({
       ...s,

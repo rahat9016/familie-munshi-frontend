@@ -5,6 +5,8 @@
  * should return later.
  */
 
+import { ICellComment } from "../common/cellComment";
+
 // ── Time schedules (Milestones tab) ────────────────────────────────────
 
 export const COLLECTION_TYPES = [
@@ -85,6 +87,9 @@ export interface ITimeSchedule {
   description: string;
   dates: MilestoneDates;
   createdAt: string;
+  modifiedAt?: string;
+  /** Per-cell comments on the Milestones list, keyed by column. */
+  cellComments?: Record<string, ICellComment>;
 }
 
 // ── Others (custom option lists) ───────────────────────────────────────
@@ -110,5 +115,9 @@ export interface IOtherOption {
   type: string;
   applicationArea: ApplicationArea;
   description: string;
+  /** Data URLs of reference pictures, first one is the thumbnail. */
+  images?: string[];
   createdAt: string;
+  /** Per-cell comments on the Others list, keyed by column. */
+  cellComments?: Record<string, ICellComment>;
 }

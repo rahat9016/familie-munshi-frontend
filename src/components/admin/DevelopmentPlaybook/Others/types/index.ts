@@ -23,6 +23,22 @@ export interface OtherOptionFormState {
   item?: IOtherOption;
 }
 
-export type OtherOptionFilterField = "name" | "type" | "applicationArea";
 
-export type OtherOptionFilters = Partial<Record<OtherOptionFilterField, string[]>>;
+export interface OtherOptionImageCellProps {
+  option: IOtherOption;
+  /** Open the big picture view at this picture. */
+  onOpen: (index: number) => void;
+  /** Image files dropped on the cell. */
+  onAdd: (files: File[]) => void;
+}
+
+export interface OtherOptionPreviewState {
+  id: string;
+  index: number;
+}
+
+export interface OtherOptionCommentState {
+  id: string;
+  key: string;
+  header: string;
+}

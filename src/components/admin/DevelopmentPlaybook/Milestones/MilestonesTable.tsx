@@ -1,43 +1,47 @@
 "use client";
 
-import { DataTable } from "@/src/components/ui/data-table";
-import { ITableProps } from "@/src/types/common/common";
+import CommentGrid, { CommentGridColumn } from "@/src/components/admin/shared/CommentGrid/CommentGrid";
+import { ITimeSchedule } from "@/src/types/playbook";
 import { CalendarClock } from "lucide-react";
+import PlaybookGridCard, { PlaybookGridCardProps } from "../shared/PlaybookGridCard";
 
-const MilestonesTable = <T,>({
+interface MilestonesTableProps
+  extends Omit<PlaybookGridCardProps, "title" | "icon" | "searchPlaceholder" | "children"> {
+  columns: CommentGridColumn<ITimeSchedule>[];
+  rows: ITimeSchedule[];
+  onMove: (ids: string[], targetId: string, after: boolean) => void;
+  onColumnMove: (key: string, targetKey: string, after: boolean) => void;
+  onEditComment: (row: ITimeSchedule, column: CommentGridColumn<ITimeSchedule>) => void;
+  onResetComment: (row: ITimeSchedule, column: CommentGridColumn<ITimeSchedule>) => void;
+}
+
+/** Time schedules card + comment grid (filters, row drag, cell comments). */
+export default function MilestonesTable({
   columns,
-  data,
-  totalItems = 0,
-  currentPage = 1,
-  itemsPerPage = 10,
-  setCurrentPage,
-  setItemsPerPage,
-  search = "",
-  handleSearchChange,
-  setIsModalOpen,
-  showCreateButton = false,
-  createTitle,
-}: ITableProps<T>) => (
-  <DataTable
-    columns={columns}
-    data={Array.isArray(data) ? data : []}
-    totalItems={totalItems}
-    currentPage={currentPage}
-    itemsPerPage={itemsPerPage}
-    onPageChange={setCurrentPage}
-    setItemsPerPage={setItemsPerPage}
-    icon={<CalendarClock />}
-    title="Milestones"
-    showSearch
-    searchValue={search}
-    onSearchChange={handleSearchChange}
-    searchPlaceholder="Search time schedule..."
-    isShowStatus={false}
-    showColumnFilters
-    createTitle={createTitle}
-    IsCreate={showCreateButton}
-    setIsModalOpen={setIsModalOpen}
-  />
-);
-
-export default MilestonesTable;
+  rows,
+  onMove,
+  onColumnMove,
+  onEditComment,
+  onResetComment,
+  ...card
+}: MilestonesTableProps) {
+  return (
+    <PlaybookGridCard
+      title="Milestones"
+      icon={<CalendarClock />}
+      searchPlaceholder="Search schedule, type or description..."
+      {...card}
+    >
+      <CommentGrid
+        columns={columns}
+        rows={rows}
+        emptyMessage="No time schedules yet"
+        showCount
+        onMove={onMove}
+        onColumnMove={onColumnMove}
+        onEditComment={onEditComment}
+        onResetComment={onResetComment}
+      />
+    </PlaybookGridCard>
+  );
+}

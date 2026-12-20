@@ -6,6 +6,7 @@ import { useFormContext, useWatch } from "react-hook-form";
 import { daysBetween, plusDays } from "../../../utils/playbookUtils";
 import { MilestoneFormType } from "../Schema";
 import { MilestoneDateFieldProps } from "../types";
+import { MILESTONE_ROW_GRID } from "../utils/milestoneFormData";
 
 const INPUT =
   "h-9 rounded-md border bg-white px-2 text-sm text-secondary outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:cursor-not-allowed disabled:bg-light disabled:text-secondary-gary";
@@ -41,7 +42,7 @@ export default function MilestoneDateField({
   };
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_9.5rem_5.5rem] items-start gap-2 border-b border-light-dark/60 py-2 last:border-b-0">
+    <div className={cn(MILESTONE_ROW_GRID, "items-start border-b border-light-dark/60 py-2 last:border-b-0")}>
       <label
         htmlFor={`milestone-${milestone}`}
         className="pt-2 text-sm font-semibold text-secondary"

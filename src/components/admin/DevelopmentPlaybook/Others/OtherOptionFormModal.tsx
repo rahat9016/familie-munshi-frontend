@@ -19,7 +19,7 @@ export default function OtherOptionFormModal({
       open={isOpen}
       onOpenChange={(open) => !open && !props.isPending && props.onCancel()}
     >
-      <DialogContent className="bg-white sm:max-w-md">
+      <DialogContent className="max-h-[90vh] overflow-y-auto bg-white sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="text-xl font-semibold text-primary">
             {isEdit ? "Update Option" : "New Option"}

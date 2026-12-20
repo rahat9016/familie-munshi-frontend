@@ -7,7 +7,9 @@ import { commentText } from "@/src/components/shared/CellComment/commentColors";
 import CommentModal from "@/src/components/shared/CellComment/CommentModal";
 import DeleteConfirmDialog from "@/src/components/shared/DeleteConfirmDialog";
 import { Button } from "@/src/components/ui/button";
+import { useStoreQtyOf } from "@/src/components/admin/BranchBoxes/hooks/useBoxStore";
 import { useAppSelector } from "@/src/lib/redux/hooks";
+import { skuStockKey } from "@/src/types/branchBox";
 import { ICellComment } from "@/src/types/common/cellComment";
 import { IStyleSku } from "@/src/types/styleWorkspace";
 import { nowIso, patchById } from "@/src/utils/createLocalStore";
@@ -27,6 +29,7 @@ import SkuCreateModal from "./SkuCreateModal";
 import SkuFormModal from "./SkuFormModal";
 import { GetSkuColumns } from "./TableColumns/SkuColumns";
 import {
+  activeMismatches,
   allPairs,
   cellKey,
   emptyCreateForm,
@@ -73,6 +76,7 @@ export default function SkusPage({ route }: { route: ArticleRouteParams }) {
   const colorways = styleColorways.length ? active : ACTIVE_COLORWAYS;
   const { sizes } = useStyleSizeSetup(articleId);
   const existing = skus.map(cellKey);
+  const stored = useStoreQtyOf(articleId);
 
   const patch = (id: string, p: Partial<IStyleSku>) =>
     updateWorkspace(articleId, (ws) => ({
@@ -92,6 +96,39 @@ export default function SkusPage({ route }: { route: ArticleRouteParams }) {
     }));
     toast.success(`${fresh.length} SKU(s) created${skipped ? `, ${skipped} already existed` : ""}`);
     return true;
+  };
+
+  /**
+   * Mass Create SKUs: Active follows the Colorways tab (inactive colorway →
+   * unticked, active → ticked), then every missing active colorway × size is
+   * added, ticked.
+   */
+  const massCreate = () => {
+    const flips = activeMismatches(skus, colorways);
+    const fresh = withoutExisting(allPairs(colorways, sizes), existing);
+    if (!flips.length && !fresh.length) {
+      toast.info("SKUs already match the active colorways — nothing to change.");
+      return;
+    }
+    const now = nowIso();
+    const flipIds = new Set(flips.map((s) => s.id));
+    updateWorkspace(articleId, (ws) => {
+      const synced = ws.styleSkus.map((s) =>
+        flipIds.has(s.id) ? { ...s, active: !s.active, modifiedAt: now, modifiedBy: user } : s
+      );
+      return { styleSkus: [...synced, ...toNewSkus(fresh, articleId, synced, user)] };
+    });
+    const off = flips.filter((s) => s.active).length;
+    const on = flips.length - off;
+    toast.success(
+      [
+        fresh.length && `${fresh.length} SKU(s) created`,
+        off && `${off} deactivated (colorway inactive)`,
+        on && `${on} re-activated`,
+      ]
+        .filter(Boolean)
+        .join(", ")
+    );
   };
 
   const onCreate = (data: SkuCreateFormType, andNew: boolean) => {
@@ -141,6 +178,7 @@ export default function SkusPage({ route }: { route: ArticleRouteParams }) {
       const code = styleColorways.find(([, c]) => c.colorway === colorway)?.[0];
       return code && colorwayRoute(route, code);
     },
+    storeQty: (s) => stored[skuStockKey({ articleId, colorway: s.colorway, size: s.size })] ?? 0,
     onToggleActive: (s) => patch(s.id, { active: !s.active }),
     onEdit: openEdit,
     onDelete: setDeleting,
@@ -202,9 +240,9 @@ export default function SkusPage({ route }: { route: ArticleRouteParams }) {
             </Button>
             <Button
               variant="outline"
-              disabled={!colorways.length}
-              onClick={() => create(allPairs(colorways, sizes))}
-              title="Create a SKU for every active colorway and size"
+              disabled={!colorways.length && !skus.length}
+              onClick={massCreate}
+              title="Create a SKU for every active colorway and size; SKUs of inactive colorways are unticked"
               className="h-11 gap-1.5"
             >
               <Layers className="size-4" /> Mass Create SKUs

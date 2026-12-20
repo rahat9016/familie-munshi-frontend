@@ -129,6 +129,20 @@ export function useWorkspacesOf(styles: string[]) {
 /** Saved data per style (styles nobody opened yet are missing). */
 export const useStoredWorkspaces = () => store.useStore().byArticle;
 
+/**
+ * Style SKU by its Variant # Production, Variant # Sample or Style SKU code
+ * (e.g. an order line), searched in every style with saved data.
+ */
+export const findStyleSku = (code: string): { articleId: string; sku: IStyleSku } | undefined => {
+  if (!code) return;
+  for (const articleId of Object.keys(store.getState().byArticle)) {
+    const sku = getWorkspace(articleId).styleSkus.find(
+      (s) => s.variantProduction === code || s.variantSample === code || s.styleSku === code
+    );
+    if (sku) return { articleId, sku };
+  }
+};
+
 /** Looks a style document up in the saved state (viewer tab, outside render). */
 export const findStyleDocument = (id: string): IStyleDocument | undefined => {
   for (const ws of Object.values(store.getState().byArticle)) {
@@ -151,6 +165,14 @@ export const updateWorkspace = (
       ...s,
       byArticle: { ...s.byArticle, [articleId]: { ...current, ...updater(current) } },
     };
+  });
+
+/** Drops everything stored for a deleted style. */
+export const removeWorkspace = (articleId: string) =>
+  store.setState((s) => {
+    const byArticle = { ...s.byArticle };
+    delete byArticle[articleId];
+    return { ...s, byArticle };
   });
 
 export const addCanvasUpload = (dataUrl: string) =>

@@ -10,6 +10,8 @@ import {
   IPaymentHistoryEntry,
 } from "@/src/types/ecommerce/order";
 import AdminBackButton from "@/src/components/shared/AdminBackButton/AdminBackButton";
+import { useAppSelector } from "@/src/lib/redux/hooks";
+import { takeDeliveredStock } from "../utils/orderStock";
 import Image from "next/image";
 import {
   Package,
@@ -71,6 +73,8 @@ interface OrderDetailProps {
 
 export default function OrderDetail({ orderId }: OrderDetailProps) {
   const order = dummyOrders.find((o) => o.id === orderId);
+  const { firstName, lastName } = useAppSelector((s) => s.auth.userInformation);
+  const user = [firstName, lastName].filter(Boolean).join(" ") || "Super Admin";
   const [orderStatus, setOrderStatus] = useState<OrderStatus>(
     order?.orderStatus ?? OrderStatus.PENDING
   );
@@ -114,6 +118,18 @@ export default function OrderDetail({ orderId }: OrderDetailProps) {
     const prevStatus = orderStatus;
     setOrderStatus(pendingOrderStatus);
     setShowConfirmDialog(false);
+
+    // Delivered: the pieces leave the branch Boxes (style SKUs' Total Store Qty).
+    if (pendingOrderStatus === OrderStatus.DELIVERED && prevStatus !== OrderStatus.DELIVERED) {
+      const stock = takeDeliveredStock(order, user);
+      if (stock.taken) toast.info(`📦 ${stock.taken} piece(s) taken out of the branch boxes`, { autoClose: 4000 });
+      if (stock.short)
+        toast.warn(`📦 ${stock.short} piece(s) were not in any box — check Branches → Boxes`, { autoClose: 6000 });
+    }
+    // Returned pieces count again once they are put back in a Box.
+    if (pendingOrderStatus === OrderStatus.RETURNED && prevStatus !== OrderStatus.RETURNED) {
+      toast.info("📦 Put the returned pieces back in a box: Branches → Boxes → Customer return", { autoClose: 6000 });
+    }
 
     // Auto-refund for online-paid orders when cancelling or returning
     const shouldAutoRefund =

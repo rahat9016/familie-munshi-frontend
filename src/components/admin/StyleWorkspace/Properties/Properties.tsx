@@ -15,6 +15,7 @@ import { useStyleSizeSetup } from "../hooks/useStyleSizeSetup";
 import { getWorkspace, updateWorkspace, useWorkspace } from "../hooks/useWorkspaceStore";
 import { ArticleRouteParams } from "../utils/workspaceUtils";
 import { CommentProvider } from "./Cells/CommentBox";
+import DeleteStyle from "./DeleteStyle";
 import { useStyleMarketing } from "./hooks/useStyleMarketing";
 import ImageSets from "./Images/ImageSets";
 import MarketingInfo from "./MarketingInfo";
@@ -184,7 +185,10 @@ export default function StylePropertiesPage({ route }: { route: ArticleRoutePara
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <WorkflowActions p={p} status={promoteStatus} onAction={onAction} />
-                <PdfActions build={buildPdf} fileName={`style-${articleId}.pdf`} />
+                <div className="flex flex-wrap items-center gap-2">
+                  <PdfActions build={buildPdf} fileName={`style-${articleId}.pdf`} />
+                  <DeleteStyle route={route} createdAt={created?.createdAt} />
+                </div>
               </div>
               {locked && (
                 <p className="flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">

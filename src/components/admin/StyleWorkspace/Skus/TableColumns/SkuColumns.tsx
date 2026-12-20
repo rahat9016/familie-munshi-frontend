@@ -13,6 +13,8 @@ export interface SkuRowActions {
   /** Is this colorway active on the style's Colorways tab? */
   isColorwayActive: (colorway: string) => boolean;
   colorwayHref: (colorway: string) => string | undefined;
+  /** Pieces of this colorway + size in every branch's Boxes. */
+  storeQty: (sku: IStyleSku) => number;
   onToggleActive: (sku: IStyleSku) => void;
   onEdit?: (sku: IStyleSku) => void;
   onDelete?: (sku: IStyleSku) => void;
@@ -42,6 +44,7 @@ const text = (
 export const GetSkuColumns = ({
   isColorwayActive,
   colorwayHref,
+  storeQty,
   onToggleActive,
   onEdit,
   onDelete,
@@ -98,6 +101,8 @@ export const GetSkuColumns = ({
   text("totalOrderQty", "Total Order Qty", "min-w-28", (r) => String(r.totalOrderQty), { align: "right" }),
   text("variantSample", "Variant # Sample", "min-w-32", (r) => r.variantSample),
   text("variantProduction", "Variant # Production", "min-w-32", (r) => r.variantProduction),
+  // Branch → Boxes stock: down on delivery, up when a return goes back in a Box (client review 20.12.2026).
+  text("totalStoreQty", "Total Store Qty", "min-w-28", (r) => String(storeQty(r)), { align: "right" }),
   text("createdAt", "Created", "min-w-36", (r) => dateTime(r.createdAt), { align: "right" }),
   text("createdBy", "Created By", "min-w-32", (r) => r.createdBy, { accent: true }),
   text("modifiedAt", "Modified", "min-w-36", (r) => dateTime(r.modifiedAt), { align: "right" }),

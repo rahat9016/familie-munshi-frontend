@@ -107,8 +107,13 @@ const stylePropertySlice = createSlice({
         },
       }),
     },
+    /** Deletes a style (only allowed by the rule in Properties/utils/styleDelete). */
+    removeProperty: (state, action: PayloadAction<string>) => {
+      delete state.items[action.payload];
+      persistItems(state.items);
+    },
   },
 });
 
-export const { createProperty } = stylePropertySlice.actions;
+export const { createProperty, removeProperty } = stylePropertySlice.actions;
 export default stylePropertySlice.reducer;

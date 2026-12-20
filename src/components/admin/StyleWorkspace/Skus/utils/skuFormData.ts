@@ -46,6 +46,13 @@ export const selectedPairs = (
 export const withoutExisting = (pairs: SkuPair[], existing: string[]) =>
   pairs.filter((p) => !existing.includes(cellKey(p)));
 
+/**
+ * Mass Create: a SKU is active exactly when its colorway is active on the
+ * Colorways tab. Returns the SKUs whose Active box has to flip.
+ */
+export const activeMismatches = (skus: IStyleSku[], activeColorways: string[]) =>
+  skus.filter((s) => s.active !== activeColorways.includes(s.colorway));
+
 /** New SKUs; variant numbers continue after the highest one in use. */
 export const toNewSkus = (
   pairs: SkuPair[],

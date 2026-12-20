@@ -4,17 +4,20 @@ import StatusBadge from "@/src/components/shared/Status/Status";
 import { ColumnDef } from "@/src/components/ui/data-table";
 import { StatusType } from "@/src/types/common/common";
 import { getBranchLogo, IBranch, isBranchActive } from "@/src/types/branch";
-import { Building2, Eye, Pencil } from "lucide-react";
+import { Building2, Eye, Package, Pencil } from "lucide-react";
 
 export interface BranchRowActions {
   onView?: (item: IBranch) => void;
   /** Omit to hide (no BRANCH_UPDATE). */
   onEdit?: (item: IBranch) => void;
+  /** Opens the branch's storage Boxes. */
+  onBoxes?: (item: IBranch) => void;
 }
 
 export const GetBranchColumns = ({
   onView,
   onEdit,
+  onBoxes,
 }: BranchRowActions = {}): ColumnDef<IBranch>[] => [
   {
     header: "Logo",
@@ -79,6 +82,13 @@ export const GetBranchColumns = ({
             icon: Eye,
             onSelect: () => onView?.(row),
             hidden: !onView,
+          },
+          {
+            key: "boxes",
+            label: "Boxes",
+            icon: Package,
+            onSelect: () => onBoxes?.(row),
+            hidden: !onBoxes,
           },
           {
             key: "edit",

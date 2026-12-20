@@ -16,6 +16,7 @@ import {
   isBranchActive,
 } from "@/src/types/branch";
 import { yupResolver } from "@hookform/resolvers/yup";
+import { useRouter } from "next/navigation";
 import { ChangeEvent, useEffect, useMemo, useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import { toast } from "react-toastify";
@@ -168,15 +169,17 @@ export default function BranchesPage() {
     setCurrentPage(1);
   };
 
+  const router = useRouter();
   const columns = useMemo(
     () =>
       GetBranchColumns({
         onView: (b) => setViewId(b.id),
+        onBoxes: (b) => router.push(`/admin/branches/${b.id}/boxes`),
         onEdit: canUpdate
           ? (item) => setFormState({ open: true, item })
           : undefined,
       }),
-    [canUpdate, setViewId]
+    [canUpdate, setViewId, router]
   );
 
   const isPending = isEditMode ? isUpdating : isCreating;

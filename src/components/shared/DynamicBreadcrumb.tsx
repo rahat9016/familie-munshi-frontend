@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Fragment } from "react";
 import { usePathname } from "next/navigation";
 
 import {
@@ -59,19 +60,21 @@ export default function DynamicBreadcrumb({
           }`;
 
           return (
-            <BreadcrumbItem key={href}>
+            // Separator and item are sibling <li>s (an <li> can't hold another).
+            <Fragment key={href}>
               {showSeparator && <BreadcrumbSeparator />}
-
-              {isLast ? (
-                <BreadcrumbPage className={className}>{label}</BreadcrumbPage>
-              ) : (
-                <BreadcrumbLink asChild>
-                  <Link href={href} className={className}>
-                    {label}
-                  </Link>
-                </BreadcrumbLink>
-              )}
-            </BreadcrumbItem>
+              <BreadcrumbItem>
+                {isLast ? (
+                  <BreadcrumbPage className={className}>{label}</BreadcrumbPage>
+                ) : (
+                  <BreadcrumbLink asChild>
+                    <Link href={href} className={className}>
+                      {label}
+                    </Link>
+                  </BreadcrumbLink>
+                )}
+              </BreadcrumbItem>
+            </Fragment>
           );
         })}
       </BreadcrumbList>

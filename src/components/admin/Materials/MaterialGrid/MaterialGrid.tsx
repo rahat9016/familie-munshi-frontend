@@ -6,8 +6,14 @@ import {
   useHorizontalScroll,
 } from "@/src/components/ui/data-table";
 import { cn } from "@/src/lib/utils";
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight } from "lucide-react";
-import { PointerEvent as ReactPointerEvent, ReactNode, useState } from "react";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, GripVertical } from "lucide-react";
+import {
+  DragEvent,
+  MouseEvent,
+  PointerEvent as ReactPointerEvent,
+  ReactNode,
+  useState,
+} from "react";
 import { IMaterial } from "../types";
 import CellCommentTrigger from "@/src/components/shared/CellComment/CellCommentTrigger";
 import { MaterialFilterableField, MaterialGridColumn } from "./gridColumns";
@@ -38,7 +44,12 @@ interface MaterialGridProps {
   onEditComment: (material: IMaterial, column: MaterialGridColumn) => void;
   onResetComment: (material: IMaterial, column: MaterialGridColumn) => void;
   renderActions: (material: IMaterial) => ReactNode;
+  /** Drag & drop rows; omit to turn dragging off (e.g. while sorted). */
+  onMove?: (ids: string[], targetId: string, after: boolean) => void;
 }
+
+const DRAG_HINT =
+  "Click and drag to move to new location (use CTRL/SHIFT to move multiple)";
 
 const yesNo = (v: string) => (v === "true" ? "Yes" : "No");
 const FLAG_FIELDS: MaterialFilterableField[] = [
@@ -52,7 +63,8 @@ const alignClass = (a?: MaterialGridColumn["align"]) =>
 
 /**
  * Read-only Material table: drag a header's right edge to resize, click a
- * header to sort, hover a cell corner to comment (PDF "Material Review").
+ * header to sort, hover a cell corner to comment (PDF "Material Review"),
+ * drag a row's ⋮ handle to move it (Ctrl/Shift-click for several).
  */
 export default function MaterialGrid({
   columns,
@@ -68,8 +80,49 @@ export default function MaterialGrid({
   onEditComment,
   onResetComment,
   renderActions,
+  onMove,
 }: MaterialGridProps) {
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const [selected, setSelected] = useState<string[]>([]);
+  const [dragIds, setDragIds] = useState<string[]>([]);
+  const [dropAt, setDropAt] = useState<{ id: string; after: boolean }>();
+  const visible = groups.flatMap((g) => g.items);
+  // Rows only move inside their own group (the group is the material type).
+  const groupOf = (id: string) => groups.find((g) => g.items.some((m) => m.id === id))?.key;
+
+  // Ctrl/Cmd-click toggles a row, Shift-click selects a range, plain click clears.
+  const toggleSelect = (e: MouseEvent, id: string) => {
+    if (e.shiftKey && selected.length) {
+      const last = visible.findIndex((m) => m.id === selected[selected.length - 1]);
+      const here = visible.findIndex((m) => m.id === id);
+      const [a, b] = last < here ? [last, here] : [here, last];
+      setSelected([...new Set([...selected, ...visible.slice(a, b + 1).map((m) => m.id)])]);
+    } else if (e.ctrlKey || e.metaKey) {
+      setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+    } else {
+      setSelected([]);
+    }
+  };
+
+  const startDrag = (e: DragEvent, id: string) => {
+    const ids = selected.includes(id)
+      ? visible.filter((m) => selected.includes(m.id)).map((m) => m.id)
+      : [id];
+    setDragIds(ids);
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", ids.join(","));
+  };
+
+  const endDrag = () => {
+    setDragIds([]);
+    setDropAt(undefined);
+  };
+
+  const drop = () => {
+    if (dropAt && dragIds.length && !dragIds.includes(dropAt.id))
+      onMove?.(dragIds, dropAt.id, dropAt.after);
+    endDrag();
+  };
   const [resizing, setResizing] = useState<string>();
   // Same left / right arrows as the other tables when columns overflow.
   const { wrapperRef, edges, scroll } = useHorizontalScroll(true);
@@ -263,8 +316,26 @@ export default function MaterialGrid({
                   : []),
                 ...(open
                   ? g.items.map((m) => (
-                      <tr key={m.id} className="hover:bg-primary/5">
-                        {columns.map((c) => {
+                      <tr
+                        key={m.id}
+                        onDragOver={(e) => {
+                          if (!dragIds.length || groupOf(dragIds[0]) !== g.key) return;
+                          e.preventDefault();
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          setDropAt({ id: m.id, after: e.clientY > rect.top + rect.height / 2 });
+                        }}
+                        onDrop={drop}
+                        className={cn(
+                          "group/row hover:bg-primary/5",
+                          dragIds.includes(m.id) && "opacity-40",
+                          selected.includes(m.id) && "bg-primary/5",
+                          dropAt?.id === m.id &&
+                            (dropAt.after
+                              ? "shadow-[inset_0_-2px_0_var(--primary)]"
+                              : "shadow-[inset_0_2px_0_var(--primary)]")
+                        )}
+                      >
+                        {columns.map((c, i) => {
                           const comment = m.cellComments?.[c.key];
                           const commentable = c.commentable !== false;
                           return (
@@ -279,9 +350,28 @@ export default function MaterialGrid({
                                 "group/cell relative border-b border-r border-light-dark px-3 py-2.5 align-top text-secondary-gary last:border-r-0",
                                 // Full text, wrapped — never truncated.
                                 "whitespace-pre-wrap [overflow-wrap:anywhere]",
+                                i === 0 && onMove && "pl-6",
                                 alignClass(c.align)
                               )}
                             >
+                              {i === 0 && onMove && (
+                                <span
+                                  draggable
+                                  title={DRAG_HINT}
+                                  aria-label="Drag to move row"
+                                  onDragStart={(e) => startDrag(e, m.id)}
+                                  onDragEnd={endDrag}
+                                  onClick={(e) => toggleSelect(e, m.id)}
+                                  className={cn(
+                                    "absolute left-0 top-0 flex h-full w-4 cursor-grab items-center justify-center bg-secondary/10 text-secondary-gary transition-opacity active:cursor-grabbing",
+                                    selected.includes(m.id)
+                                      ? "bg-primary/20 text-primary opacity-100"
+                                      : "opacity-0 group-hover/row:opacity-100"
+                                  )}
+                                >
+                                  <GripVertical className="size-3.5" />
+                                </span>
+                              )}
                               {renderCell(m, c)}
                               {commentable && (
                                 <CellCommentTrigger

@@ -1,8 +1,7 @@
 "use client";
 
 import DeleteConfirmDialog from "@/src/components/shared/DeleteConfirmDialog";
-import TableTopBarHeader from "@/src/components/shared/TableTopBarHeader";
-import { Button } from "@/src/components/ui/button";
+import DynamicBreadcrumb from "@/src/components/shared/DynamicBreadcrumb";
 import { Input } from "@/src/components/ui/input";
 import { cn } from "@/src/lib/utils";
 import { Layers, Plus, Search, Trash2 } from "lucide-react";
@@ -52,7 +51,7 @@ const compare = (a: string, b: string) => a.localeCompare(b, undefined, { numeri
 export default function MaterialListTab() {
   const router = useRouter();
   const pathname = usePathname();
-  const { materials, addMaterial, updateMaterial, deleteMaterial, getNextCode } = useMaterials();
+  const { materials, addMaterial, updateMaterial, deleteMaterial, moveMaterials, getNextCode } = useMaterials();
   const { classes, subClasses, getClassOptions, getSubClassOptions } = useMaterialTaxonomy();
   const layout = useGridLayout(MATERIAL_GRID_COLUMNS);
 
@@ -164,20 +163,26 @@ export default function MaterialListTab() {
   const matchCount = groups.reduce((s, g) => s + g.items.length, 0);
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-col gap-3 rounded-lg border border-light-dark bg-white px-5 py-4 lg:flex-row lg:items-center">
-        <TableTopBarHeader title="Material Management" icon={<Layers />} />
-        <Button
-          className="h-11 gap-1.5 rounded-lg bg-primary px-6! text-sm font-medium text-white shadow-sm hover:bg-primary/90 lg:ml-auto"
+    <div className="space-y-2">
+      {/* Slim title bar (client review 20.12.26). */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-light-dark bg-white px-3 py-1.5">
+        <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+          <Layers className="size-4" />
+        </span>
+        <h1 className="text-base font-bold text-secondary-dark">Material Management</h1>
+        <DynamicBreadcrumb />
+        <button
+          type="button"
+          className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-4 text-sm font-medium text-white shadow-sm hover:bg-primary/90"
           onClick={() => setIsModalOpen(true)}
         >
           <Plus className="size-4" /> New Material
-        </Button>
+        </button>
       </div>
 
       <div>
-        <div className="flex flex-col gap-3 rounded-t-lg border border-light-dark bg-white p-5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex h-11 overflow-hidden rounded-sm border border-light-dark">
+        <div className="flex flex-col gap-2 rounded-t-lg border border-light-dark bg-white px-3 py-1.5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex h-9 overflow-hidden rounded-sm border border-light-dark">
             {MATERIAL_TABS.map((tab) => (
               <button
                 key={tab.name}
@@ -193,16 +198,16 @@ export default function MaterialListTab() {
             ))}
           </div>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <div className="flex h-11 w-full items-center rounded-[6px] border border-light-dark px-3 lg:w-[26rem]">
+            <div className="flex h-9 w-full items-center rounded-[6px] border border-light-dark px-3 lg:w-[26rem]">
               <Search className="size-4 text-[#BDBDBD]" />
               <Input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search materials..."
-                className="border-none bg-transparent shadow-none placeholder:text-[#BDBDBD] focus-visible:ring-0"
+                className="h-8 border-none bg-transparent shadow-none placeholder:text-[#BDBDBD] focus-visible:ring-0"
               />
             </div>
-            <RearrangeMenu order={layout.order} labels={COLUMN_LABELS} onChange={layout.setOrder} onReset={layout.reset} />
+            <RearrangeMenu className="h-9" order={layout.order} labels={COLUMN_LABELS} onChange={layout.setOrder} onReset={layout.reset} />
           </div>
         </div>
 
@@ -219,6 +224,8 @@ export default function MaterialListTab() {
           onFilterChange={(field, value) => setColumnFilters((prev) => ({ ...prev, [field]: value }))}
           onEditComment={(material, column) => setCommenting({ material, column })}
           onResetComment={resetComment}
+          // A sorted view has no manual order to drag into.
+          onMove={sort ? undefined : moveMaterials}
           renderActions={(m) => (
             <button
               type="button"

@@ -325,6 +325,17 @@ export function useMaterials() {
   const updateMaterial = (id: string, patch: Partial<IMaterial>) =>
     patchMaterial(id, () => patch);
 
+  /** Drag & drop: put `ids` before / after `targetId` (list order = grid order). */
+  const moveMaterials = (ids: string[], targetId: string, after: boolean) =>
+    setMaterials((prev) => {
+      const moving = prev.filter((m) => ids.includes(m.id));
+      const rest = prev.filter((m) => !ids.includes(m.id));
+      const at = rest.findIndex((m) => m.id === targetId);
+      if (at < 0) return prev;
+      const index = at + (after ? 1 : 0);
+      return [...rest.slice(0, index), ...moving, ...rest.slice(index)];
+    });
+
   /** Single material for the detail page — `undefined` while unknown. */
   const getMaterial = (id: string) => materials.find((m) => m.id === id);
 
@@ -397,6 +408,7 @@ export function useMaterials() {
     addMaterial,
     updateMaterial,
     deleteMaterial,
+    moveMaterials,
     getMaterial,
     addImages,
     replacePrimaryImage,

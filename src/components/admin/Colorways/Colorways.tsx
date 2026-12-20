@@ -1,6 +1,13 @@
 "use client";
 
+import RearrangeMenu from "@/src/components/admin/Materials/MaterialGrid/RearrangeMenu";
+import CommentGrid from "@/src/components/admin/shared/CommentGrid/CommentGrid";
+import { useColumnOrder } from "@/src/components/admin/shared/CommentGrid/useColumnOrder";
+import { commentText } from "@/src/components/shared/CellComment/commentColors";
+import CommentModal from "@/src/components/shared/CellComment/CommentModal";
 import DeleteConfirmDialog from "@/src/components/shared/DeleteConfirmDialog";
+import Pagination from "@/src/components/shared/Pagination";
+import StatusFilter from "@/src/components/shared/StatusFilter/StatusFilter";
 import ImagePreviewModal from "@/src/components/shared/ImagePreviewModal/ImagePreviewModal";
 import { PERMISSION } from "@/src/constants/auth/permissions";
 import { useDelete } from "@/src/hooks/useDelete";
@@ -16,20 +23,23 @@ import { IGenericErrorResponse, IListMeta } from "@/src/types/common/common";
 import { getApiErrorMessage, getApiFieldErrors } from "@/src/utils/apiError";
 import { yupResolver } from "@hookform/resolvers/yup";
 import { useQueryClient } from "@tanstack/react-query";
+import { Loader2, Plus, Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { ChangeEvent, useEffect, useMemo, useState } from "react";
 import { FormProvider, Resolver, useForm } from "react-hook-form";
 import { toast } from "react-toastify";
 import ColorwayEdit from "./ColorwayEdit/ColorwayEdit";
 import ColorwayFormModal from "./ColorwayFormModal";
-import ColorwaysTable from "./ColorwaysTable";
+import { colorwayGridActions, sortByOrder, useColorwayGridStore } from "./hooks/useColorwayGridStore";
 import { colorwaySchema, ColorwayFormType } from "./Schema";
 import { GetColorwayColumns } from "./TableColumns/ColorwayColumns";
+import { ColorwayCommentState, ColorwayGridRow } from "./types";
 import {
   colorwayEndpoint,
   colorwayRoute,
   COLORWAYS_ENDPOINT,
   COLORWAYS_QUERY_KEY,
+  COLORWAY_STATUS_OPTIONS,
   toCreatePayload,
   toFormValues,
   toIsActiveParam,
@@ -51,6 +61,8 @@ export default function ColorwaysPage() {
     open: false,
   });
   const [deleteItem, setDeleteItem] = useState<IColorway>();
+  const [commenting, setCommenting] = useState<ColorwayCommentState>();
+  const grid = useColorwayGridStore();
 
   const canCreate = useAppSelector(
     selectHasPermission(PERMISSION.COLORWAY_CREATE)
@@ -133,7 +145,16 @@ export default function ColorwaysPage() {
       size: itemsPerPage > 0 ? Math.min(itemsPerPage, 100) : undefined,
     }
   );
-  const items = data?.data ?? [];
+  const apiItems = data?.data;
+  // Dragged order + local cell comments on top of the API page.
+  const rows = useMemo<ColorwayGridRow[]>(
+    () =>
+      sortByOrder(apiItems ?? [], grid.order).map((c) => ({
+        ...c,
+        cellComments: grid.comments[c.id],
+      })),
+    [apiItems, grid.order, grid.comments]
+  );
   const totalRecords =
     (data?.meta as unknown as IListMeta | undefined)?.totalRecords ?? 0;
 
@@ -160,7 +181,7 @@ export default function ColorwaysPage() {
       });
   };
 
-  const columns = useMemo(
+  const allColumns = useMemo(
     () =>
       GetColorwayColumns({
         onView: canView
@@ -173,24 +194,81 @@ export default function ColorwaysPage() {
     [router, canView, canUpdate, canDelete]
   );
 
+  // "Action" always stays last; every other column can be moved.
+  const movable = allColumns.filter((c) => c.key !== "actions");
+  const layout = useColumnOrder("colorways", movable.map((c) => c.key));
+  const columns = [...layout.order, "actions"].flatMap((k) => allColumns.filter((c) => c.key === k));
+  const commented = rows.find((r) => r.id === commenting?.id);
+  const totalPages = itemsPerPage > 0 ? Math.ceil(totalRecords / itemsPerPage) : 1;
+
   return (
     <div className="w-full">
-      <ColorwaysTable
-        columns={columns}
-        data={items}
-        isLoading={isLoading || isFetching}
-        totalItems={totalRecords}
-        currentPage={currentPage}
-        itemsPerPage={itemsPerPage}
-        setCurrentPage={setCurrentPage}
-        setItemsPerPage={setItemsPerPage}
-        search={search}
-        showSearch
-        handleSearchChange={onSearchChange}
-        showCreateButton={canCreate}
-        createTitle="New Colorway"
-        setIsModalOpen={openForm}
-      />
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <label className="flex h-10 w-full max-w-sm items-center gap-2 rounded-md border border-light-dark bg-white px-2">
+          <Search className="size-4 shrink-0 text-secondary-gary" />
+          <input
+            value={search}
+            onChange={onSearchChange}
+            placeholder="Search code, name, marketing name..."
+            aria-label="Search colorways"
+            className="w-full bg-transparent text-sm outline-none"
+          />
+          {(isLoading || isFetching) && <Loader2 className="size-4 shrink-0 animate-spin text-secondary-gary" />}
+        </label>
+        <div className="flex flex-wrap items-center gap-2">
+          <RearrangeMenu
+            order={layout.order}
+            labels={Object.fromEntries(movable.map((c) => [c.key, c.header]))}
+            onChange={layout.setOrder}
+            onReset={layout.reset}
+          />
+          {canCreate && (
+            <button
+              type="button"
+              onClick={openForm}
+              className="inline-flex h-10 items-center gap-1 rounded-md bg-primary px-3 text-sm font-semibold text-white hover:bg-primary/90"
+            >
+              <Plus className="size-4" /> New Colorway
+            </button>
+          )}
+          <StatusFilter statusOptions={COLORWAY_STATUS_OPTIONS} />
+        </div>
+      </div>
+
+      <div className="overflow-hidden rounded-lg border border-light-dark bg-white">
+        <CommentGrid
+          columns={columns}
+          rows={rows}
+          emptyMessage={isLoading ? "Loading colorways…" : "No colorways found"}
+          onMove={debouncedSearch ? undefined : (ids, targetId, after) => colorwayGridActions.move(rows, ids, targetId, after)}
+          onColumnMove={layout.move}
+          onEditComment={(row, column) => setCommenting({ id: row.id, key: column.key, header: column.header })}
+          onResetComment={(row, column) => colorwayGridActions.setComment(row.id, column.key, null)}
+        />
+        <div className="border-t border-light-dark">
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            onPageChange={setCurrentPage}
+            itemsPerPage={itemsPerPage}
+            totalItems={totalRecords}
+            setItemsPerPage={setItemsPerPage}
+          />
+        </div>
+      </div>
+
+      {commenting && commented && (
+        <CommentModal
+          key={`${commenting.id}-${commenting.key}`}
+          context={`${commenting.header} · ${getColorwayDisplayCode(commented)}`}
+          initial={commented.cellComments?.[commenting.key]}
+          onSave={(c) => {
+            colorwayGridActions.setComment(commented.id, commenting.key, commentText(c.html) || c.color ? c : null);
+            setCommenting(undefined);
+          }}
+          onClose={() => setCommenting(undefined)}
+        />
+      )}
 
       <FormProvider {...methods}>
         <ColorwayFormModal

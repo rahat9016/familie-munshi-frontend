@@ -1,3 +1,5 @@
+import { IColorway } from "@/src/types/colorway";
+import { ICellComment } from "@/src/types/common/cellComment";
 import { ErrorType } from "@/src/types/common/common";
 import { IGalleryImage } from "@/src/utils/galleryImage";
 import { ColorwayFormType } from "../Schema";
@@ -25,4 +27,16 @@ export interface ColorwayFormProps {
 
 export interface ColorwayFormModalProps extends ColorwayFormProps {
   isOpen: boolean;
+}
+
+/** API colorway plus the grid's local cell comments. */
+export type ColorwayGridRow = IColorway & {
+  cellComments?: Record<string, ICellComment>;
+};
+
+/** Cell whose comment is being edited. */
+export interface ColorwayCommentState {
+  id: string;
+  key: string;
+  header: string;
 }

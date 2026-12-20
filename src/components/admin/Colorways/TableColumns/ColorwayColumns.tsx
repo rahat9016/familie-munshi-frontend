@@ -1,6 +1,6 @@
 import RowActionsMenu from "@/src/components/shared/RowActionsMenu/RowActionsMenu";
 import { Checkbox } from "@/src/components/ui/checkbox";
-import { ColumnDef } from "@/src/components/ui/data-table";
+import { CommentGridColumn } from "@/src/components/admin/shared/CommentGrid/CommentGrid";
 import { cn } from "@/src/lib/utils";
 import {
   ColorwayFlag,
@@ -10,6 +10,7 @@ import {
 } from "@/src/types/colorway";
 import { Eye, Pencil, Trash2, ZoomIn } from "lucide-react";
 import Link from "next/link";
+import { ColorwayGridRow } from "../types";
 import { colorwayRoute } from "../utils/colorwayFormData";
 
 /** Omitted callback = action hidden (permission driven). */
@@ -30,7 +31,7 @@ function TextCell({
 }) {
   return (
     <span
-      className={cn("block whitespace-pre-line wrap-break-word text-sm", className)}
+      className={cn("block whitespace-pre-line text-sm [overflow-wrap:anywhere]", className)}
     >
       {value || "—"}
     </span>
@@ -42,11 +43,11 @@ function ImageCell({
   row,
   onPreview,
 }: {
-  row: IColorway;
+  row: ColorwayGridRow;
   onPreview?: ColorwayRowActions["onPreview"];
 }) {
   const cover = getColorwayCover(row);
-  const spacer = <span aria-hidden className="block w-24" />;
+  const spacer = <span aria-hidden className="block h-16 w-24" />;
 
   // No image → hex swatch, nothing to preview.
   if (!cover)
@@ -98,7 +99,7 @@ function ImageCell({
   );
 }
 
-function FlagCell({ row, field }: { row: IColorway; field: ColorwayFlag }) {
+function FlagCell({ row, field }: { row: ColorwayGridRow; field: ColorwayFlag }) {
   return (
     <Checkbox
       checked={row[field]}
@@ -109,156 +110,76 @@ function FlagCell({ row, field }: { row: IColorway; field: ColorwayFlag }) {
   );
 }
 
+const text = (key: keyof IColorway, header: string, className: string): CommentGridColumn<ColorwayGridRow> => ({
+  key,
+  header,
+  minWidth: "min-w-32",
+  filterValue: (row) => String(row[key] ?? ""),
+  render: (row) => <TextCell value={row[key] as string | null} className={className} />,
+});
+
+const yesNo = (v: boolean) => (v ? "Yes" : "No");
+
+/** Color Way grid: every text column has an "All" filter under its header. */
 export const GetColorwayColumns = ({
   onView,
   onEdit,
   onDelete,
   onPreview,
-}: ColorwayRowActions = {}): ColumnDef<IColorway>[] => [
+}: ColorwayRowActions = {}): CommentGridColumn<ColorwayGridRow>[] => [
   {
+    key: "code",
     header: "Code",
-    accessorKey: "code",
-    wrap: true,
-    cell: (_value, row) => (
+    filterValue: (row) => getColorwayDisplayCode(row),
+    render: (row) => (
       <Link
         href={colorwayRoute(row.id)}
-        className="block max-w-40 font-medium text-primary underline-offset-2 wrap-break-word hover:underline"
+        className="block font-medium text-primary underline-offset-2 wrap-break-word hover:underline"
         title={`Open colorway details (${row.code})`}
       >
         {getColorwayDisplayCode(row)}
       </Link>
     ),
   },
+  text("marketingName", "Color Marketing Name", ""),
+  text("name", "Colorway", "text-primary font-medium"),
+  text("colorSpecification", "Color Specification", ""),
+  { ...text("description", "Description", "min-w-48"), minWidth: "min-w-56" },
+  text("colorStandard", "Color Standard", ""),
+  text("colorReference", "Color Reference", ""),
   {
-    header: (
-      <>
-        Color Marketing
-        <br />
-        Name
-      </>
-    ),
-    accessorKey: "marketingName",
-    wrap: true,
-    cell: (_value, row) => (
-      <TextCell value={row.marketingName} className="max-w-48" />
-    ),
-  },
-  {
-    header: "Colorway",
-    accessorKey: "name",
-    wrap: true,
-    cell: (_value, row) => (
-      <TextCell
-        value={row.name}
-        className="max-w-48 text-primary font-medium"
-      />
-    ),
-  },
-  {
-    header: (
-      <>
-        Color
-        <br />
-        Specification
-      </>
-    ),
-    accessorKey: "colorSpecification",
-    wrap: true,
-    cell: (_value, row) => (
-      <TextCell value={row.colorSpecification} className="max-w-48" />
-    ),
-  },
-  {
-    header: "Description",
-    accessorKey: "description",
-    wrap: true,
-    cell: (_value, row) => (
-      <TextCell value={row.description} className="min-w-48 max-w-80" />
-    ),
-  },
-  {
-    header: (
-      <>
-        Color
-        <br />
-        Standard
-      </>
-    ),
-    accessorKey: "colorStandard",
-    wrap: true,
-    cell: (_value, row) => (
-      <TextCell value={row.colorStandard} className="max-w-32" />
-    ),
-  },
-  {
-    header: (
-      <>
-        Color
-        <br />
-        Reference
-      </>
-    ),
-    accessorKey: "colorReference",
-    wrap: true,
-    cell: (_value, row) => (
-      <TextCell value={row.colorReference} className="max-w-40" />
-    ),
-  },
-  {
+    key: "image",
     header: "Image",
-    accessorKey: "images",
     align: "center",
     noPadding: true,
-    cell: (_value, row) => <ImageCell row={row} onPreview={onPreview} />,
+    render: (row) => <ImageCell row={row} onPreview={onPreview} />,
   },
   {
+    key: "active",
     header: "Active",
-    accessorKey: "active",
     align: "center",
-    cell: (_value, row) => <FlagCell row={row} field="active" />,
+    filterValue: (row) => yesNo(row.active),
+    render: (row) => <FlagCell row={row} field="active" />,
   },
   {
-    header: (
-      <>
-        In
-        <br />
-        Theme
-      </>
-    ),
-    accessorKey: "inTheme",
+    key: "inTheme",
+    header: "In Theme",
     align: "center",
-    cell: (_value, row) => <FlagCell row={row} field="inTheme" />,
+    filterValue: (row) => yesNo(row.inTheme),
+    render: (row) => <FlagCell row={row} field="inTheme" />,
   },
   {
+    key: "actions",
     header: "Action",
-    accessorKey: "id",
     align: "right",
-    cell: (_value, row) => (
+    commentable: false,
+    render: (row) => (
       <RowActionsMenu
         label={`Actions for ${getColorwayDisplayCode(row)}`}
         actions={[
-          {
-            key: "view",
-            label: "View",
-            icon: Eye,
-            onSelect: () => onView?.(row),
-            hidden: !onView,
-          },
-          {
-            key: "edit",
-            label: "Edit",
-            icon: Pencil,
-            onSelect: () => onEdit?.(row),
-            hidden: !onEdit,
-          },
-          {
-            key: "delete",
-            label: "Delete",
-            icon: Trash2,
-            variant: "danger",
-            onSelect: () => onDelete?.(row),
-            hidden: !onDelete,
-          },
+          { key: "view", label: "View", icon: Eye, onSelect: () => onView?.(row), hidden: !onView },
+          { key: "edit", label: "Edit", icon: Pencil, onSelect: () => onEdit?.(row), hidden: !onEdit },
+          { key: "delete", label: "Delete", icon: Trash2, variant: "danger", onSelect: () => onDelete?.(row), hidden: !onDelete },
         ]}
       />
     ),

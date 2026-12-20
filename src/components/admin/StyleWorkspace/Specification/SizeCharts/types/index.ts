@@ -1,3 +1,4 @@
+import { ITimeSchedule, MilestoneDates } from "@/src/types/playbook";
 import { IMeasurementRow, ISizeChartTemplate, ISizeRange } from "@/src/types/sizeChart";
 import { IStyleSizeChart } from "@/src/types/styleWorkspace";
 import { IStyleIndexItem } from "../../../data/mockStyleSizeCharts";
@@ -41,6 +42,15 @@ export interface SizeChartDetailProps {
   promoteStatus: string;
   onChange: (patch: Partial<IStyleSizeChart>) => void;
   onState: (state: IStyleSizeChart["state"]) => void;
+  onBack: () => void;
+}
+
+export interface ChartScheduleViewProps {
+  articleId: string;
+  chartNumber: string;
+  schedule: ITimeSchedule;
+  /** Dates changed for this style on its Properties page. */
+  overrides: Partial<MilestoneDates>;
   onBack: () => void;
 }
 

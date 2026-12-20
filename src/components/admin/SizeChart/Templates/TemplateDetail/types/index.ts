@@ -18,7 +18,13 @@ export interface TemplateInfoPanelProps extends TemplatePatchProps {
   range?: ISizeRange;
   onInfoChange: (field: keyof ITemplateInfo, value: string) => void;
   /** Set on a style's size chart: shows the style's status; locked = read-only. */
-  styleChart?: { status: string; locked: boolean };
+  styleChart?: {
+    status: string;
+    locked: boolean;
+    /** Time Schedule saved on the style's Properties page ("" = none yet). */
+    timeSchedule: string;
+    onOpenSchedule: () => void;
+  };
 }
 
 export interface PomRowsTableProps {

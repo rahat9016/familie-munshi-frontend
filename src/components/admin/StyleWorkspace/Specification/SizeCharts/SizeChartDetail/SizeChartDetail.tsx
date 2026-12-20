@@ -1,5 +1,6 @@
 "use client";
 
+import { usePlaybookStore } from "@/src/components/admin/DevelopmentPlaybook/hooks/usePlaybookStore";
 import { useSizeChartStore } from "@/src/components/admin/SizeChart/hooks/useSizeChartStore";
 import { comparePomCode } from "@/src/components/admin/SizeChart/Poms/utils/pomFormData";
 import Thumb from "@/src/components/admin/SizeChart/shared/Thumb";
@@ -20,6 +21,7 @@ import { SIZE_CHART_IMAGE_SLOTS } from "@/src/types/styleWorkspace";
 import { ArrowLeft, Check, ChevronDown, Lock } from "lucide-react";
 import { useState } from "react";
 import { toast } from "react-toastify";
+import { useStyleProperties } from "../../../hooks/useStyleProperties";
 import { getWorkspace } from "../../../hooks/useWorkspaceStore";
 import PdfButtons from "../../../shared/PdfButtons";
 import PickerModal from "../../../shared/PickerModal";
@@ -30,22 +32,32 @@ import { useStyleChartOptions } from "../hooks/useStyleChartOptions";
 import { SizeChartDetailProps } from "../types";
 import { asTemplate, copyRows } from "../utils/styleSizeChart";
 import AddFromStyleChart from "./AddFromStyleChart";
+import ChartScheduleView from "./ChartScheduleView";
 
 /** One size chart of a style: pictures, details and the graded POM table. */
 export default function SizeChartDetail({
   articleId,
   chart,
   promoteStatus,
-  onChange,
+  onChange: save,
   onState,
   onBack,
 }: SizeChartDetailProps) {
   const { ranges, poms } = useSizeChartStore();
   const options = useStyleChartOptions().filter((o) => o.key !== `${articleId}:${chart.id}`);
+  const { schedules } = usePlaybookStore();
+  const { p } = useStyleProperties(articleId);
+  const schedule = schedules.find((s) => s.name === p.timeSchedule);
   const [picker, setPicker] = useState<"pom" | "chart">();
+  const [scheduleOpen, setScheduleOpen] = useState(false);
   const range = ranges.find((r) => r.id === chart.sizeRangeId);
-  // Approved or Freezed: read-only until Re-Open.
+  // Approved or Freezed: read-only until Re-Open. Every write goes through
+  // here, so nothing (info, pictures, POM values) can slip through.
   const locked = chart.state !== "DRAFT";
+  const onChange = (patch: Parameters<typeof save>[0]) => {
+    if (locked) return toast.error(`${chart.number} is ${STATE_BANNER[chart.state].toLowerCase()} — Re-Open it from Actions first`);
+    save(patch);
+  };
   const template = asTemplate(chart);
 
   const build = () => {
@@ -63,6 +75,17 @@ export default function SizeChartDetail({
     onChange({
       images: Array.from({ length: SIZE_CHART_IMAGE_SLOTS }, (_, i) => (i === index ? (src ?? "") : (chart.images[i] ?? ""))),
     });
+
+  if (scheduleOpen && schedule)
+    return (
+      <ChartScheduleView
+        articleId={articleId}
+        chartNumber={chart.number}
+        schedule={schedule}
+        overrides={p.scheduleDates ?? {}}
+        onBack={() => setScheduleOpen(false)}
+      />
+    );
 
   return (
     <div className="space-y-4">
@@ -132,7 +155,12 @@ export default function SizeChartDetail({
       <TemplateInfoPanel
         template={template}
         range={range}
-        styleChart={{ status: promoteStatus, locked }}
+        styleChart={{
+          status: promoteStatus,
+          locked,
+          timeSchedule: schedule ? p.timeSchedule : "",
+          onOpenSchedule: () => setScheduleOpen(true),
+        }}
         onPatch={() => undefined}
         onInfoChange={(field, value) => onChange({ info: { ...chart.info, [field]: value } })}
       />

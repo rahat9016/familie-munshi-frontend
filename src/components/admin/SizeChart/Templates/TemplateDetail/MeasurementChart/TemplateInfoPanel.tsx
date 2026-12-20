@@ -85,7 +85,27 @@ export default function TemplateInfoPanel({
           {field("pattern")}
         </Row>
         <Row label="Style">{styleChart ? <ReadOnly>{info.style}</ReadOnly> : field("style")}</Row>
-        <Row label="Timeschedule Theme">{field("timescheduleTheme")}</Row>
+        <Row label="Timeschedule Theme">
+          {styleChart ? (
+            // Comes from the style's Properties page; opens it read-only.
+            styleChart.timeSchedule ? (
+              <button
+                type="button"
+                onClick={styleChart.onOpenSchedule}
+                title="Open this time schedule"
+                className="block w-full truncate px-2 py-1.5 text-left text-primary hover:underline"
+              >
+                {styleChart.timeSchedule}
+              </button>
+            ) : (
+              <ReadOnly>
+                <span title="Pick a Time Schedule on the style's Properties page">—</span>
+              </ReadOnly>
+            )
+          ) : (
+            field("timescheduleTheme")
+          )}
+        </Row>
         <Row label="Style Name">{field("styleName")}</Row>
         <Row label="Branch" emphasis>
           {field("branch")}

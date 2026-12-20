@@ -1,6 +1,7 @@
 import * as Yup from "yup";
 
 export const inspectionSchema = Yup.object({
+  style: Yup.string().required("Article is required"),
   date: Yup.string().required("Inspection date is required"),
   inspectedBy: Yup.string().trim().required("Inspector is required").max(60),
   po: Yup.string().required("PO is required"),

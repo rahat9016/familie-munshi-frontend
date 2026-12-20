@@ -12,16 +12,17 @@ import { ICellComment } from "@/src/types/common/cellComment";
 import { IInspection, INSPECTION_CHECKS, InspectionCheck } from "@/src/types/styleWorkspace";
 import { yupResolver } from "@hookform/resolvers/yup";
 import { FileText, Plus, Printer } from "lucide-react";
-import { useState } from "react";
-import { FormProvider, useForm } from "react-hook-form";
+import { useMemo, useState } from "react";
+import { FormProvider, useForm, useWatch } from "react-hook-form";
 import { toast } from "react-toastify";
 import { ACTIVE_COLORWAYS } from "../../data/mockWorkspaceData";
-import { updateWorkspace, useWorkspace } from "../../hooks/useWorkspaceStore";
+import { useAllStyles } from "../../hooks/useAllStyles";
+import { getWorkspace, updateWorkspace, useWorkspacesOf } from "../../hooks/useWorkspaceStore";
 import InspectionFormModal from "./InspectionFormModal";
 import QualityCheckpoints from "./QualityCheckpoints";
 import { InspectionFormType, inspectionSchema } from "./Schema";
 import { GetInspectionColumns } from "./TableColumns/InspectionColumns";
-import { InspectionCommentTarget, InspectionFormState } from "./types";
+import { InspectionCommentTarget, InspectionFormState, InspectionRow } from "./types";
 import { stateFromChecks, toFormValues, toInspection, toInspectionPatch } from "./utils/inspectionFormData";
 import { buildInspectionPdf } from "./utils/inspectionPdf";
 import {
@@ -33,90 +34,123 @@ import {
   reconcile,
 } from "./utils/inspectionRules";
 
-/** Sourcing → Inspections: final goods inspections with quality checkpoints. */
-export default function InspectionsPage({ articleId }: { articleId: string }) {
-  const { inspections, pos } = useWorkspace(articleId);
+const toRow = (articleId: string, i: IInspection): InspectionRow => ({
+  ...i,
+  id: `${articleId}::${i.id}`,
+  articleId,
+  inspectionId: i.id,
+});
+
+/**
+ * Final goods inspections with quality checkpoints.
+ * With `articleId`: one style (Sourcing → Inspections). Without: every style
+ * (Product Development → Inspection), grouped by style — same data.
+ */
+export default function InspectionsPage({ articleId }: { articleId?: string }) {
+  const allStyles = useAllStyles();
+  const styles = useMemo(() => (articleId ? [articleId] : allStyles.map((s) => s.style)), [articleId, allStyles]);
+  const workspaces = useWorkspacesOf(styles);
+  const inspections = workspaces.flatMap(({ style, ws }) => ws.inspections.map((i) => toRow(style, i)));
+  const withInspections = workspaces.filter(({ ws }) => ws.inspections.length > 0).map(({ style }) => style);
+
   const role = useAppSelector((s) => s.auth.userInformation.role);
   const colorwayItems = useAppSelector((s) => s.colorway.items);
   const canBulkAccept = isBranchManager(role);
 
   const [picked, setPicked] = useState<string[]>(() => (inspections[0] ? [inspections[0].id] : []));
   const [formState, setFormState] = useState<InspectionFormState>({ open: false });
-  const [deleting, setDeleting] = useState<IInspection>();
+  const [deleting, setDeleting] = useState<InspectionRow>();
   const [commenting, setCommenting] = useState<InspectionCommentTarget>();
   const [bulkCommentFor, setBulkCommentFor] = useState<string>();
   const [exporting, setExporting] = useState(false);
 
   const methods = useForm<InspectionFormType>({
     resolver: yupResolver(inspectionSchema),
-    defaultValues: toFormValues(),
+    defaultValues: toFormValues(articleId ?? ""),
   });
 
-  const articleColorways = Object.values(colorwayItems)
-    .filter((c) => c.articleIds.includes(articleId) && c.active)
-    .map((c) => c.colorway);
+  // PO and colorway lists follow the Article picked in the form.
+  const formStyle = useWatch({ control: methods.control, name: "style" });
+  const poOptions = formStyle ? [...new Set(getWorkspace(formStyle).pos.map((p) => p.po))] : [];
+  const articleColorways = [
+    ...new Set(
+      Object.values(colorwayItems)
+        .filter((c) => c.articleIds.includes(formStyle) && c.active)
+        .map((c) => c.colorway)
+    ),
+  ];
   const colorwayOptions = articleColorways.length ? articleColorways : ACTIVE_COLORWAYS;
 
   // Shown in table order, one after another.
   const selected = inspections.filter((i) => picked.includes(i.id));
 
-  const patch = (id: string, p: Partial<IInspection> | ((i: IInspection) => Partial<IInspection>)) =>
-    updateWorkspace(articleId, (ws) => ({
-      inspections: ws.inspections.map((i) => (i.id === id ? { ...i, ...(typeof p === "function" ? p(i) : p) } : i)),
+  const patch = (row: InspectionRow, p: Partial<IInspection> | ((i: IInspection) => Partial<IInspection>)) =>
+    updateWorkspace(row.articleId, (ws) => ({
+      inspections: ws.inspections.map((i) =>
+        i.id === row.inspectionId ? { ...i, ...(typeof p === "function" ? p(i) : p) } : i
+      ),
     }));
 
-  const cycleCheck = (ins: IInspection, check: InspectionCheck) =>
-    patch(ins.id, (i) => {
+  const cycleCheck = (ins: InspectionRow, check: InspectionCheck) =>
+    patch(ins, (i) => {
       const checks = { ...i.checks, [check]: NEXT_RESULT[i.checks[check] ?? ""] };
       const next = { ...i, checks, state: stateFromChecks(checks, INSPECTION_CHECKS.length) };
       return { checks, state: next.state, ...reconcile(next) };
     });
 
-  const toggleReady = (ins: IInspection) => {
+  const toggleReady = (ins: InspectionRow) => {
     const blocker = readyToShipBlocker(ins);
     if (!ins.readyToShip && blocker) {
       toast.error(`Can't mark Ready to Ship: ${blocker}`);
       return;
     }
-    patch(ins.id, { readyToShip: !ins.readyToShip });
+    patch(ins, { readyToShip: !ins.readyToShip });
   };
 
-  const cycleBulk = (ins: IInspection) => {
+  const cycleBulk = (ins: InspectionRow) => {
     if (hasFailedCheck(ins)) return toast.error("Bulk Accept stays red while a checkpoint is failed.");
     if (!canBulkAccept) return toast.error("Only a branch manager can change Bulk Accept.");
-    patch(ins.id, { bulkAccept: nextBulkAccept(ins), bulkAccepted: undefined });
+    patch(ins, { bulkAccept: nextBulkAccept(ins), bulkAccepted: undefined });
   };
 
-  const setComment = (id: string, key: string, comment: ICellComment | null) =>
-    patch(id, (i) => {
+  const setComment = (row: InspectionRow, key: string, comment: ICellComment | null) =>
+    patch(row, (i) => {
       const cellComments = { ...i.cellComments };
       if (comment) cellComments[key] = comment;
       else delete cellComments[key];
       return { cellComments };
     });
 
-  const move = (ids: string[], targetId: string, after: boolean) =>
-    updateWorkspace(articleId, (ws) => {
-      const moving = ws.inspections.filter((i) => ids.includes(i.id));
-      const rest = ws.inspections.filter((i) => !ids.includes(i.id));
-      const at = rest.findIndex((i) => i.id === targetId) + (after ? 1 : 0);
+  /** Rows only move inside their own style. */
+  const move = (ids: string[], targetId: string, after: boolean) => {
+    const target = inspections.find((r) => r.id === targetId);
+    if (!target) return;
+    const sameStyle = inspections.filter((r) => ids.includes(r.id) && r.articleId === target.articleId);
+    if (sameStyle.length < ids.length) toast.info("Rows only move within their own style.");
+    const moveIds = sameStyle.map((r) => r.inspectionId);
+    if (!moveIds.length) return;
+    updateWorkspace(target.articleId, (ws) => {
+      const moving = ws.inspections.filter((i) => moveIds.includes(i.id));
+      const rest = ws.inspections.filter((i) => !moveIds.includes(i.id));
+      const at = rest.findIndex((i) => i.id === target.inspectionId) + (after ? 1 : 0);
       return { inspections: [...rest.slice(0, at), ...moving, ...rest.slice(at)] };
     });
+  };
 
-  const openForm = (item?: IInspection) => {
-    methods.reset(toFormValues(item));
+  const openForm = (item?: InspectionRow) => {
+    methods.reset(toFormValues(item?.articleId ?? articleId ?? "", item));
     setFormState({ open: true, item });
   };
 
   const onSubmit = (d: InspectionFormType) => {
     const editing = formState.item;
     if (editing) {
-      patch(editing.id, toInspectionPatch(d, articleId));
+      patch(editing, toInspectionPatch({ ...d, style: editing.articleId }));
       toast.success("Inspection updated");
     } else {
-      const created = toInspection(d, articleId);
-      updateWorkspace(articleId, (ws) => ({ inspections: [created, ...ws.inspections] }));
-      setPicked((p) => [...p, created.id]);
+      const created = toInspection(d);
+      updateWorkspace(d.style, (ws) => ({ inspections: [created, ...ws.inspections] }));
+      setPicked((p) => [...p, toRow(d.style, created).id]);
       toast.success("Inspection created");
     }
     setFormState({ open: false });
@@ -124,7 +158,9 @@ export default function InspectionsPage({ articleId }: { articleId: string }) {
 
   const confirmDelete = () => {
     if (!deleting) return;
-    updateWorkspace(articleId, (ws) => ({ inspections: ws.inspections.filter((i) => i.id !== deleting.id) }));
+    updateWorkspace(deleting.articleId, (ws) => ({
+      inspections: ws.inspections.filter((i) => i.id !== deleting.inspectionId),
+    }));
     setPicked((p) => p.filter((id) => id !== deleting.id));
     toast.success("Inspection deleted");
     setDeleting(undefined);
@@ -139,14 +175,16 @@ export default function InspectionsPage({ articleId }: { articleId: string }) {
     // Open the tab right away — browsers block pop-ups opened after an await.
     const tab = window.open("", "_blank");
     setExporting(true);
+    const pickedStyles = [...new Set(selected.map((r) => r.articleId))];
+    const scope = `Style ${pickedStyles.join(", ")}`;
     try {
-      const pdf = await buildInspectionPdf(selected, articleId);
+      const pdf = await buildInspectionPdf(selected, scope);
       if (print) pdf.autoPrint();
       if (tab) {
         tab.location.href = String(pdf.output("bloburl"));
       } else {
         // Pop-ups blocked: download instead of leaving the page.
-        pdf.save(`Inspections-${articleId}.pdf`);
+        pdf.save(`Inspections-${pickedStyles.join("-")}.pdf`);
         toast.info("Pop-ups are blocked, so the PDF was downloaded instead.");
       }
     } catch {
@@ -157,10 +195,10 @@ export default function InspectionsPage({ articleId }: { articleId: string }) {
     }
   };
 
-  const allColumns = GetInspectionColumns({
+  const allColumns = GetInspectionColumns<InspectionRow>({
     isSelected: (i) => picked.includes(i.id),
     onToggleSelect: (i) => setPicked((p) => (p.includes(i.id) ? p.filter((id) => id !== i.id) : [...p, i.id])),
-    onPatch: (i, p) => patch(i.id, p),
+    onPatch: (i, p) => patch(i, p),
     onEdit: openForm,
     onDelete: setDeleting,
   });
@@ -212,10 +250,12 @@ export default function InspectionsPage({ articleId }: { articleId: string }) {
           columns={columns}
           rows={inspections}
           emptyMessage="No inspections yet"
+          groups={articleId ? undefined : withInspections.map((style) => ({ key: style, label: `Style ${style}` }))}
+          groupOf={(r) => r.articleId}
           onMove={move}
           onColumnMove={layout.move}
           onEditComment={(row, column) => setCommenting({ id: row.id, key: column.key, header: column.header })}
-          onResetComment={(row, column) => setComment(row.id, column.key, null)}
+          onResetComment={(row, column) => setComment(row, column.key, null)}
         />
       </section>
 
@@ -233,7 +273,7 @@ export default function InspectionsPage({ articleId }: { articleId: string }) {
           onToggleReady={() => toggleReady(ins)}
           onCycleBulk={() => cycleBulk(ins)}
           onEditBulkComment={() => setBulkCommentFor(ins.id)}
-          onResetBulkComment={() => patch(ins.id, { bulkComment: undefined })}
+          onResetBulkComment={() => patch(ins, { bulkComment: undefined })}
         />
       ))}
 
@@ -243,7 +283,7 @@ export default function InspectionsPage({ articleId }: { articleId: string }) {
           context={`${commenting.header} · ${commented.articlePoColor}`}
           initial={commented.cellComments?.[commenting.key]}
           onSave={(c) => {
-            setComment(commenting.id, commenting.key, commentText(c.html) || c.color ? c : null);
+            setComment(commented, commenting.key, commentText(c.html) || c.color ? c : null);
             setCommenting(undefined);
           }}
           onClose={() => setCommenting(undefined)}
@@ -256,7 +296,7 @@ export default function InspectionsPage({ articleId }: { articleId: string }) {
           context={`Bulk Accept · ${bulkCommented.articlePoColor}`}
           initial={bulkCommented.bulkComment}
           onSave={(c) => {
-            patch(bulkCommented.id, { bulkComment: commentText(c.html) || c.color ? c : undefined });
+            patch(bulkCommented, { bulkComment: commentText(c.html) || c.color ? c : undefined });
             setBulkCommentFor(undefined);
           }}
           onClose={() => setBulkCommentFor(undefined)}
@@ -267,8 +307,9 @@ export default function InspectionsPage({ articleId }: { articleId: string }) {
         <InspectionFormModal
           isOpen={formState.open}
           isEdit={!!formState.item}
-          poOptions={pos.map((p) => p.po)}
+          poOptions={poOptions}
           colorwayOptions={colorwayOptions}
+          styleOptions={articleId ? undefined : styles}
           onSubmit={onSubmit}
           onCancel={() => setFormState({ open: false })}
         />

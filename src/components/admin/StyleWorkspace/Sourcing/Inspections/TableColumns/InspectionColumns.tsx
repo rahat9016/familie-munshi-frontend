@@ -10,17 +10,17 @@ import { dateTime } from "../../../utils/workspaceUtils";
 import InspectionImagesCell from "../InspectionImagesCell";
 import { TEST_RESULTS } from "../utils/inspectionFormData";
 
-type Column = CommentGridColumn<IInspection>;
+type Column<T extends IInspection = IInspection> = CommentGridColumn<T>;
 
 type TextKey = "inspectedBy" | "productType" | "branch" | "supplier" | "colorway" | "sizes" | "batch";
 type TestKey = "washTest" | "opticalTest" | "msmtTest";
 
-export interface InspectionRowActions {
-  isSelected: (inspection: IInspection) => boolean;
-  onToggleSelect: (inspection: IInspection) => void;
-  onPatch: (inspection: IInspection, patch: Partial<IInspection>) => void;
-  onEdit?: (inspection: IInspection) => void;
-  onDelete?: (inspection: IInspection) => void;
+export interface InspectionRowActions<T extends IInspection = IInspection> {
+  isSelected: (inspection: T) => boolean;
+  onToggleSelect: (inspection: T) => void;
+  onPatch: (inspection: T, patch: Partial<IInspection>) => void;
+  onEdit?: (inspection: T) => void;
+  onDelete?: (inspection: T) => void;
 }
 
 const text = (key: TextKey, header: string, minWidth: string, accent = false): Column => ({
@@ -33,14 +33,14 @@ const text = (key: TextKey, header: string, minWidth: string, accent = false): C
   ),
 });
 
-export const GetInspectionColumns = ({
+export const GetInspectionColumns = <T extends IInspection>({
   isSelected,
   onToggleSelect,
   onPatch,
   onEdit,
   onDelete,
-}: InspectionRowActions): Column[] => {
-  const test = (key: TestKey, header: string): Column => ({
+}: InspectionRowActions<T>): Column<T>[] => {
+  const test = (key: TestKey, header: string): Column<T> => ({
     key,
     header,
     minWidth: "min-w-36",

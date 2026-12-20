@@ -19,6 +19,7 @@ export default function InspectionForm({
   onCancel,
   poOptions,
   colorwayOptions,
+  styleOptions,
   isEdit = false,
 }: InspectionFormProps) {
   const methods = useFormContext<InspectionFormType>();
@@ -29,6 +30,23 @@ export default function InspectionForm({
   };
   return (
     <form onSubmit={methods.handleSubmit(onSubmit)} className="grid gap-4 sm:grid-cols-2">
+      {styleOptions && (
+        <div className="sm:col-span-2">
+          <InputLabel label="Article" required className={L} />
+          {isEdit ? (
+            <p className="flex h-10.5 items-center rounded-md border border-input bg-light px-3 text-sm text-secondary">
+              {methods.getValues("style")}
+            </p>
+          ) : (
+            <ControlledSelectField
+              name="style"
+              options={toOptions(styleOptions)}
+              placeholder="Select article"
+              className="bg-light"
+            />
+          )}
+        </div>
+      )}
       <div>
         <InputLabel label="Inspection Date" required className={L} />
         <ControlledInputField name="date" type="datetime-local" className="bg-light" />

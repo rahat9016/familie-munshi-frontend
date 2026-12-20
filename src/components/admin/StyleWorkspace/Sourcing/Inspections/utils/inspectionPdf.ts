@@ -26,7 +26,7 @@ const bulkLabel = (i: IInspection) => {
  * Quality checkpoints of the selected Article-PO-Colors, one after another,
  * on landscape A4 — the same blocks the Inspections page shows.
  */
-export const buildInspectionPdf = async (inspections: IInspection[], articleId: string) => {
+export const buildInspectionPdf = async (inspections: IInspection[], scope: string) => {
   const { pdf, autoTable } = await createPdf("landscape");
   const finalY = () => (pdf as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY;
   const pageH = pdf.internal.pageSize.getHeight();
@@ -34,7 +34,7 @@ export const buildInspectionPdf = async (inspections: IInspection[], articleId: 
 
   pdf.setFontSize(15);
   pdf.setTextColor(...NAVY);
-  pdf.text(`Inspections · Style ${articleId}`, MARGIN, y);
+  pdf.text(`Inspections · ${scope}`, MARGIN, y);
   y += 4;
 
   inspections.forEach((ins) => {
@@ -116,6 +116,6 @@ export const buildInspectionPdf = async (inspections: IInspection[], articleId: 
     y = finalY() + 2;
   });
 
-  decorate(pdf, "INSPECTIONS", `Style ${articleId}`);
+  decorate(pdf, "INSPECTIONS", scope);
   return pdf;
 };

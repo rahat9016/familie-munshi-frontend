@@ -6,6 +6,8 @@ export interface InspectionFormProps {
   onCancel: () => void;
   poOptions: string[];
   colorwayOptions: string[];
+  /** All-styles page: pick the Article (style) the inspection belongs to. */
+  styleOptions?: string[];
   isEdit?: boolean;
 }
 
@@ -13,9 +15,15 @@ export interface InspectionFormModalProps extends InspectionFormProps {
   isOpen: boolean;
 }
 
+/** Grid row: an inspection plus the style it lives in (`id` is unique across styles). */
+export interface InspectionRow extends IInspection {
+  articleId: string;
+  inspectionId: string;
+}
+
 export interface InspectionFormState {
   open: boolean;
-  item?: IInspection;
+  item?: InspectionRow;
 }
 
 export interface InspectionCommentTarget {

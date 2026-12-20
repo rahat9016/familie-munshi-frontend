@@ -16,9 +16,10 @@ const poOf = (i: IInspection) => {
   return withoutColor.slice(withoutColor.lastIndexOf("-") + 1);
 };
 
-export const toFormValues = (item?: IInspection): InspectionFormType =>
+export const toFormValues = (style: string, item?: IInspection): InspectionFormType =>
   item
     ? {
+        style,
         date: format(new Date(item.date), "yyyy-MM-dd'T'HH:mm"),
         inspectedBy: item.inspectedBy,
         po: poOf(item),
@@ -34,6 +35,7 @@ export const toFormValues = (item?: IInspection): InspectionFormType =>
         msmtTest: item.msmtTest,
       }
     : {
+        style,
         date: format(new Date(), "yyyy-MM-dd'T'HH:mm"),
         inspectedBy: "",
         po: "",
@@ -50,10 +52,10 @@ export const toFormValues = (item?: IInspection): InspectionFormType =>
       };
 
 /** Fields the create/edit form owns. */
-export const toInspectionPatch = (d: InspectionFormType, articleId: string) => ({
+export const toInspectionPatch = (d: InspectionFormType) => ({
   date: new Date(d.date).toISOString(),
   inspectedBy: d.inspectedBy.trim(),
-  articlePoColor: `${articleId}-${d.po}-${d.colorway}`,
+  articlePoColor: `${d.style}-${d.po}-${d.colorway}`,
   productType: d.productType as IInspection["productType"],
   branch: d.branch.trim(),
   supplier: d.supplier,
@@ -66,9 +68,9 @@ export const toInspectionPatch = (d: InspectionFormType, articleId: string) => (
   msmtTest: d.msmtTest,
 });
 
-export const toInspection = (d: InspectionFormType, articleId: string): IInspection => ({
+export const toInspection = (d: InspectionFormType): IInspection => ({
   id: newLocalId("ins"),
-  ...toInspectionPatch(d, articleId),
+  ...toInspectionPatch(d),
   checks: {},
   readyToShip: false,
   bulkAccept: "",

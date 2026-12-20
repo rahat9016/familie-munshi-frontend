@@ -1,11 +1,10 @@
 "use client";
 
-import { Layers } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "react-toastify";
 import DeleteConfirmDialog from "@/src/components/shared/DeleteConfirmDialog";
 import { DataTable } from "@/src/components/ui/data-table";
-import { MATERIAL_TABS } from "../data/materialTabs";
+import MaterialTabHeader from "./MaterialTabHeader";
 import { useClientPagination } from "../hooks/useClientPagination";
 import { useMaterialTaxonomy } from "../hooks/useMaterialTaxonomy";
 import MaterialClassModal from "../MaterialClassModal";
@@ -92,32 +91,35 @@ export default function MaterialClassTab() {
   const deletingSubCount = deleting ? countSubClasses(deleting.id) : 0;
 
   return (
-    <div className="space-y-4">
-      <DataTable
-        columns={columns}
-        data={pagedItems}
-        tabs={MATERIAL_TABS}
-        title="Material Class"
-        icon={<Layers />}
-        totalItems={totalItems}
-        currentPage={currentPage}
-        itemsPerPage={itemsPerPage}
-        onPageChange={setCurrentPage}
-        setItemsPerPage={setItemsPerPage}
-        searchValue={search}
-        onSearchChange={(e) => {
-          setSearch(e.target.value);
-          resetPage();
-        }}
-        searchPlaceholder="Search classes..."
-        isShowStatus={false}
-        IsCreate
-        createTitle="New Material Class"
-        setIsModalOpen={() => {
-          setEditing(null);
-          setIsModalOpen(true);
-        }}
-      />
+    <div className="space-y-2">
+      <div>
+        <MaterialTabHeader
+          title="Material Class"
+          createLabel="New Material Class"
+          onCreate={() => {
+            setEditing(null);
+            setIsModalOpen(true);
+          }}
+          search={search}
+          onSearchChange={(value) => {
+            setSearch(value);
+            resetPage();
+          }}
+          searchPlaceholder="Search classes..."
+          attached
+        />
+        <DataTable
+          columns={columns}
+          data={pagedItems}
+          totalItems={totalItems}
+          currentPage={currentPage}
+          itemsPerPage={itemsPerPage}
+          onPageChange={setCurrentPage}
+          setItemsPerPage={setItemsPerPage}
+          isShowStatus={false}
+          showSearch={false}
+        />
+      </div>
 
       <MaterialClassModal
         key={`${isModalOpen}-${editing?.id ?? "create"}`}

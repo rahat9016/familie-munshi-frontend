@@ -1,16 +1,11 @@
 "use client";
 
 import DeleteConfirmDialog from "@/src/components/shared/DeleteConfirmDialog";
-import DynamicBreadcrumb from "@/src/components/shared/DynamicBreadcrumb";
-import { Input } from "@/src/components/ui/input";
-import { cn } from "@/src/lib/utils";
-import { Layers, Plus, Search, Trash2 } from "lucide-react";
-import { usePathname, useRouter } from "next/navigation";
+import { Trash2 } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { toast } from "react-toastify";
 import { MATERIAL_TYPES } from "../data/materialHierarchy";
 import { MATERIAL_STATUSES, YARN_COUNT_UNITS } from "../data/materialOptions";
-import { MATERIAL_TABS } from "../data/materialTabs";
 import { useMaterials } from "../hooks/useMaterials";
 import { useMaterialTaxonomy } from "../hooks/useMaterialTaxonomy";
 import CommentModal from "@/src/components/shared/CellComment/CommentModal";
@@ -24,6 +19,7 @@ import { useGridLayout } from "../MaterialGrid/hooks/useGridLayout";
 import MaterialGrid, { GridSort, MaterialGridGroup } from "../MaterialGrid/MaterialGrid";
 import RearrangeMenu from "../MaterialGrid/RearrangeMenu";
 import MaterialModal from "../MaterialModal";
+import MaterialTabHeader from "./MaterialTabHeader";
 import { IMaterial, IMaterialCellComment, MaterialFormValues } from "../types";
 
 const SEARCH_FIELDS: (keyof IMaterial)[] = [
@@ -49,8 +45,6 @@ const compare = (a: string, b: string) => a.localeCompare(b, undefined, { numeri
  * Editing happens on the detail page, opened from the Code.
  */
 export default function MaterialListTab() {
-  const router = useRouter();
-  const pathname = usePathname();
   const { materials, addMaterial, updateMaterial, deleteMaterial, moveMaterials, getNextCode } = useMaterials();
   const { classes, subClasses, getClassOptions, getSubClassOptions } = useMaterialTaxonomy();
   const layout = useGridLayout(MATERIAL_GRID_COLUMNS);
@@ -164,53 +158,19 @@ export default function MaterialListTab() {
 
   return (
     <div className="space-y-2">
-      {/* Slim title bar (client review 20.12.26). */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-light-dark bg-white px-3 py-1.5">
-        <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-          <Layers className="size-4" />
-        </span>
-        <h1 className="text-base font-bold text-secondary-dark">Material Management</h1>
-        <DynamicBreadcrumb />
-        <button
-          type="button"
-          className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-4 text-sm font-medium text-white shadow-sm hover:bg-primary/90"
-          onClick={() => setIsModalOpen(true)}
-        >
-          <Plus className="size-4" /> New Material
-        </button>
-      </div>
-
       <div>
-        <div className="flex flex-col gap-2 rounded-t-lg border border-light-dark bg-white px-3 py-1.5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex h-9 overflow-hidden rounded-sm border border-light-dark">
-            {MATERIAL_TABS.map((tab) => (
-              <button
-                key={tab.name}
-                type="button"
-                onClick={() => router.push(tab.route)}
-                className={cn(
-                  "px-4 text-sm font-medium",
-                  pathname === tab.route ? "bg-primary text-white" : "text-secondary-dark hover:bg-light"
-                )}
-              >
-                {tab.name}
-              </button>
-            ))}
-          </div>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <div className="flex h-9 w-full items-center rounded-[6px] border border-light-dark px-3 lg:w-[26rem]">
-              <Search className="size-4 text-[#BDBDBD]" />
-              <Input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search materials..."
-                className="h-8 border-none bg-transparent shadow-none placeholder:text-[#BDBDBD] focus-visible:ring-0"
-              />
-            </div>
+        <MaterialTabHeader
+          title="Material Management"
+          createLabel="New Material"
+          onCreate={() => setIsModalOpen(true)}
+          search={search}
+          onSearchChange={setSearch}
+          searchPlaceholder="Search materials..."
+          attached
+          right={
             <RearrangeMenu className="h-9" order={layout.order} labels={COLUMN_LABELS} onChange={layout.setOrder} onReset={layout.reset} />
-          </div>
-        </div>
-
+          }
+        />
         <MaterialGrid
           columns={columns}
           widths={layout.widths}

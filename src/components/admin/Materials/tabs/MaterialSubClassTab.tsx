@@ -1,11 +1,10 @@
 "use client";
 
-import { Layers } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "react-toastify";
 import DeleteConfirmDialog from "@/src/components/shared/DeleteConfirmDialog";
 import { DataTable } from "@/src/components/ui/data-table";
-import { MATERIAL_TABS } from "../data/materialTabs";
+import MaterialTabHeader from "./MaterialTabHeader";
 import { useClientPagination } from "../hooks/useClientPagination";
 import { useMaterialTaxonomy } from "../hooks/useMaterialTaxonomy";
 import MaterialSubClassModal from "../MaterialSubClassModal";
@@ -108,36 +107,39 @@ export default function MaterialSubClassTab() {
   const hasClasses = classes.length > 0;
 
   return (
-    <div className="space-y-4">
-      <DataTable
-        columns={columns}
-        data={pagedItems}
-        tabs={MATERIAL_TABS}
-        title="Material Sub Class"
-        icon={<Layers />}
-        totalItems={totalItems}
-        currentPage={currentPage}
-        itemsPerPage={itemsPerPage}
-        onPageChange={setCurrentPage}
-        setItemsPerPage={setItemsPerPage}
-        searchValue={search}
-        onSearchChange={(e) => {
-          setSearch(e.target.value);
-          resetPage();
-        }}
-        searchPlaceholder="Search sub classes..."
-        isShowStatus={false}
-        IsCreate
-        createTitle="New Material Sub Class"
-        setIsModalOpen={() => {
-          if (!hasClasses) {
-            toast.error("Create a Material Class first");
-            return;
-          }
-          setEditing(null);
-          setIsModalOpen(true);
-        }}
-      />
+    <div className="space-y-2">
+      <div>
+        <MaterialTabHeader
+          title="Material Sub Class"
+          createLabel="New Material Sub Class"
+          onCreate={() => {
+            if (!hasClasses) {
+              toast.error("Create a Material Class first");
+              return;
+            }
+            setEditing(null);
+            setIsModalOpen(true);
+          }}
+          search={search}
+          onSearchChange={(value) => {
+            setSearch(value);
+            resetPage();
+          }}
+          searchPlaceholder="Search sub classes..."
+          attached
+        />
+        <DataTable
+          columns={columns}
+          data={pagedItems}
+          totalItems={totalItems}
+          currentPage={currentPage}
+          itemsPerPage={itemsPerPage}
+          onPageChange={setCurrentPage}
+          setItemsPerPage={setItemsPerPage}
+          isShowStatus={false}
+          showSearch={false}
+        />
+      </div>
 
       <MaterialSubClassModal
         key={`${isModalOpen}-${editing?.id ?? "create"}`}

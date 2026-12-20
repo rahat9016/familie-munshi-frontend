@@ -245,6 +245,16 @@ export default function ProductDetailView({ product }: { product: ProductDetail 
           <div className="mt-6">
             <Accordion title="Material & care" defaultOpen>
               <SpecList items={product.material} />
+              {!!product.careInstructions?.length && (
+                <div className="mt-3 text-sm text-gray-600">
+                  <p className="font-semibold text-secondary">Care Instructions:</p>
+                  {product.careInstructions.map((c) => (
+                    <p key={c.language} className="mt-1.5">
+                      <span className="font-semibold text-secondary">{c.language}:</span> {c.text}
+                    </p>
+                  ))}
+                </div>
+              )}
             </Accordion>
             <Accordion title="Details" defaultOpen>
               <SpecList items={product.details} />

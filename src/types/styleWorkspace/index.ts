@@ -622,13 +622,6 @@ export interface IStyleBom {
   careComments?: Record<string, Record<string, ICellComment>>;
 }
 
-export const TRANSLATION_LANGUAGES = [
-  "GERMAN", "ENGLISH", "SPANISH", "FRENCH", "DUTCH", "ITALIAN", "DANISH", "SWEDISH", "FINNISH",
-  "SLOVENE", "CZECH", "POLISH", "SLOVAK", "HUNGARIAN", "ROMANIAN", "LATVIAN", "LITHUANIAN",
-  "ESTONIAN", "PORTUGUESE", "GREEK", "BULGARIAN", "CROATIAN", "TURKISH", "RUSSIAN", "ARABIC",
-  "CHINESE", "BENGALI",
-] as const;
-
 // ── Specification: Spec data sheets ────────────────────────────────────
 
 export const SPEC_TYPES = ["Stitching Item", "Wash Test"] as const;

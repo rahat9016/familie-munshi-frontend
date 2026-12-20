@@ -2,6 +2,7 @@ import { IStyleProperties } from "@/src/types/styleProperties";
 import { toJpeg } from "../../utils/pdfImage";
 import { createPdf, decorate, NAVY, ORANGE } from "../../utils/pdfUtils";
 import { IStyleMarketing } from "../hooks/useStyleMarketing";
+import { careParagraph } from "../utils/careInstructions";
 
 interface PropertiesPdfInput {
   articleId: string;
@@ -88,7 +89,7 @@ export const buildPropertiesPdf = async ({ articleId, p, left, right, marketing,
       ["Fabric Composition", marketing.fabricComposition.join("\n")],
       ["Handfeel", p.handfeel],
       ["Fabric Stability", p.fabricStability],
-      ["Care Instructions", marketing.care.map((c) => `> ${c}`).join("\n")],
+      ["Care Instructions", marketing.careByLanguage.map(careParagraph).join("\n")],
       ...p.details.map((d, i) => [`${i + 1}. ${d.question}`, d.answer]),
       ["Variations of this style", p.variations.join(", ")],
       ["Better Together", p.betterTogether.join(", ")],

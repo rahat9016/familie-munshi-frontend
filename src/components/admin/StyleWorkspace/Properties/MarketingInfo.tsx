@@ -75,10 +75,14 @@ export default function MarketingInfo({ articleId, p, locked, change, marketing 
 
           <div className="border-b border-light-dark px-3 py-2">
             <p className="font-semibold text-secondary-dark">Care Instructions:</p>
-            {marketing.care.length ? (
-              <ul className="mt-1 space-y-0.5 pl-6 text-secondary">
-                {marketing.care.map((care) => <li key={care}>&gt; {care}</li>)}
-              </ul>
+            {marketing.careByLanguage.length ? (
+              <div className="mt-1 space-y-1 text-secondary">
+                {marketing.careByLanguage.map((c) => (
+                  <p key={c.language}>
+                    <span className="font-semibold">{c.language}:</span> {c.text}
+                  </p>
+                ))}
+              </div>
             ) : (
               <p className="mt-1 text-secondary-gary/70">Filled from the care labels of the BOM</p>
             )}

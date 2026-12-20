@@ -5,13 +5,7 @@ import ControlledSelectField from "@/src/components/shared/FromController/Contro
 import InputLabel from "@/src/components/shared/InputLabel";
 import SubmitButton from "@/src/components/shared/SubmitButton";
 import { Button } from "@/src/components/ui/button";
-import {
-  CARE_PURPOSES,
-  CARE_TYPES,
-  CareLanguage,
-  CareType,
-  EXTRA_CARE_LANGUAGES,
-} from "@/src/types/careLabel";
+import { CARE_PURPOSES, CARE_TYPES, CareType, isExtraCareLanguage } from "@/src/types/careLabel";
 import { useFormContext, useWatch } from "react-hook-form";
 import { toOptions } from "../../../StyleWorkspace/utils/workspaceUtils";
 import ImageDropField from "../../../SizeChart/shared/ImageDropField";
@@ -21,13 +15,13 @@ import { CareInfoFormProps } from "../types";
 import { SYMBOLS } from "../utils/careInfoFormData";
 import CareInfoLanguagesField from "./CareInfoLanguagesField";
 
-export default function CareInfoForm({ onSubmit, onCancel }: CareInfoFormProps) {
+export default function CareInfoForm({ onSubmit, onCancel, languages: allLanguages, onAddLanguage }: CareInfoFormProps) {
   const methods = useFormContext<CareInfoFormType>();
   const [purpose, careType, symbol, languages] = useWatch({
     control: methods.control,
     name: ["purpose", "careType", "symbol", "languages"],
   });
-  const picked = (languages ?? []) as CareLanguage[];
+  const picked = languages ?? [];
   const symbols = SYMBOLS[careType as CareType] ?? [];
   const showIcon = purpose === "Icon" && symbols.length > 0;
 
@@ -70,7 +64,7 @@ export default function CareInfoForm({ onSubmit, onCancel }: CareInfoFormProps) 
       </div>
       <div>
         <InputLabel label="Languages" required className="text-sm" />
-        <CareInfoLanguagesField />
+        <CareInfoLanguagesField languages={allLanguages} onAddLanguage={onAddLanguage} />
       </div>
       {picked.length > 0 && (
         <div className="grid gap-4 sm:grid-cols-2">
@@ -86,7 +80,7 @@ export default function CareInfoForm({ onSubmit, onCancel }: CareInfoFormProps) 
               <ControlledInputField name="english" className="bg-light" placeholder="Defaults to Info" />
             </div>
           )}
-          {EXTRA_CARE_LANGUAGES.filter((l) => picked.includes(l)).map((lang) => (
+          {picked.filter(isExtraCareLanguage).map((lang) => (
             <div key={lang}>
               <InputLabel label={lang} className="text-sm" />
               <ControlledInputField name={`translations.${lang}`} className="bg-light" />

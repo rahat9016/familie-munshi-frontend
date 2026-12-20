@@ -147,6 +147,13 @@ export interface IPublishedColor {
 }
 
 /** What the website shows of a style once it is "Product Launched". */
+/** Care label texts of a style in one language. */
+export interface ICareInLanguage {
+  language: string;
+  /** e.g. "Any bleach allowed · Do not bleach · Hand wash warm water" */
+  text: string;
+}
+
 export interface IPublishedStyle {
   number: string;
   slug: string;
@@ -167,6 +174,8 @@ export interface IPublishedStyle {
   material: { label: string; value: string }[];
   details: IDetailAnswer[];
   careLabelPrint: { label: string; value: string }[];
+  /** "Care Instructions": one paragraph per language picked in the BOMs. */
+  careInstructions?: ICareInLanguage[];
   variations: string[];
   betterTogether: string[];
   recommendations: string[];

@@ -13,6 +13,8 @@ interface PreviewThumbProps {
   title?: string;
   /** Size of the thumbnail frame, e.g. "size-16". */
   className?: string;
+  /** Popup size; "large" fills most of the screen. */
+  size?: "default" | "large";
 }
 
 /**
@@ -24,6 +26,7 @@ export default function PreviewThumb({
   alt,
   title,
   className,
+  size = "default",
 }: PreviewThumbProps) {
   const [open, setOpen] = useState(false);
   const frame = cn(
@@ -59,6 +62,7 @@ export default function PreviewThumb({
         images={[{ id: "image", url: src }]}
         title={title ?? alt}
         alt={alt}
+        size={size}
         onClose={() => setOpen(false)}
       />
     </>

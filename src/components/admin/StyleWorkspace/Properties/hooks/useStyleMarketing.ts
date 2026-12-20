@@ -1,13 +1,22 @@
 "use client";
 
-import { useCareLabelStore } from "@/src/components/admin/CareLabelInfo/hooks/useCareLabelStore";
+import { useCareLabelStore, useCareLanguages } from "@/src/components/admin/CareLabelInfo/hooks/useCareLabelStore";
+import { careTextIn } from "@/src/types/careLabel";
+import { ICareInLanguage } from "@/src/types/styleProperties";
 import { useMemo } from "react";
 import { useWorkspace } from "../../hooks/useWorkspaceStore";
+import { careInstructionsOf } from "../utils/careInstructions";
 
 export interface IStyleMarketing {
   fabricDescription: string[];
   fabricComposition: string[];
+  /** Care label texts in English (one per label). */
   care: string[];
+  /**
+   * One paragraph per language picked in the BOMs' Care & Composition →
+   * Translations, e.g. "English: Do not bleach · Hand wash" (website "Care Instructions").
+   */
+  careByLanguage: ICareInLanguage[];
 }
 
 const unique = (values: string[]) => [...new Set(values.filter(Boolean))];
@@ -16,18 +25,18 @@ const unique = (values: string[]) => [...new Set(values.filter(Boolean))];
 export function useStyleMarketing(articleId: string): IStyleMarketing {
   const { boms } = useWorkspace(articleId);
   const { labels } = useCareLabelStore();
+  const languages = useCareLanguages();
   return useMemo(() => {
     const fabrics = boms.flatMap((b) => b.placements).filter((row) => /^shell fabric/i.test(row.keyMaterial));
     const line = (title: string, text: string) => (text ? `${title}: ${text}` : "");
+    const careLabels = unique(boms.flatMap((b) => b.careLabelIds))
+      .map((id) => labels.find((l) => l.id === id))
+      .filter((l) => !!l);
     return {
       fabricDescription: unique(fabrics.map((f) => line(f.keyMaterial, f.description))),
       fabricComposition: unique(fabrics.map((f) => line(f.keyMaterial, f.compositionText))),
-      care: unique(
-        boms.flatMap((b) => b.careLabelIds).map((id) => {
-          const label = labels.find((l) => l.id === id);
-          return label ? label.english || label.name : "";
-        })
-      ),
+      care: unique(careLabels.map((l) => careTextIn(l, "English"))),
+      careByLanguage: careInstructionsOf(careLabels, boms.flatMap((b) => b.translations), languages),
     };
-  }, [boms, labels]);
+  }, [boms, labels, languages]);
 }

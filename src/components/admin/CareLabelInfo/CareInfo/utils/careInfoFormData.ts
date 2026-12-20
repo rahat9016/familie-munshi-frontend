@@ -1,11 +1,9 @@
 import {
-  CareLanguage,
   careLabelLanguages,
   CarePurpose,
   CareType,
-  EXTRA_CARE_LANGUAGES,
-  ExtraCareLanguage,
   ICareLabel,
+  isExtraCareLanguage,
 } from "@/src/types/careLabel";
 import { CareInfoFormType } from "../Schema";
 
@@ -53,23 +51,22 @@ export const toFormValues = (item?: ICareLabel): CareInfoFormType => ({
   languages: [...careLabelLanguages(item ?? {})],
   german: item?.german ?? "",
   english: item?.english ?? "",
-  translations: Object.fromEntries(
-    EXTRA_CARE_LANGUAGES.map((l) => [l, item?.translations?.[l] ?? ""])
-  ) as Record<ExtraCareLanguage, string>,
+  translations: { ...item?.translations },
 });
 
 /** Only picked extra languages with text are stored. */
-const toTranslations = (d: CareInfoFormType, languages: CareLanguage[]) =>
+const toTranslations = (d: CareInfoFormType, languages: string[]): Record<string, string> =>
   Object.fromEntries(
-    EXTRA_CARE_LANGUAGES.filter((l) => languages.includes(l))
-      .map((l) => [l, d.translations[l]?.trim() ?? ""])
+    languages
+      .filter(isExtraCareLanguage)
+      .map((l) => [l, d.translations?.[l]?.trim() ?? ""])
       .filter(([, v]) => v)
-  ) as Partial<Record<ExtraCareLanguage, string>>;
+  );
 
 export const toCareLabel = (d: CareInfoFormType): Omit<ICareLabel, "id" | "code"> => {
   const purpose = d.purpose as CarePurpose;
   const careType = d.careType as CareType;
-  const languages = d.languages as CareLanguage[];
+  const languages = d.languages.map((l) => l.trim()).filter(Boolean);
   return {
     name: d.name.trim(),
     purpose,

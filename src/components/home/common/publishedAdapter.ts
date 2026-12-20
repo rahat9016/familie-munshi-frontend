@@ -66,6 +66,7 @@ export const toPublishedDetail = (s: IPublishedStyle, all: IPublishedStyle[]): P
     details: [],
     questions: s.details,
     careLabelPrint: s.careLabelPrint,
+    careInstructions: s.careInstructions,
     sizeFit: s.fit ? [{ label: "Fit", value: s.fit }] : [],
     articleNumber: s.number,
     sustainable: s.sustainable,

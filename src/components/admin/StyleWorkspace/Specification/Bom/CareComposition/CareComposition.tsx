@@ -1,6 +1,6 @@
 "use client";
 
-import { useCareLabelStore } from "@/src/components/admin/CareLabelInfo/hooks/useCareLabelStore";
+import { useCareLabelStore, useCareLanguages } from "@/src/components/admin/CareLabelInfo/hooks/useCareLabelStore";
 import CareSymbol from "@/src/components/admin/CareLabelInfo/shared/CareSymbol";
 import RearrangeMenu from "@/src/components/admin/Materials/MaterialGrid/RearrangeMenu";
 import CommentGrid from "@/src/components/admin/shared/CommentGrid/CommentGrid";
@@ -9,9 +9,10 @@ import { commentText } from "@/src/components/shared/CellComment/commentColors";
 import CommentModal from "@/src/components/shared/CellComment/CommentModal";
 import { ICareLabel } from "@/src/types/careLabel";
 import { ICellComment } from "@/src/types/common/cellComment";
-import { IBomPlacement, IStyleBom, TRANSLATION_LANGUAGES } from "@/src/types/styleWorkspace";
+import { IBomPlacement, IStyleBom } from "@/src/types/styleWorkspace";
 import { MinusCircle, Plus } from "lucide-react";
 import { useState } from "react";
+import { languageName } from "../../../Properties/utils/careInstructions";
 import PickerModal from "../../../shared/PickerModal";
 import SectionCard from "../../../shared/SectionCard";
 import { moveIds, withComment } from "../utils/bomUtils";
@@ -30,6 +31,11 @@ const AddBtn = ({ label, onClick, disabled }: { label: string; onClick: () => vo
  */
 export default function CareComposition({ bom, locked, onChange }: { bom: IStyleBom; locked: boolean; onChange: (p: Partial<IStyleBom>) => void }) {
   const { labels } = useCareLabelStore();
+  // Same language list as Care Label Info (chips + ones added with "+").
+  const careLanguages = useCareLanguages();
+  const translationRows = [
+    ...new Set([...careLanguages, ...bom.translations.map((l) => languageName(l, careLanguages))]),
+  ];
   const [picker, setPicker] = useState<"care" | "composition" | "translation">();
   const selected = labels.filter((l) => bom.careLabelIds.includes(l.id));
   const [commenting, setCommenting] = useState<{ id: string; key: string; header: string }>();
@@ -104,7 +110,7 @@ export default function CareComposition({ bom, locked, onChange }: { bom: IStyle
         {bom.translations.length === 0 && <p className="text-sm text-secondary-gary">No languages selected.</p>}
         {bom.translations.map((l) => (
           <span key={l} className="inline-flex items-center gap-1 rounded-full bg-light px-3 py-1 text-xs font-semibold text-secondary">
-            {l}
+            {languageName(l, careLanguages)}
             {!locked && (
               <button type="button" aria-label={`Remove ${l}`} onClick={() => onChange({ translations: bom.translations.filter((x) => x !== l) })} className="text-secondary-gary hover:text-rose-500">
                 <MinusCircle className="size-3.5" />
@@ -187,9 +193,10 @@ export default function CareComposition({ bom, locked, onChange }: { bom: IStyle
           open
           wide={false}
           title="Select Translations"
-          rows={[...TRANSLATION_LANGUAGES]}
+          // Picked languages show on the website's "Care Instructions", one paragraph each.
+          rows={translationRows}
           rowKey={(l) => l}
-          initialSelected={bom.translations}
+          initialSelected={bom.translations.map((l) => languageName(l, careLanguages))}
           searchText={(l) => l}
           columns={[{ header: "Language", render: (l) => l }]}
           onSave={(rows) => {

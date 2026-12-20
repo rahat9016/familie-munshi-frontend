@@ -52,6 +52,8 @@ export interface ProductDetail {
   questions?: { id: string; question: string; answer: string; color: string }[];
   /** printed on the care label: designed in, address */
   careLabelPrint?: DetailSpec[];
+  /** "Care Instructions": one paragraph per language, e.g. "English: Do not bleach · …". */
+  careInstructions?: { language: string; text: string }[];
   /** "Sustainable" badge on the pictures */
   sustainable?: boolean;
   /** virtual trial-room camera; shown unless false */

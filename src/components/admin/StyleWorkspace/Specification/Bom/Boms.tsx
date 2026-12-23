@@ -28,6 +28,7 @@ import SectionCard from "../../shared/SectionCard";
 import StatusPill from "../../shared/StatusPill";
 import BomDetail, { BOM_TABS, BomTab } from "./BomDetail";
 import { GetBomColumns } from "./TableColumns/BomColumns";
+import { useActiveColorways } from "./hooks/useActiveColorways";
 import { moveIds, newBom, withComment } from "./utils/bomUtils";
 
 
@@ -80,8 +81,10 @@ export default function BomsPage({ articleId }: { articleId: string }) {
     toast.success(`"${name}" created — click its name to open it`);
   };
 
+  const activeColorways = useActiveColorways(articleId, boms[0]?.colorways);
   const allColumns = GetBomColumns({
     imageSrc: main,
+    activeColorways,
     careLabels: labels,
     onOpen: (b) => setOpenId(b.id),
     onPatch: (b, p) => patch(b.id, p),

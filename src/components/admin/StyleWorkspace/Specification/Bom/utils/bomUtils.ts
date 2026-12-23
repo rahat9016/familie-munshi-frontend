@@ -53,7 +53,8 @@ export const fromMaterial = (code: string, materials: IMaterial[]): Partial<IBom
     materialSource: suppliersOf(m).length === 1 ? sourceOf(m.code, suppliersOf(m)[0]) : m.code,
     weight: m.weight,
     weightUnit: m.weightUnit,
-    sizeUnit: m.consumptionUnit || m.sizeUnitOfMeasure,
+    // The product code's Size Unit of Measure; editable here for this style only.
+    sizeUnit: m.sizeUnitOfMeasure || m.consumptionUnit,
   };
 };
 

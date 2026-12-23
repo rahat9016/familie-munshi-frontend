@@ -1,5 +1,6 @@
 import CareSymbol from "@/src/components/admin/CareLabelInfo/shared/CareSymbol";
 import { CommentGridColumn } from "@/src/components/admin/shared/CommentGrid/CommentGrid";
+import InlineTextCell from "@/src/components/admin/SizeChart/shared/InlineTextCell";
 import { Checkbox } from "@/src/components/ui/checkbox";
 import { ICareLabel } from "@/src/types/careLabel";
 import { IStyleBom } from "@/src/types/styleWorkspace";
@@ -11,6 +12,8 @@ type Column = CommentGridColumn<IStyleBom>;
 
 export interface BomRowActions {
   imageSrc: string;
+  /** The style's active colorways (Style → Colorways). */
+  activeColorways: string[];
   careLabels: ICareLabel[];
   onOpen: (bom: IStyleBom) => void;
   onPatch: (bom: IStyleBom, patch: Partial<IStyleBom>) => void;
@@ -21,7 +24,7 @@ export interface BomRowActions {
 const compositionOf = (b: IStyleBom) => [...new Set(b.placements.map((p) => p.keyMaterial).filter(Boolean))];
 
 /** Style BOM list columns; the BOM opens only from its name (review 10.12.26). */
-export const GetBomColumns = ({ imageSrc, careLabels, onOpen, onPatch, onCopy, onDelete }: BomRowActions): Column[] => {
+export const GetBomColumns = ({ imageSrc, activeColorways, careLabels, onOpen, onPatch, onCopy, onDelete }: BomRowActions): Column[] => {
   const flag = (key: "careChecked" | "inspectionRelevant", header: string): Column => ({
     key,
     header,
@@ -32,7 +35,7 @@ export const GetBomColumns = ({ imageSrc, careLabels, onOpen, onPatch, onCopy, o
       <Checkbox checked={b[key]} aria-label={`${header} for ${b.name}`} onCheckedChange={(v) => onPatch(b, { [key]: v === true })} className="mx-auto" />
     ),
   });
-  const text = (key: "subtype" | "description" | "phase", header: string, minWidth: string): Column => ({
+  const text = (key: "subtype" | "phase", header: string, minWidth: string): Column => ({
     key,
     header,
     minWidth,
@@ -60,13 +63,34 @@ export const GetBomColumns = ({ imageSrc, careLabels, onOpen, onPatch, onCopy, o
       minWidth: "min-w-24",
       render: () => <Thumb src={imageSrc} alt="Style" className="mx-auto size-16" />,
     },
-    text("description", "Description", "min-w-40"),
+    {
+      key: "description",
+      header: "Description",
+      minWidth: "min-w-48",
+      noPadding: true,
+      filterValue: (b) => b.description,
+      // Free text; long text wraps and the row grows (review 21.12.2026).
+      render: (b) => (
+        <div className="px-1 py-1">
+          <InlineTextCell
+            multiline
+            value={b.description}
+            disabled={b.state !== "DRAFT"}
+            placeholder=""
+            maxLength={1000}
+            className="text-xs"
+            ariaLabel={`Description of ${b.name}`}
+            onCommit={(description) => onPatch(b, { description })}
+          />
+        </div>
+      ),
+    },
     {
       key: "colorways",
       header: "Colorways",
       minWidth: "min-w-32",
-      filterValue: (b) => b.colorways,
-      render: (b) => <span className="text-xs text-primary">{b.colorways.join(", ")}</span>,
+      filterValue: () => activeColorways,
+      render: () => <span className="text-xs text-primary">{activeColorways.join(", ") || "—"}</span>,
     },
     {
       key: "revision",

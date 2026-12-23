@@ -9,12 +9,13 @@ import StatusPill from "../../../shared/StatusPill";
 import { dateTime } from "../../../utils/workspaceUtils";
 import InspectionImagesCell from "../InspectionImagesCell";
 import PassedColorwaysCell from "../PassedColorwaysCell";
+import SearchCheckSelect, { joinPicked, splitPicked } from "../../../shared/SearchCheckSelect";
 import { TEST_RESULTS } from "../utils/inspectionFormData";
 import { passedColorwaysOf } from "../utils/inspectionRules";
 
 type Column<T extends IInspection = IInspection> = CommentGridColumn<T>;
 
-type TextKey = "inspectedBy" | "productType" | "branch" | "supplier" | "colorway" | "sizes" | "batch";
+type TextKey = "inspectedBy" | "productType" | "branch" | "colorway" | "sizes" | "batch";
 type TestKey = "washTest" | "opticalTest" | "msmtTest";
 
 export interface InspectionRowActions<T extends IInspection = IInspection> {
@@ -23,6 +24,8 @@ export interface InspectionRowActions<T extends IInspection = IInspection> {
   onPatch: (inspection: T, patch: Partial<IInspection>) => void;
   /** Colorways offered in Passed Colorways (FGI). */
   passedOptionsOf: (inspection: T) => string[];
+  /** Supplier names to search and tick in the Supplier Name cell. */
+  supplierOptions: string[];
   onEdit?: (inspection: T) => void;
   onDelete?: (inspection: T) => void;
 }
@@ -42,6 +45,7 @@ export const GetInspectionColumns = <T extends IInspection>({
   onToggleSelect,
   onPatch,
   passedOptionsOf,
+  supplierOptions,
   onEdit,
   onDelete,
 }: InspectionRowActions<T>): Column<T>[] => {
@@ -84,7 +88,20 @@ export const GetInspectionColumns = <T extends IInspection>({
     },
     text("productType", "Product Type", "min-w-32"),
     text("branch", "Branch", "min-w-28"),
-    text("supplier", "Supplier Name", "min-w-44"),
+    {
+      key: "supplier",
+      header: "Supplier Name",
+      minWidth: "min-w-44",
+      filterValue: (r) => splitPicked(r.supplier),
+      render: (r) => (
+        <SearchCheckSelect
+          label={`Supplier · ${r.articlePoColor}`}
+          value={splitPicked(r.supplier)}
+          options={supplierOptions}
+          onChange={(v) => onPatch(r, { supplier: joinPicked(v) })}
+        />
+      ),
+    },
     text("colorway", "Colorway", "min-w-24", true),
     text("sizes", "Sizes", "min-w-36"),
     {

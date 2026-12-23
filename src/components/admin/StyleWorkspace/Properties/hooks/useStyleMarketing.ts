@@ -21,14 +21,16 @@ export interface IStyleMarketing {
 
 const unique = (values: string[]) => [...new Set(values.filter(Boolean))];
 
-/** Marketing texts that come from the style's BOMs: shell fabrics and care labels. */
+/** Marketing texts that come from the style's BOMs: key materials and care labels. */
 export function useStyleMarketing(articleId: string): IStyleMarketing {
   const { boms } = useWorkspace(articleId);
   const { labels } = useCareLabelStore();
   const languages = useCareLanguages();
   return useMemo(() => {
-    const fabrics = boms.flatMap((b) => b.placements).filter((row) => /^shell fabric/i.test(row.keyMaterial));
-    const line = (title: string, text: string) => (text ? `${title}: ${text}` : "");
+    // Every BOM row with a Key Material Title — picked from the list or typed
+    // (Shell Fabric A, Pocket Lining, …) — in BOM order (review 21.12.2026).
+    const fabrics = boms.flatMap((b) => b.placements).filter((row) => row.keyMaterial.trim());
+    const line = (title: string, text: string) => (text.trim() ? `${title.trim()}: ${text.trim()}` : "");
     const careLabels = unique(boms.flatMap((b) => b.careLabelIds))
       .map((id) => labels.find((l) => l.id === id))
       .filter((l) => !!l);

@@ -9,7 +9,7 @@ import {
   DropdownMenuTrigger,
 } from "@/src/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/src/components/ui/popover";
-import { Check, ChevronDown, Palette, Pencil } from "lucide-react";
+import { Check, ChevronDown, LucideIcon, Pencil, Search } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -18,18 +18,95 @@ export interface ColorOption {
   label: string;
 }
 
-/** Color cell: type freely, or pick one of the style's colorways. */
-export function ColorCell({
+export interface PickerSpec {
+  /** Button title / tooltip, e.g. "Pick from Colorways". */
+  title: string;
+  icon: LucideIcon;
+  options: ColorOption[];
+  /** Shown when there is nothing to pick. */
+  empty: string;
+}
+
+/** Search box + list in a popover; picking fills the cell. */
+function SearchPick({ spec, label, onPick }: { spec: PickerSpec; label: string; onPick: (value: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const Icon = spec.icon;
+  const term = q.trim().toLowerCase();
+  const shown = term ? spec.options.filter((o) => o.label.toLowerCase().includes(term)) : spec.options;
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(o) => {
+        setOpen(o);
+        if (!o) setQ("");
+      }}
+    >
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          title={spec.title}
+          aria-label={`${spec.title} for ${label}`}
+          className="inline-flex size-6 shrink-0 items-center justify-center rounded text-secondary-gary opacity-0 hover:bg-light hover:text-primary focus-visible:opacity-100 group-hover/cell:opacity-100 data-[state=open]:opacity-100"
+        >
+          <Icon className="size-3.5" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-72 bg-white p-2">
+        <p className="mb-1.5 text-[11px] font-semibold text-secondary">{spec.title}</p>
+        <div className="relative mb-1.5">
+          <Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-secondary-gary" />
+          <input
+            autoFocus
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Search…"
+            aria-label={`Search ${spec.title}`}
+            className="h-8 w-full rounded-md border border-light-dark pl-7 pr-2 text-xs outline-none focus:border-primary"
+          />
+        </div>
+        <div className="max-h-64 overflow-y-auto" role="listbox" aria-label={spec.title}>
+          {spec.options.length === 0 && <p className="px-2 py-1.5 text-xs text-secondary-gary">{spec.empty}</p>}
+          {spec.options.length > 0 && shown.length === 0 && <p className="px-2 py-1.5 text-xs text-secondary-gary">No match.</p>}
+          {shown.map((o, i) => (
+            <button
+              key={`${i}-${o.value}`}
+              type="button"
+              role="option"
+              aria-selected={false}
+              onClick={() => {
+                onPick(o.value);
+                setOpen(false);
+                setQ("");
+              }}
+              className="block w-full rounded px-2 py-1.5 text-left text-xs text-secondary hover:bg-light hover:text-primary"
+            >
+              {o.label}
+            </button>
+          ))}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/**
+ * Text cell that wraps (the row grows) and can also be filled from search
+ * pickers, e.g. Pick from Colorways / Colored Materials (review 21.12.2026).
+ */
+export function PickTextCell({
   value,
   label,
-  options,
+  pickers,
   disabled,
+  maxLength = 200,
   onCommit,
 }: {
   value: string;
   label: string;
-  options: ColorOption[];
+  pickers: PickerSpec[];
   disabled: boolean;
+  maxLength?: number;
   onCommit: (value: string) => void;
 }) {
   return (
@@ -40,32 +117,18 @@ export function ColorCell({
           value={value}
           disabled={disabled}
           placeholder=""
-          maxLength={200}
+          maxLength={maxLength}
           className="text-xs text-primary"
           ariaLabel={label}
           onCommit={onCommit}
         />
       </div>
-      {!disabled && options.length > 0 && (
-        <DropdownMenu modal={false}>
-          <DropdownMenuTrigger asChild>
-            <button
-              type="button"
-              title="Pick from Colorways"
-              aria-label={`Pick a colorway for ${label}`}
-              className="mt-1 inline-flex size-6 shrink-0 items-center justify-center rounded text-secondary-gary opacity-0 hover:bg-light hover:text-primary focus-visible:opacity-100 group-hover/cell:opacity-100"
-            >
-              <Palette className="size-3.5" />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="max-h-72 overflow-y-auto bg-white">
-            {options.map((o) => (
-              <DropdownMenuItem key={o.value} onSelect={() => onCommit(o.value)} className="text-xs">
-                {o.label}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
+      {!disabled && (
+        <div className="mt-1 flex shrink-0 flex-col gap-0.5">
+          {pickers.map((p) => (
+            <SearchPick key={p.title} spec={p} label={label} onPick={onCommit} />
+          ))}
+        </div>
       )}
     </div>
   );

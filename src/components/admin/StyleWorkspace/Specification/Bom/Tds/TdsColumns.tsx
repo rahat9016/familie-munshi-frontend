@@ -3,10 +3,10 @@ import InlineTextCell from "@/src/components/admin/SizeChart/shared/InlineTextCe
 import MaterialImageCell from "@/src/components/admin/Materials/MaterialGrid/MaterialImageCell";
 import { IMaterial } from "@/src/components/admin/Materials/types";
 import { Checkbox } from "@/src/components/ui/checkbox";
-import { IBomPlacement } from "@/src/types/styleWorkspace";
-import { Copy, ImageIcon, X } from "lucide-react";
+import { IBomPlacement, KEY_MATERIAL_TITLES } from "@/src/types/styleWorkspace";
+import { Copy, ImageIcon, ListChecks, Palette, Pencil, Ruler, X } from "lucide-react";
 import { productColorsOf, REQUIRED_FIELDS, sourceOf, supplierOfSource, suppliersOf } from "../utils/bomUtils";
-import { ColorCell, ColorOption, MaterialCodeCell, MaterialSourceCell, ProductColorsCell } from "./TdsCells";
+import { ColorOption, MaterialCodeCell, MaterialSourceCell, PickerSpec, PickTextCell, ProductColorsCell } from "./TdsCells";
 
 type Column = CommentGridColumn<IBomPlacement>;
 
@@ -30,7 +30,9 @@ export const COLORS_KEY = "colors";
 export const colorKey = (cw: string) => `color:${cw}`;
 
 export interface TdsColumnActions {
+  /** The style's active colorways: one color column each. */
   colorways: string[];
+  /** Every colorway of the Color Way library ("Pick from Colorways"). */
   colorOptions: ColorOption[];
   locked: boolean;
   materialOf: (code: string) => IMaterial | undefined;
@@ -44,6 +46,8 @@ export interface TdsColumnActions {
 
 const missing = (row: IBomPlacement, key: keyof IBomPlacement) =>
   REQUIRED_FIELDS.includes(key) && !String(row[key] ?? "") && "bg-red-400/70";
+
+const KEY_TITLE_OPTIONS = KEY_MATERIAL_TITLES.map((k) => ({ value: k, label: k }));
 
 /** TDS placements table columns (review 10.12.26). Keyed by movable column key. */
 export const GetTdsColumns = ({
@@ -83,6 +87,24 @@ export const GetTdsColumns = ({
       } satisfies Column,
     ],
   });
+
+  // "Pick from Colorways" (Color Way library) and, via the pencil, the
+  // row material's Colored Materials (review 21.12.2026).
+  const colorPickers = (r: IBomPlacement): PickerSpec[] => {
+    const m = materialOf(r.materialCode);
+    return [
+      { title: "Pick from Colorways", icon: Palette, options: colorOptions, empty: "No colorways in the Color Way library yet." },
+      {
+        title: "Pick from Colored Materials",
+        icon: Pencil,
+        options: (m?.coloredMaterials ?? []).map((c) => ({
+          value: c.name,
+          label: [c.name, c.pantone].filter(Boolean).join(" · "),
+        })),
+        empty: m ? `No colored materials on ${m.code} yet.` : "Pick a material from the library first.",
+      },
+    ];
+  };
 
   return {
     materialClass: text("materialClass", "Material Class", "min-w-28"),
@@ -131,10 +153,89 @@ export const GetTdsColumns = ({
         },
       ],
     },
-    keyMaterial: text("keyMaterial", "Key Material Title", "min-w-40", { multiline: false, list: "key-material-titles" }),
+    keyMaterial: {
+      label: "Key Material Title",
+      columns: [
+        {
+          key: "keyMaterial",
+          header: "Key Material Title",
+          minWidth: "min-w-40",
+          filterValue: (r) => r.keyMaterial,
+          render: (r) => (
+            <PickTextCell
+              value={r.keyMaterial}
+              label="Key Material Title"
+              disabled={locked}
+              pickers={[{ title: "Pick a Key Material Title", icon: ListChecks, options: KEY_TITLE_OPTIONS, empty: "" }]}
+              onCommit={(keyMaterial) => onPatch(r, { keyMaterial })}
+            />
+          ),
+        },
+      ],
+    },
     qty: text("qty", "Qty", "min-w-16", { multiline: false }),
-    commonSize: text("commonSize", "Common Size", "min-w-24", { multiline: false }),
-    sizeUnit: text("sizeUnit", "Size Unit of Measure", "min-w-24", { multiline: false }),
+    commonSize: {
+      label: "Common Size",
+      columns: [
+        {
+          key: "commonSize",
+          header: "Common Size",
+          minWidth: "min-w-28",
+          filterValue: (r) => r.commonSize,
+          render: (r) => {
+            const m = materialOf(r.materialCode);
+            const sizes = [...(m?.materialSizes ?? [])].sort((a, b) => a.sortOrder - b.sortOrder);
+            return (
+              <PickTextCell
+                value={r.commonSize}
+                label="Common Size"
+                disabled={locked}
+                maxLength={60}
+                pickers={[
+                  {
+                    title: "Pick from the material's Sizes",
+                    icon: Ruler,
+                    options: sizes.map((z) => ({ value: z.size, label: z.size })),
+                    empty: m ? `No sizes on ${m.code} yet (material → Sizes tab).` : "Pick a material from the library first.",
+                  },
+                ]}
+                onCommit={(commonSize) => onPatch(r, { commonSize })}
+              />
+            );
+          },
+        },
+      ],
+    },
+    sizeUnit: {
+      label: "Size Unit of Measure",
+      columns: [
+        {
+          key: "sizeUnit",
+          header: "Size Unit of Measure",
+          minWidth: "min-w-24",
+          noPadding: true,
+          filterValue: (r) => r.sizeUnit || materialOf(r.materialCode)?.sizeUnitOfMeasure || "",
+          // Comes from the product code; a value typed here is kept for this
+          // style only and never changes the material (review 21.12.2026).
+          render: (r) => {
+            const fromMaterial = materialOf(r.materialCode)?.sizeUnitOfMeasure ?? "";
+            return (
+              <div className="px-1 py-1" title={r.sizeUnit ? "Set for this style" : fromMaterial ? "From the product code" : undefined}>
+                <InlineTextCell
+                  value={r.sizeUnit || fromMaterial}
+                  disabled={locked}
+                  placeholder=""
+                  maxLength={40}
+                  className="text-xs"
+                  ariaLabel="Size Unit of Measure"
+                  onCommit={(v) => onPatch(r, { sizeUnit: v === fromMaterial ? "" : v })}
+                />
+              </div>
+            );
+          },
+        },
+      ],
+    },
     usage: text("usage", "Usage", "min-w-56"),
     commonColor: {
       label: "Common Color",
@@ -145,10 +246,10 @@ export const GetTdsColumns = ({
           minWidth: "min-w-36",
           filterValue: (r) => r.commonColor ?? "",
           render: (r) => (
-            <ColorCell
+            <PickTextCell
               value={r.commonColor ?? ""}
               label="Common color"
-              options={colorOptions}
+              pickers={colorPickers(r)}
               disabled={locked}
               onCommit={(v) => {
                 // Shows in every product color of the row.
@@ -174,10 +275,10 @@ export const GetTdsColumns = ({
             productColorsOf(r, colorways).includes(cw) ? "bg-sky-50/40" : "bg-slate-200/80 cursor-not-allowed",
           render: (r) =>
             productColorsOf(r, colorways).includes(cw) ? (
-              <ColorCell
+              <PickTextCell
                 value={r.colors[cw] ?? ""}
                 label={`Color for ${cw}`}
-                options={colorOptions}
+                pickers={colorPickers(r)}
                 disabled={locked}
                 onCommit={(v) => onPatch(r, { colors: { ...r.colors, [cw]: v } })}
               />

@@ -270,7 +270,7 @@ export default function ProductDetailView({ product }: { product: ProductDetail 
 
           {/* Accordions */}
           <div className="mt-6">
-            <Accordion title="Material & care" defaultOpen>
+            <Accordion title="Material & care">
               <SpecList items={product.material} />
               {!!product.careInstructions?.length && (
                 <div className="mt-3 text-sm text-gray-600">
@@ -283,7 +283,7 @@ export default function ProductDetailView({ product }: { product: ProductDetail 
                 </div>
               )}
             </Accordion>
-            <Accordion title="Details" defaultOpen>
+            <Accordion title="Details">
               <SpecList items={product.details} />
               {!!product.questions?.length && (
                 <dl className="space-y-2">

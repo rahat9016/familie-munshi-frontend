@@ -6,10 +6,10 @@ import InputLabel from "@/src/components/shared/InputLabel";
 import SubmitButton from "@/src/components/shared/SubmitButton";
 import { Button } from "@/src/components/ui/button";
 import { useFormContext } from "react-hook-form";
-import { SUPPLIER_OPTIONS } from "../../../Samples/utils/sampleFormData";
 import { toOptions } from "../../../utils/workspaceUtils";
 import { InspectionFormType } from "../Schema";
 import { InspectionFormProps } from "../types";
+import InspectionSupplierField from "./InspectionSupplierField";
 import { INSPECTION_STATES, PRODUCT_TYPES, TEST_RESULTS } from "../utils/inspectionFormData";
 
 const L = "text-sm";
@@ -20,6 +20,7 @@ export default function InspectionForm({
   poOptions,
   colorwayOptions,
   styleOptions,
+  supplierOptions,
   isEdit = false,
 }: InspectionFormProps) {
   const methods = useFormContext<InspectionFormType>();
@@ -78,7 +79,7 @@ export default function InspectionForm({
       </div>
       <div>
         <InputLabel label="Supplier" required className={L} />
-        <ControlledSelectField name="supplier" options={SUPPLIER_OPTIONS} className="bg-light" />
+        <InspectionSupplierField options={supplierOptions} />
       </div>
       <div>
         <InputLabel label="Sizes" className={L} />

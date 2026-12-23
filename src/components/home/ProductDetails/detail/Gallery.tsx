@@ -43,14 +43,17 @@ export default function Gallery({ images, alt, badge }: GalleryProps) {
   return (
     <div className="flex flex-col-reverse md:flex-row gap-2 pt-0 md:pt-0">
       {/* Thumbnails */}
-      <div className="flex w-full shrink-0 flex-row gap-1 overflow-x-auto py-1 md:py-0 md:w-32 lg:w-40 xl:w-44 md:max-h-[600px] md:flex-col md:overflow-x-hidden md:overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      {/* md+: the rail is as tall as the main image and shows three whole
+          thumbnails (no half-cut third one); more scroll into view. */}
+      <div className="relative w-full shrink-0 md:w-32 lg:w-40 xl:w-44">
+      <div className="flex w-full flex-row gap-1 overflow-x-auto py-1 md:absolute md:inset-0 md:py-0 md:flex-col md:overflow-x-hidden md:overflow-y-auto md:snap-y md:snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {list.map((src, i) => (
             <button
               key={i}
               type="button"
               onMouseEnter={() => setActive(i)}
               onClick={() => setActive(i)}
-              className={`flex w-24 md:w-32 lg:w-40 xl:w-44 aspect-3/4 shrink-0 rounded-lg  transition-all ${
+              className={`flex w-24 aspect-3/4 shrink-0 rounded-lg transition-all md:aspect-auto md:h-[calc((100%-0.5rem)/3)] md:w-full md:snap-start ${
                 active === i ? "border-[1.5px] border-secondary" : "border-[1.5px] border-transparent hover:border-gray-300"
               }`}
             >
@@ -59,6 +62,7 @@ export default function Gallery({ images, alt, badge }: GalleryProps) {
               </div>
             </button>
           ))}
+      </div>
       </div>
 
       {/* Main image — fills the gallery column; zooms toward the cursor on hover */}

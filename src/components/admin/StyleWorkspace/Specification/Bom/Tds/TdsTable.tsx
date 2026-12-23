@@ -7,10 +7,11 @@ import { useColumnOrder } from "@/src/components/admin/shared/CommentGrid/useCol
 import { commentText } from "@/src/components/shared/CellComment/commentColors";
 import CommentModal from "@/src/components/shared/CellComment/CommentModal";
 import { useAppSelector } from "@/src/lib/redux/hooks";
-import { IBomPlacement, IStyleBom, KEY_MATERIAL_TITLES } from "@/src/types/styleWorkspace";
+import { IBomPlacement, IStyleBom } from "@/src/types/styleWorkspace";
 import { newLocalId } from "@/src/utils/createLocalStore";
 import { ChevronDown, Plus, X } from "lucide-react";
 import { useMemo, useState } from "react";
+import { useActiveColorways } from "../hooks/useActiveColorways";
 import { toast } from "react-toastify";
 import SectionCard from "../../../shared/SectionCard";
 import { emptyPlacement, fromMaterial, moveIds, withComment } from "../utils/bomUtils";
@@ -43,17 +44,17 @@ export default function TdsTable({
   const colorwayItems = useAppSelector((s) => s.colorway.items);
   const [commenting, setCommenting] = useState<{ id: string; key: string; header: string }>();
 
-  // "Pick from Colorways": the style's colorways.
+  // "Pick from Colorways": every colorway of the Color Way library.
   const colorOptions = useMemo(
     () =>
-      Object.values(colorwayItems)
-        .filter((c) => c.articleIds.includes(articleId))
-        .map((c) => {
-          const value = [c.colorway, c.pantone].filter(Boolean).join(" ");
-          return { value, label: `${c.colorway} · ${c.name}${c.pantone ? ` · ${c.pantone}` : ""}` };
-        }),
-    [colorwayItems, articleId]
+      Object.values(colorwayItems).map((c) => {
+        const value = [c.colorway, c.pantone].filter(Boolean).join(" ");
+        return { value, label: [c.colorway, c.name, c.pantone].filter(Boolean).join(" · ") };
+      }),
+    [colorwayItems]
   );
+  // One color column per active colorway of the style.
+  const colorways = useActiveColorways(articleId, bom.colorways);
 
   const setRows = (placements: IBomPlacement[]) => onChange({ placements });
   const patchRow = (row: IBomPlacement, p: Partial<IBomPlacement>) =>
@@ -63,7 +64,7 @@ export default function TdsTable({
     code ? materials.find((m) => m.code.toLowerCase() === code.trim().toLowerCase()) : undefined;
 
   const groupsByKey = GetTdsColumns({
-    colorways: bom.colorways,
+    colorways,
     colorOptions,
     locked,
     materialOf,
@@ -118,11 +119,6 @@ export default function TdsTable({
         </div>
       }
     >
-      <datalist id="key-material-titles">
-        {KEY_MATERIAL_TITLES.map((k) => (
-          <option key={k} value={k} />
-        ))}
-      </datalist>
       <datalist id="material-codes">
         {materials.map((m) => (
           <option key={m.id} value={m.code}>

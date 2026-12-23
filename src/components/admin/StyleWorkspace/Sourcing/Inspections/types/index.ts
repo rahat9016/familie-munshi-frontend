@@ -6,6 +6,8 @@ export interface InspectionFormProps {
   onCancel: () => void;
   poOptions: string[];
   colorwayOptions: string[];
+  /** Supplier names to search and tick (Supplier tab). */
+  supplierOptions: string[];
   /** All-styles page: pick the Article (style) the inspection belongs to. */
   styleOptions?: string[];
   isEdit?: boolean;

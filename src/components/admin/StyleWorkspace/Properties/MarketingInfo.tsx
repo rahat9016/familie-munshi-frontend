@@ -65,10 +65,10 @@ export default function MarketingInfo({ articleId, p, locked, change, marketing 
       <div className="grid grid-cols-1 text-xs md:grid-cols-2">
         <div className="border-light-dark md:border-r">
           <Row id="fabricDescription" label="Fabric Description">
-            <Automatic lines={marketing.fabricDescription} hint="Filled from the Shell Fabric rows of the BOM" />
+            <Automatic lines={marketing.fabricDescription} hint="Filled from the BOM rows with a Key Material Title" />
           </Row>
           <Row id="fabricComposition" label="Fabric Composition">
-            <Automatic lines={marketing.fabricComposition} hint="Filled from the Shell Fabric rows of the BOM" />
+            <Automatic lines={marketing.fabricComposition} hint="Filled from the BOM rows with a Key Material Title" />
           </Row>
           {text("handfeel", "Handfeel")}
           {text("fabricStability", "Fabric Stability")}

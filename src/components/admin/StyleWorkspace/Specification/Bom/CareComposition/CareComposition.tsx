@@ -85,6 +85,7 @@ export default function CareComposition({ bom, locked, onChange }: { bom: IStyle
           onColumnMove={layout.move}
           onEditComment={(row, column) => setCommenting({ id: row.id, key: column.key, header: column.header })}
           onResetComment={(row, column) => setComment(row.id, column.key, null)}
+          readOnlyComments={locked}
         />
       </SectionCard>
 

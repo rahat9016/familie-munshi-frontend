@@ -75,6 +75,8 @@ interface CommentGridProps<
   onVisibleChange?: (rows: T[]) => void;
   /** Show "Displaying N results" under the table. */
   showCount?: boolean;
+  /** Existing comments can be read but not added, edited or reset (e.g. an approved BOM). */
+  readOnlyComments?: boolean;
 }
 
 const DRAG_HINT =
@@ -104,6 +106,7 @@ export default function CommentGrid<
   groupOf,
   onVisibleChange,
   showCount = false,
+  readOnlyComments = false,
 }: CommentGridProps<T>) {
   const [filters, setFilters] = useState<Record<string, string[]>>({});
   const [selected, setSelected] = useState<string[]>([]);
@@ -438,6 +441,7 @@ export default function CommentGrid<
                           comment={comment}
                           onEdit={() => onEditComment(row, c)}
                           onReset={() => onResetComment(row, c)}
+                          readOnly={readOnlyComments}
                         />
                       )}
                     </td>

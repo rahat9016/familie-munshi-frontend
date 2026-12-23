@@ -166,6 +166,7 @@ export default function TdsTable({
         }))}
         groupOf={(r) => r.section}
         onMove={locked ? undefined : move}
+        readOnlyComments={locked}
         onColumnMove={(key, target, after) => {
           const [a, b] = [blockOf(key), blockOf(target)];
           if (a !== b) layout.move(a, b, after);

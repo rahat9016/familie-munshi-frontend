@@ -1,7 +1,10 @@
 "use client";
 
-import InlineTextCell from "@/src/components/admin/SizeChart/shared/InlineTextCell";
+import CommentGrid from "@/src/components/admin/shared/CommentGrid/CommentGrid";
 import { readImageFile } from "@/src/components/admin/SizeChart/utils/sizeChartUtils";
+import { commentText } from "@/src/components/shared/CellComment/commentColors";
+import CommentModal from "@/src/components/shared/CellComment/CommentModal";
+import ImagePreviewModal from "@/src/components/shared/ImagePreviewModal/ImagePreviewModal";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/src/components/ui/dialog";
 import {
   DropdownMenu,
@@ -12,68 +15,136 @@ import {
 import { ISpecItem, ISpecSection, ISpecSheet } from "@/src/types/styleWorkspace";
 import { newLocalId } from "@/src/utils/createLocalStore";
 import { yupResolver } from "@hookform/resolvers/yup";
-import { ArrowLeft, ChevronDown, Copy, ImagePlus, Plus, RotateCcw, Trash2, X } from "lucide-react";
-import { useState } from "react";
+import { ArrowLeft, ChevronDown, Plus, X } from "lucide-react";
+import { useRef, useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import { toast } from "react-toastify";
 import { WASH_SPEC_ITEMS, WASH_TEST_SECTIONS } from "../../data/mockSpecificationData";
+import PdfButtons from "../../shared/PdfButtons";
 import PickerModal from "../../shared/PickerModal";
 import SectionCard from "../../shared/SectionCard";
+import { moveIds, withComment } from "../Bom/utils/bomUtils";
 import SpecItemForm from "./Form/SpecItemForm";
 import { SpecItemFormType, specItemSchema } from "./Schema";
-import { emptyItem, seamTwistingPct, shrinkage } from "./utils/specUtils";
+import { GetSpecItemColumns } from "./TableColumns/SpecItemColumns";
+import { CommentTarget, SpecRow } from "./types";
+import { buildSpecSheetPdf } from "./utils/specPdf";
+import { emptyItem } from "./utils/specUtils";
 
-const TH = "border-b border-r border-light-dark px-2 py-2 text-left text-[11px] font-semibold text-secondary whitespace-nowrap";
-const TD = "border-b border-r border-light-dark/60 p-0.5 text-xs text-secondary";
+/** Longest edge kept for spec pictures: sharp enough to zoom in. */
+const PICTURE_PX = 1200;
 
-type WashField = "testResult" | "before" | "after" | "requirement" | "comment" | "compleLength" | "seamTwisting" | "description";
-
-/** One spec data sheet: sections of stitching items or wash tests (PDF p.44–46). */
-export default function SpecSheetDetail({ sheet, onChange, onBack }: { sheet: ISpecSheet; onChange: (p: Partial<ISpecSheet>) => void; onBack: () => void }) {
+/**
+ * One spec data sheet: sections of stitching items or wash tests (PDF p.44–46),
+ * as a grid with filters, row drag, cell comments and resizable columns
+ * (review of Spec 10.12.26).
+ */
+export default function SpecSheetDetail({
+  articleId,
+  sheet,
+  onChange,
+  onBack,
+}: {
+  articleId: string;
+  sheet: ISpecSheet;
+  onChange: (p: Partial<ISpecSheet>) => void;
+  onBack: () => void;
+}) {
   const wash = sheet.specType === "Wash Test";
   const [pickSections, setPickSections] = useState(false);
   const [specialFor, setSpecialFor] = useState<string>();
   const [fromItemFor, setFromItemFor] = useState<string>();
+  const [commenting, setCommenting] = useState<CommentTarget>();
+  const [preview, setPreview] = useState<SpecRow>();
+  const imageFor = useRef<SpecRow | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
   const methods = useForm<SpecItemFormType>({ resolver: yupResolver(specItemSchema), defaultValues: { specItem: "", code: "", description: "" } });
 
+  const rows: SpecRow[] = sheet.sections.flatMap((sec) => sec.items.map((i) => ({ ...i, sectionId: sec.id })));
   const setSections = (sections: ISpecSection[]) => onChange({ sections });
   const patchSection = (id: string, items: ISpecItem[]) => setSections(sheet.sections.map((s) => (s.id === id ? { ...s, items } : s)));
-  const patchItem = (sec: ISpecSection, id: string, p: Partial<ISpecItem>) => patchSection(sec.id, sec.items.map((i) => (i.id === id ? { ...i, ...p } : i)));
+  const sectionOf = (row: SpecRow) => sheet.sections.find((s) => s.id === row.sectionId);
+  const patchItem = (row: SpecRow, p: Partial<ISpecItem>) => {
+    const sec = sectionOf(row);
+    if (sec) patchSection(sec.id, sec.items.map((i) => (i.id === row.id ? { ...i, ...p } : i)));
+  };
+  const strip = (row: SpecRow): ISpecItem => {
+    const item: Partial<SpecRow> = { ...row };
+    delete item.sectionId;
+    return item as ISpecItem;
+  };
 
   const sectionOptions = wash ? WASH_TEST_SECTIONS : ["Stitching Items"];
-  const washCols: { key: WashField; label: string }[] = [
-    { key: "testResult", label: "Test Result" },
-    { key: "before", label: "Before Process" },
-    { key: "after", label: "After Process" },
-  ];
-  const washCols2: { key: WashField; label: string }[] = [
-    { key: "requirement", label: "Shrinkage Requirement" },
-    { key: "comment", label: "Comment" },
-    { key: "compleLength", label: "Comple length (cm)" },
-    { key: "seamTwisting", label: "Seam Twisting" },
-  ];
-  const colCount = wash ? 12 : 13;
 
-  const uploadImage = async (sec: ISpecSection, item: ISpecItem, file?: File) => {
-    if (!file) return;
+  const pickImage = (row: SpecRow) => {
+    imageFor.current = row;
+    fileInput.current?.click();
+  };
+  const uploadImage = async (file?: File) => {
+    const row = imageFor.current;
+    if (!file || !row) return;
     try {
-      patchItem(sec, item.id, { image: await readImageFile(file, 240) });
+      patchItem(row, { image: await readImageFile(file, PICTURE_PX) });
+      toast.success("Picture added");
     } catch (e) {
       toast.error((e as Error).message);
     }
   };
 
-  const cell = (sec: ISpecSection, item: ISpecItem, key: WashField, numeric = false) => (
-    <td key={key} className={TD}>
-      <InlineTextCell
-        value={item[key]}
-        numeric={numeric}
-        align={numeric ? "center" : "left"}
-        maxLength={numeric ? 10 : 200}
-        className="min-w-20 text-xs"
-        onCommit={(v) => patchItem(sec, item.id, { [key]: v })}
-      />
-    </td>
+  // Rows dropped on another section's row join that section.
+  const move = (ids: string[], targetId: string, after: boolean) => {
+    const target = rows.find((r) => r.id === targetId);
+    if (!target) return;
+    const moved = moveIds(
+      rows.map((r) => (ids.includes(r.id) ? { ...r, sectionId: target.sectionId } : r)),
+      ids,
+      targetId,
+      after
+    );
+    setSections(sheet.sections.map((s) => ({ ...s, items: moved.filter((r) => r.sectionId === s.id).map(strip) })));
+  };
+
+  const columns = GetSpecItemColumns(sheet, {
+    onPatch: patchItem,
+    onPreview: setPreview,
+    onPickImage: pickImage,
+    onRemoveImage: (r) => patchItem(r, { image: undefined }),
+    onReset: (r) => patchItem(r, { ...emptyItem(r.specItem, r.code, r.description), id: r.id, image: r.image, cellComments: r.cellComments }),
+    onCopy: (r) => {
+      const sec = sectionOf(r);
+      if (sec) patchSection(sec.id, [...sec.items, { ...strip(r), id: newLocalId("si"), cellComments: undefined }]);
+    },
+    onDelete: (r) => {
+      const sec = sectionOf(r);
+      if (sec) patchSection(sec.id, sec.items.filter((i) => i.id !== r.id));
+    },
+  });
+  const commented = rows.find((r) => r.id === commenting?.id);
+
+  const addButtons = (sec: ISpecSection) => (
+    <div className="inline-flex">
+      <button type="button" title="Add empty row" aria-label={`Add row to ${sec.name}`} onClick={() => patchSection(sec.id, [...sec.items, emptyItem()])} className="inline-flex h-6 items-center rounded-l border border-light-dark px-1.5 text-secondary hover:border-primary hover:text-primary">
+        <Plus className="size-3" />
+      </button>
+      <DropdownMenu modal={false}>
+        <DropdownMenuTrigger asChild>
+          <button type="button" aria-label="More add options" className="inline-flex h-6 items-center rounded-r border border-l-0 border-light-dark px-1 text-secondary hover:text-primary">
+            <ChevronDown className="size-3" />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent className="bg-white">
+          <DropdownMenuItem
+            onSelect={() => {
+              methods.reset({ specItem: "", code: "", description: "" });
+              setSpecialFor(sec.id);
+            }}
+          >
+            New Special
+          </DropdownMenuItem>
+          {wash && <DropdownMenuItem onSelect={() => setFromItemFor(sec.id)}>New from Spec Item</DropdownMenuItem>}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
   );
 
   return (
@@ -89,134 +160,63 @@ export default function SpecSheetDetail({ sheet, onChange, onBack }: { sheet: IS
       </div>
 
       <SectionCard
+        title={sheet.specType === "Wash Test" ? "Wash Test" : "Stitching Chart"}
         actions={
-          <button type="button" onClick={() => setPickSections(true)} className="inline-flex h-8 items-center gap-1 rounded-md bg-sky-600 px-3 text-xs font-semibold text-white hover:bg-sky-700">
-            <Plus className="size-3.5" /> Select Spec Section
-          </button>
+          <div className="flex items-center gap-2">
+            <PdfButtons
+              build={() => buildSpecSheetPdf(sheet, articleId)}
+              fileName={`${sheet.name} - ${articleId}.pdf`}
+            />
+            <button type="button" onClick={() => setPickSections(true)} className="inline-flex h-11 items-center gap-1 rounded-md bg-sky-600 px-3 text-sm font-semibold text-white hover:bg-sky-700">
+              <Plus className="size-4" /> Select Spec Section
+            </button>
+          </div>
         }
       >
-        <div className="overflow-x-auto">
-          <table className="min-w-full border-collapse">
-            <thead className="bg-[#E3E8F2]">
-              <tr>
-                <th className={TH}>Spec Item</th>
-                {wash ? (
-                  <>
-                    {washCols.map((c) => <th key={c.key} className={TH}>{c.label}</th>)}
-                    <th className={TH}>Shrinkage</th>
-                    {washCols2.map((c) => <th key={c.key} className={TH}>{c.label}</th>)}
-                    <th className={TH}>Seam Twisting %</th>
-                    <th className={TH}>Description</th>
-                  </>
-                ) : (
-                  <>
-                    <th className={TH}>Image</th>
-                    {Array.from({ length: 10 }, (_, i) => <th key={i} className={TH}>Stitch Comment {i + 1}</th>)}
-                  </>
-                )}
-                <th className={TH}>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {sheet.sections.length === 0 && (
-                <tr>
-                  <td colSpan={colCount} className="p-12 text-center">
-                    <p className="text-sm font-semibold text-secondary">No Results Found</p>
-                    <p className="text-xs text-secondary-gary">To get started use “Select Spec Section” to add a section.</p>
-                  </td>
-                </tr>
-              )}
-              {sheet.sections.map((sec) => [
-                <tr key={sec.id} className="bg-light/70">
-                  <td colSpan={colCount - 1} className="px-2 py-1.5 text-xs font-semibold text-secondary">
-                    {sec.name} ({sec.items.length})
-                  </td>
-                  <td className="px-2 text-right">
-                    <button type="button" title="Remove section" onClick={() => setSections(sheet.sections.filter((s) => s.id !== sec.id))} className="text-rose-500">
-                      <X className="size-4" />
-                    </button>
-                  </td>
-                </tr>,
-                ...sec.items.map((item) => (
-                  <tr key={item.id}>
-                    <td className={TD}>
-                      <InlineTextCell value={item.specItem} className="min-w-28 text-xs text-primary" onCommit={(specItem) => patchItem(sec, item.id, { specItem })} />
-                    </td>
-                    {wash ? (
-                      <>
-                        {washCols.map((c) => cell(sec, item, c.key, c.key !== "testResult"))}
-                        <td className={`${TD} px-2 text-right`}>{shrinkage(item)}</td>
-                        {washCols2.map((c) => cell(sec, item, c.key, c.key === "compleLength" || c.key === "seamTwisting"))}
-                        <td className={`${TD} px-2 text-right`}>{seamTwistingPct(item)}</td>
-                        {cell(sec, item, "description")}
-                      </>
-                    ) : (
-                      <>
-                        <td className={`${TD} text-center`}>
-                          <label className="inline-flex size-9 cursor-pointer items-center justify-center overflow-hidden rounded border border-light-dark bg-light" title="Add picture">
-                            {item.image ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img src={item.image} alt="" className="size-full object-cover" />
-                            ) : (
-                              <ImagePlus className="size-4 text-secondary-gary" />
-                            )}
-                            <input type="file" accept="image/*" className="hidden" onChange={(e) => void uploadImage(sec, item, e.target.files?.[0])} />
-                          </label>
-                        </td>
-                        {item.comments.map((c, i) => (
-                          <td key={i} className={TD}>
-                            <InlineTextCell
-                              value={c}
-                              maxLength={80}
-                              className="min-w-24 text-xs"
-                              ariaLabel={`Stitch comment ${i + 1}`}
-                              onCommit={(v) => patchItem(sec, item.id, { comments: item.comments.map((x, n) => (n === i ? v : x)) })}
-                            />
-                          </td>
-                        ))}
-                      </>
-                    )}
-                    <td className="border-b border-light-dark/60 px-2">
-                      <div className="flex gap-1">
-                        <button type="button" title="Reset values" onClick={() => patchItem(sec, item.id, { ...emptyItem(item.specItem, item.code, item.description), id: item.id, image: item.image })} className="text-secondary-gary hover:text-primary"><RotateCcw className="size-3.5" /></button>
-                        <button type="button" title="Copy" onClick={() => patchSection(sec.id, [...sec.items, { ...item, id: newLocalId("si") }])} className="text-secondary-gary hover:text-primary"><Copy className="size-3.5" /></button>
-                        <button type="button" title="Delete" onClick={() => patchSection(sec.id, sec.items.filter((i) => i.id !== item.id))} className="text-rose-500"><Trash2 className="size-3.5" /></button>
-                      </div>
-                    </td>
-                  </tr>
-                )),
-                <tr key={`${sec.id}-add`}>
-                  <td colSpan={colCount} className="px-2 py-1">
-                    <div className="inline-flex">
-                      <button type="button" title="Add empty row" onClick={() => patchSection(sec.id, [...sec.items, emptyItem()])} className="inline-flex h-6 items-center rounded-l border border-light-dark px-1.5 text-secondary hover:border-primary hover:text-primary">
-                        <Plus className="size-3" />
-                      </button>
-                      <DropdownMenu modal={false}>
-                        <DropdownMenuTrigger asChild>
-                          <button type="button" aria-label="More add options" className="inline-flex h-6 items-center rounded-r border border-l-0 border-light-dark px-1 text-secondary hover:text-primary">
-                            <ChevronDown className="size-3" />
-                          </button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent className="bg-white">
-                          <DropdownMenuItem
-                            onSelect={() => {
-                              methods.reset({ specItem: "", code: "", description: "" });
-                              setSpecialFor(sec.id);
-                            }}
-                          >
-                            New Special
-                          </DropdownMenuItem>
-                          {wash && <DropdownMenuItem onSelect={() => setFromItemFor(sec.id)}>New from Spec Item</DropdownMenuItem>}
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </div>
-                  </td>
-                </tr>,
-              ])}
-            </tbody>
-          </table>
-        </div>
+        <input ref={fileInput} type="file" accept="image/*" className="hidden" aria-label="Picture file" onChange={(e) => { void uploadImage(e.target.files?.[0]); e.target.value = ""; }} />
+        <CommentGrid
+          columns={columns}
+          rows={rows}
+          frozen={1}
+          emptyMessage="No Results Found. To get started use “Select Spec Section” to add a section."
+          groups={sheet.sections.map((sec) => ({
+            key: sec.id,
+            label: sec.name,
+            actions: (
+              <button type="button" title="Remove section" aria-label={`Remove section ${sec.name}`} onClick={() => setSections(sheet.sections.filter((s) => s.id !== sec.id))} className="text-rose-500 hover:text-rose-700">
+                <X className="size-3.5" />
+              </button>
+            ),
+            footer: addButtons(sec),
+          }))}
+          groupOf={(r) => r.sectionId}
+          onMove={move}
+          onEditComment={(row, column) => setCommenting({ id: row.id, key: column.key, header: column.header })}
+          onResetComment={(row, column) => patchItem(row, { cellComments: withComment(row.cellComments, column.key, null) })}
+        />
       </SectionCard>
+
+      {commenting && commented && (
+        <CommentModal
+          key={`${commenting.id}-${commenting.key}`}
+          context={`${commenting.header} · ${commented.specItem || "row"}`}
+          initial={commented.cellComments?.[commenting.key]}
+          onSave={(c) => {
+            patchItem(commented, { cellComments: withComment(commented.cellComments, commenting.key, commentText(c.html) || c.color ? c : null) });
+            setCommenting(undefined);
+          }}
+          onClose={() => setCommenting(undefined)}
+        />
+      )}
+
+      <ImagePreviewModal
+        open={!!preview?.image}
+        images={preview?.image ? [{ id: preview.id, url: preview.image }] : []}
+        title={preview?.specItem || "Picture"}
+        alt={preview?.specItem}
+        size="large"
+        onClose={() => setPreview(undefined)}
+      />
 
       {pickSections && (
         <PickerModal

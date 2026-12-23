@@ -672,6 +672,8 @@ export interface ISpecItem {
   comment: string;
   compleLength: string;
   seamTwisting: string;
+  /** Cell comments, keyed by column key. */
+  cellComments?: Record<string, ICellComment>;
 }
 
 export interface ISpecSection {

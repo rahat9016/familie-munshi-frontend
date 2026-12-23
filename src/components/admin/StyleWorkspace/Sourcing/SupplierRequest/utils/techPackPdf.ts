@@ -4,6 +4,7 @@ import {
   IMaterialCost,
   ISample,
   IStyleReview,
+  ISpecSheet,
   ISupplierRequest,
 } from "@/src/types/styleWorkspace";
 import { SELECTED_SIZES } from "../../../data/mockWorkspaceData";
@@ -12,6 +13,7 @@ import { createPdf, decorate, NAVY, ORANGE, storePdf } from "../../../utils/pdfU
 import { shortDate } from "../../../utils/workspaceUtils";
 import { DISCLAIMER } from "./supplierRequestFormData";
 import { noteText } from "../../../Canvas/utils/noteHtml";
+import { drawSpecTable } from "../../../Specification/Spec/utils/specPdf";
 
 interface TechPackInput {
   articleId: string;
@@ -20,6 +22,8 @@ interface TechPackInput {
   sheets: IDataSheetRef[];
   materials: IMaterialCost[];
   reviews: IStyleReview[];
+  /** Spec data sheets of the style (Specification → Spec). */
+  specSheets: ISpecSheet[];
   /** Pictures of the style (Properties). */
   pictures: { src: string; label: string }[];
 }
@@ -28,7 +32,7 @@ interface TechPackInput {
  * Data package PDF sent to the supplier: cover sheet, samples, then one
  * section per selected data sheet (PDF p.27–28).
  */
-export async function buildTechPackPdf({ articleId, sr, samples, sheets, materials, reviews, pictures }: TechPackInput): Promise<IGeneratedPdf> {
+export async function buildTechPackPdf({ articleId, sr, samples, sheets, materials, reviews, specSheets, pictures }: TechPackInput): Promise<IGeneratedPdf> {
   const { pdf, autoTable } = await createPdf();
   const finalY = () => (pdf as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY;
   const heading = (text: string, y = 16) => {
@@ -132,18 +136,24 @@ export async function buildTechPackPdf({ articleId, sr, samples, sheets, materia
         ],
       });
     } else if (sheet.type === "Spec Data Sheet") {
-      autoTable(pdf, {
-        startY: 30,
-        headStyles: { fillColor: NAVY },
-        styles: { fontSize: 8 },
-        head: [["Spec Item", "Stitch Comment 1", "Stitch Comment 2", "Stitch Comment 3"]],
-        body: [
-          ["neckline front", "", "", "x"],
-          ["neckline c.b. / necktape", "", "x", ""],
-          ["cuff setting seam", "", "", "x"],
-          ["bottom hem", "x", "", ""],
-        ],
-      });
+      // Only rows and columns with data entered (review of Spec 10.12.26).
+      let y = 30;
+      if (!specSheets.length) {
+        pdf.setFontSize(9);
+        pdf.setTextColor(110);
+        pdf.text("No spec data sheets on this style yet.", 14, y + 4);
+      }
+      for (const spec of specSheets) {
+        pdf.setFontSize(10);
+        pdf.setTextColor(...NAVY);
+        pdf.text(`${spec.specType} · ${spec.name}`, 14, y);
+        await drawSpecTable(pdf, autoTable, spec, y + 3);
+        y = finalY() + 10;
+        if (y > 250) {
+          pdf.addPage();
+          y = 20;
+        }
+      }
     } else {
       const review = reviews.find((r) => r.id === sheet.id);
       const lines =

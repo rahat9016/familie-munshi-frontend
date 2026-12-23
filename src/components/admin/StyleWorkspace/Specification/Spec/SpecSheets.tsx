@@ -74,7 +74,7 @@ export default function SpecSheetsPage({ articleId }: { articleId: string }) {
   const commented = specSheets.find((s) => s.id === commenting?.id);
 
   const open = specSheets.find((s) => s.id === openId);
-  if (open) return <SpecSheetDetail sheet={open} onChange={(p) => patch(open.id, p)} onBack={() => setOpenId(undefined)} />;
+  if (open) return <SpecSheetDetail articleId={articleId} sheet={open} onChange={(p) => patch(open.id, p)} onBack={() => setOpenId(undefined)} />;
 
   return (
     <SectionCard

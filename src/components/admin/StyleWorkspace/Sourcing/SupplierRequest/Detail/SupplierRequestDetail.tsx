@@ -60,7 +60,7 @@ const DETAIL_TABS = ["Samples", "Setup"] as const;
 
 /** One supplier request: state flow, Samples, Setup (tech pack) and PDF (PDF p.25–28). */
 export default function SupplierRequestDetail({ articleId, sr, samples, dataSheets, onChange, onBack }: SupplierRequestDetailProps) {
-  const { quotes, reviews } = useWorkspace(articleId);
+  const { quotes, reviews, specSheets } = useWorkspace(articleId);
   const colorwayOptions = useStyleColorways(articleId);
   const { main, pictures } = useStylePictures(articleId);
   const { sizes } = useStyleSizeSetup(articleId);
@@ -89,6 +89,7 @@ export default function SupplierRequestDetail({ articleId, sr, samples, dataShee
         sheets,
         materials: quotes[0]?.materials ?? [],
         reviews,
+        specSheets,
         pictures,
       });
       onChange({ pdf, ...(issue ? { state: "ISSUED" as const, stateModifiedAt: nowIso() } : {}) });

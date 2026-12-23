@@ -15,6 +15,8 @@ export interface SkuRowActions {
   colorwayHref: (colorway: string) => string | undefined;
   /** Pieces of this colorway + size in every branch's Boxes. */
   storeQty: (sku: IStyleSku) => number;
+  /** Own Total Order Qty plus what the style's Supplier POs order of this SKU. */
+  orderQty: (sku: IStyleSku) => number;
   onToggleActive: (sku: IStyleSku) => void;
   onEdit?: (sku: IStyleSku) => void;
   onDelete?: (sku: IStyleSku) => void;
@@ -45,6 +47,7 @@ export const GetSkuColumns = ({
   isColorwayActive,
   colorwayHref,
   storeQty,
+  orderQty,
   onToggleActive,
   onEdit,
   onDelete,
@@ -98,7 +101,8 @@ export const GetSkuColumns = ({
     ),
   },
   text("size", "Size", "min-w-20", (r) => r.size),
-  text("totalOrderQty", "Total Order Qty", "min-w-28", (r) => String(r.totalOrderQty), { align: "right" }),
+  // Sourcing → Orders: every Supplier PO's quantity adds up here (client review 20.12.2026).
+  text("totalOrderQty", "Total Order Qty", "min-w-28", (r) => String(orderQty(r)), { align: "right" }),
   text("variantSample", "Variant # Sample", "min-w-32", (r) => r.variantSample),
   text("variantProduction", "Variant # Production", "min-w-32", (r) => r.variantProduction),
   // Branch → Boxes stock: down on delivery, up when a return goes back in a Box (client review 20.12.2026).

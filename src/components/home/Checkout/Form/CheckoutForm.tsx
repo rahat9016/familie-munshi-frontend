@@ -27,6 +27,8 @@ interface CheckoutFormProps {
   total: number;
   paymentMethods: PaymentOption[];
   isPending?: boolean;
+  /** Custom-Teamwear in the bag: ask for the target date and warehouse. */
+  teamwear?: boolean;
   onSubmit: (data: CheckoutFormValues) => void;
 }
 
@@ -37,6 +39,7 @@ export default function CheckoutForm({
   total,
   paymentMethods,
   isPending = false,
+  teamwear = false,
   onSubmit,
 }: CheckoutFormProps) {
   const { handleSubmit, watch, setValue } = useFormContext<CheckoutFormValues>();
@@ -107,6 +110,28 @@ export default function CheckoutForm({
           </div>
         </div>
 
+        {teamwear && (
+          <div className="border border-border rounded-xl p-4 sm:p-6 bg-card">
+            <h2 className="text-sm sm:text-base font-bold text-foreground mb-1 flex items-center gap-2">
+              <span className="w-1 h-4.5 rounded-sm bg-primary" />
+              Team order
+            </h2>
+            <p className="mb-4 text-xs text-muted-foreground">
+              Your bag has Custom-Teamwear. Tell us when and where you want to receive it.
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+              <div>
+                <InputLabel label="Target Date" required />
+                <ControlledInputField name="targetDate" type="date" className="bg-light" />
+              </div>
+              <div>
+                <InputLabel label="Warehouse Location" />
+                <ControlledInputField name="warehouseLocation" placeholder="e.g. Hall 2, Gate B" className="bg-light" />
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Payment Method */}
         <div className="border border-border rounded-xl p-4 sm:p-6 bg-card">
           <h2 className="text-sm sm:text-base font-bold text-foreground mb-4 sm:mb-5 flex items-center gap-2">
@@ -162,7 +187,7 @@ export default function CheckoutForm({
           {/* Items */}
           <div className="flex flex-col gap-3">
             {items.map((item) => (
-              <div key={`${item.productId}-${item.variantId ?? ""}`} className="flex items-center gap-3">
+              <div key={`${item.productId}-${item.variantId ?? ""}-${JSON.stringify(item.selectedAttributes ?? {})}`} className="flex items-center gap-3">
                 <div className="relative w-12 sm:w-14 min-w-12 sm:min-w-14 h-12 sm:h-14 rounded-md overflow-hidden bg-gray-100">
                   <Image src={item.image} alt={item.name} fill className="object-cover" sizes="56px" />
                 </div>

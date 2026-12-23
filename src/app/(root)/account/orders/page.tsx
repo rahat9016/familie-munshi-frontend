@@ -16,6 +16,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { CancelOrderModal } from "@/src/components/shared/CancelOrderModal";
+import TeamwearOrders from "@/src/components/home/TeamwearOrders/TeamwearOrders";
 
 const statusConfig: Record<
   OrderStatus,
@@ -249,6 +250,8 @@ export default function AccountOrdersPage() {
           {filteredOrders.length} order{filteredOrders.length !== 1 ? "s" : ""}
         </p>
       </div>
+
+      <TeamwearOrders />
 
       {/* ── Search ── */}
       <div className="relative">

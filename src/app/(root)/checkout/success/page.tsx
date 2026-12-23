@@ -3,7 +3,8 @@
 import { CheckCircle, Package, ShoppingBag } from "lucide-react";
 import Link from "next/link";
 import { useIsClient } from "@/src/hooks/useIsClient";
-import { useState } from "react";
+import { LAST_TEAMWEAR_ORDER_KEY } from "@/src/components/home/TeamwearOrders/utils/teamwearFromCart";
+import { useEffect, useState } from "react";
 
 const newOrderNumber = () => `ORD-${Date.now().toString(36).toUpperCase()}`;
 
@@ -12,7 +13,12 @@ export default function CheckoutSuccessPage() {
   // Made in the browser only, so the server markup can't disagree with it.
   const isClient = useIsClient();
   const [stamp] = useState(newOrderNumber);
-  const orderNumber = isClient ? stamp : "";
+  // A Custom-Teamwear order keeps the number its Supplier POs carry.
+  const [teamOrder] = useState(() =>
+    typeof window === "undefined" ? null : sessionStorage.getItem(LAST_TEAMWEAR_ORDER_KEY)
+  );
+  useEffect(() => sessionStorage.removeItem(LAST_TEAMWEAR_ORDER_KEY), []);
+  const orderNumber = isClient ? (teamOrder ?? stamp) : "";
 
   return (
     <div className="container">
@@ -66,6 +72,14 @@ export default function CheckoutSuccessPage() {
           <strong style={{ color: "var(--primary)" }}>{orderNumber}</strong>.
           We&apos;ll send you a confirmation shortly.
         </p>
+        {isClient && teamOrder && (
+          <p style={{ fontSize: "0.85rem", color: "var(--muted-foreground)" }}>
+            Want to see or cancel your team order?{" "}
+            <Link href="/account/orders" style={{ color: "var(--primary)", fontWeight: 600 }}>
+              Go to My Orders
+            </Link>
+          </p>
+        )}
 
         {/* Info Cards */}
         <div

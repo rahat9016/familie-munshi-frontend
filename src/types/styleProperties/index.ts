@@ -141,6 +141,8 @@ export interface IPublishedColor {
   code: string;
   /** Marketing name. */
   label: string;
+  /** Colorway number, e.g. "5525" (styles published before this was kept lack it). */
+  colorway?: string;
   /** Picture URLs; a video is "video:<id>" (kept in the IndexedDB image store). */
   media: string[];
   discount: number;

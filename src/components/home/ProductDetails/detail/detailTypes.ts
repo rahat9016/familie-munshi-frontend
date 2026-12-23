@@ -11,6 +11,8 @@ export interface DetailColor {
   /** gallery images shown when this colour is selected */
   images?: string[];
   href?: string;
+  /** Colorway number (Custom-Teamwear bulk orders reach the style's Supplier POs by it). */
+  colorway?: string;
   /** price of this colour when it differs from the product's */
   price?: number;
   lastLowest?: number;
@@ -56,6 +58,8 @@ export interface ProductDetail {
   careInstructions?: { language: string; text: string }[];
   /** "Sustainable" badge on the pictures */
   sustainable?: boolean;
+  /** Sold as Custom-Teamwear: customers order bulk quantities per colour and size. */
+  teamwear?: boolean;
   /** virtual trial-room camera; shown unless false */
   virtualTrial?: boolean;
   /** the three carousels; demo products when absent */

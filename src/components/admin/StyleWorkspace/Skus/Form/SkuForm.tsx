@@ -38,7 +38,7 @@ export default function SkuForm({ articleId, colorways, sizes, onSubmit, onCance
         <SkuSelectField name="size" label="Size" options={sizes} onPick={(size) => follow({ size })} />
       </div>
       <div>
-        <InputLabel label="Total Order Qty" required className={L} />
+        <InputLabel label="Total Order Qty (besides Supplier POs)" required className={L} />
         <ControlledInputField name="totalOrderQty" type="number" className="bg-light" />
       </div>
       <div>

@@ -38,6 +38,7 @@ export const toPublishedStyle = ({ articleId, p, category, sizes, marketing, col
             {
               code: set.id,
               label: set.colorway ? colorName(set.colorway) : "",
+              colorway: set.colorway || undefined,
               media: media.map((m) => (m.kind === "video" ? `${VIDEO_PREFIX}${m.id}` : m.src)),
               discount: Number(set.discount) || 0,
             },

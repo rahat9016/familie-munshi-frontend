@@ -1,11 +1,14 @@
 "use client";
 
+import { newTeamwearOrderNumber, placeTeamwearOrder } from "@/src/components/home/TeamwearOrders/hooks/useTeamwearOrders";
+import { LAST_TEAMWEAR_ORDER_KEY, teamwearLines } from "@/src/components/home/TeamwearOrders/utils/teamwearFromCart";
+import { usePublishedStyles } from "@/src/hooks/usePublishedStyles";
 import { clearCart } from "@/src/lib/redux/features/cart/cartSlice";
 import { useAppDispatch, useAppSelector } from "@/src/lib/redux/hooks";
 import { PaymentMethod } from "@/src/types/ecommerce/order";
 import { yupResolver } from "@hookform/resolvers/yup";
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import {
   FaApplePay,
   FaGooglePay,
@@ -35,6 +38,11 @@ export default function CheckoutPage() {
   const dispatch = useAppDispatch();
   const router = useRouter();
   const { items, couponDiscount } = useAppSelector((state) => state.cart);
+  const user = useAppSelector((state) => state.auth.userInformation);
+  const colorways = useAppSelector((state) => state.colorway.items);
+  const { styles } = usePublishedStyles();
+  const lines = teamwearLines(items, styles, colorways);
+  const teamwear = lines.length > 0;
 
   const methods = useForm<CheckoutFormValues>({
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -49,13 +57,32 @@ export default function CheckoutPage() {
       addressLine2: "",
       postalCode: "",
       city: "",
+      isTeamwear: false,
+      targetDate: "",
+      warehouseLocation: "",
       paymentMethod: PaymentMethod.COD,
     },
   });
 
-  // Redirect to cart if empty
   useEffect(() => {
-    if (items.length === 0) router.replace("/cart");
+    methods.setValue("isTeamwear", teamwear);
+  }, [methods, teamwear]);
+
+  // Logged in: take name, email and phone from the account (fields still editable).
+  useEffect(() => {
+    const fill = (name: "firstName" | "lastName" | "email" | "phone", value?: string | null) => {
+      if (value && !methods.getValues(name)) methods.setValue(name, value);
+    };
+    fill("firstName", user.firstName);
+    fill("lastName", user.lastName);
+    fill("email", user.email);
+    fill("phone", user.phone);
+  }, [methods, user.firstName, user.lastName, user.email, user.phone]);
+
+  // Redirect to cart if empty — not when the bag was just emptied by placing the order.
+  const placed = useRef(false);
+  useEffect(() => {
+    if (items.length === 0 && !placed.current) router.replace("/cart");
   }, [items.length, router]);
 
   const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
@@ -69,6 +96,28 @@ export default function CheckoutPage() {
     await new Promise((resolve) => setTimeout(resolve, 1500));
 
     if (values.paymentMethod === PaymentMethod.COD) {
+      if (teamwear) {
+        // Custom-Teamwear: the order becomes a Supplier PO in each style (Sourcing → Orders).
+        const number = newTeamwearOrderNumber();
+        await placeTeamwearOrder({
+          number,
+          createdAt: new Date().toISOString(),
+          status: "PLACED",
+          targetDate: values.targetDate,
+          customer: {
+            name: [values.firstName, values.lastName].filter(Boolean).join(" "),
+            recipientAddress: [values.addressLine1, values.addressLine2, [values.postalCode, values.city].filter(Boolean).join(" "), values.country]
+              .filter(Boolean)
+              .join(", "),
+            warehouseLocation: values.warehouseLocation,
+            contactNumber: values.phone,
+            email: values.email,
+          },
+          lines,
+        });
+        sessionStorage.setItem(LAST_TEAMWEAR_ORDER_KEY, number);
+      }
+      placed.current = true;
       dispatch(clearCart());
       router.push("/checkout/success");
     } else {
@@ -95,6 +144,7 @@ export default function CheckoutPage() {
             total={total}
             paymentMethods={paymentMethods}
             isPending={isSubmitting}
+            teamwear={teamwear}
             onSubmit={onSubmit}
           />
         </FormProvider>

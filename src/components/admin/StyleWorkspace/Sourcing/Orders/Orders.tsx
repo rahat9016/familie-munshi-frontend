@@ -1,43 +1,76 @@
 "use client";
 
-import InlineTextCell from "@/src/components/admin/SizeChart/shared/InlineTextCell";
+import RearrangeMenu from "@/src/components/admin/Materials/MaterialGrid/RearrangeMenu";
+import CommentGrid from "@/src/components/admin/shared/CommentGrid/CommentGrid";
+import { useColumnOrder } from "@/src/components/admin/shared/CommentGrid/useColumnOrder";
+import { commentText } from "@/src/components/shared/CellComment/commentColors";
+import CommentModal from "@/src/components/shared/CellComment/CommentModal";
+import DeleteConfirmDialog from "@/src/components/shared/DeleteConfirmDialog";
+import { useAppSelector } from "@/src/lib/redux/hooks";
 import { ISupplierPo } from "@/src/types/styleWorkspace";
-import { newLocalId, patchById } from "@/src/utils/createLocalStore";
-import { Plus, Trash2 } from "lucide-react";
+import { patchById } from "@/src/utils/createLocalStore";
+import { Plus } from "lucide-react";
+import { useState } from "react";
 import { toast } from "react-toastify";
 import { updateWorkspace, useWorkspace } from "../../hooks/useWorkspaceStore";
 import SectionCard, { InfoGrid } from "../../shared/SectionCard";
+import { moveIds, withComment } from "../../Specification/Bom/utils/bomUtils";
 import { shortDate } from "../../utils/workspaceUtils";
+import PoDetail from "./PoDetail/PoDetail";
+import { GetSupplierPoColumns } from "./TableColumns/SupplierPoColumns";
+import { CommentTarget } from "./types";
+import { customerPoCount, livePos, newPo, nextPoNumber, orderQtyOf } from "./utils/poUtils";
 
-const TH = "border-b border-light-dark px-3 py-2 text-xs font-semibold text-secondary";
-const TD = "border-b border-light-dark/60 px-2 py-1 text-xs text-secondary";
-
-const DateCell = ({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) => (
-  <input
-    type="date"
-    aria-label={label}
-    value={value}
-    onChange={(e) => onChange(e.target.value)}
-    className="h-8 rounded-md border border-transparent bg-transparent px-1 text-xs text-secondary hover:border-light-dark focus:border-primary focus:outline-none"
-  />
-);
-
-/** Sourcing → Orders: totals + supplier POs (PDF p.23). Actual TA feeds Issues. */
+/**
+ * Sourcing → Orders: totals + Supplier POs. A PO number opens its Style SKUs,
+ * where each SKU's Total Order Qty is typed (client review 20.12.2026).
+ * Website Custom-Teamwear orders add their PO here by themselves.
+ */
 export default function OrdersPage({ articleId }: { articleId: string }) {
   const { pos } = useWorkspace(articleId);
+  const colorwayItems = useAppSelector((s) => s.colorway.items);
+  const [openId, setOpenId] = useState<string>();
+  const [deleting, setDeleting] = useState<ISupplierPo>();
+  const [commenting, setCommenting] = useState<CommentTarget>();
+
   const patch = (id: string, p: Partial<ISupplierPo>) =>
     updateWorkspace(articleId, (ws) => ({ pos: patchById(ws.pos, id, p) }));
 
-  const dated = pos.map((p) => p.targetDate).filter(Boolean).sort();
-  const total = pos.reduce((s, p) => s + p.orderQty, 0);
+  const marketingName = (colorway: string) => {
+    const all = Object.values(colorwayItems).filter((c) => c.colorway === colorway);
+    const own = all.find((c) => c.articleIds.includes(articleId)) ?? all[0];
+    return own?.name || colorway;
+  };
+
+  const live = livePos(pos);
+  const dated = live.map((p) => p.targetDate).filter(Boolean).sort();
+  const total = live.reduce((s, p) => s + orderQtyOf(p), 0);
 
   const addPo = () => {
-    const next = String(Math.max(0, ...pos.map((p) => Number(p.po) || 0)) + 1);
-    updateWorkspace(articleId, (ws) => ({
-      pos: [...ws.pos, { id: newLocalId("po"), po: next, targetDate: "", confirmedDate: "", actualTa: "", orderQty: 0, orderExtension: 0 }],
-    }));
-    toast.success(`PO ${next} added`);
+    updateWorkspace(articleId, (ws) => ({ pos: [...ws.pos, newPo(ws.pos)] }));
+    toast.success(`PO ${nextPoNumber(pos)} added`);
   };
+
+  const confirmDelete = () => {
+    if (!deleting) return;
+    updateWorkspace(articleId, (ws) => ({ pos: ws.pos.filter((p) => p.id !== deleting.id) }));
+    toast.success(`PO ${deleting.po} deleted`);
+    setDeleting(undefined);
+  };
+
+  const allColumns = GetSupplierPoColumns({
+    onOpen: (po) => setOpenId(po.id),
+    onPatch: (po, p) => patch(po.id, p),
+    onDelete: setDeleting,
+  });
+  const movable = allColumns.filter((c) => c.key !== "actions");
+  const layout = useColumnOrder("supplierPos", movable.map((c) => c.key));
+  const columns = [...layout.order, "actions"].flatMap((key) => allColumns.filter((c) => c.key === key));
+
+  const open = pos.find((p) => p.id === openId);
+  if (open) return <PoDetail articleId={articleId} po={open} marketingName={marketingName} onBack={() => setOpenId(undefined)} />;
+
+  const commented = pos.find((p) => p.id === commenting?.id);
 
   return (
     <div className="space-y-4">
@@ -48,54 +81,67 @@ export default function OrdersPage({ articleId }: { articleId: string }) {
             { label: "Number of Supplier POs", value: String(pos.length) },
             { label: "Earliest Target Date", value: shortDate(dated[0]) },
             { label: "Total Order Volume", value: total.toLocaleString() },
-            { label: "Number of Customer POs", value: "0" },
+            { label: "Number of Customer POs", value: String(customerPoCount(pos)) },
           ]}
         />
       </SectionCard>
 
-      <SectionCard
-        title="Supplier POs"
-        actions={
-          <button type="button" onClick={addPo} className="inline-flex h-8 items-center gap-1 rounded-md bg-primary px-3 text-xs font-semibold text-white hover:bg-primary/90">
-            <Plus className="size-3.5" /> Add PO
-          </button>
-        }
-      >
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[46rem] border-collapse">
-            <thead className="bg-[#E3E8F2] text-left">
-              <tr>
-                <th className={TH}>Supplier PO</th>
-                <th className={TH}>Target Date</th>
-                <th className={TH}>Confirmed Date</th>
-                <th className={TH}>Actual TA</th>
-                <th className={`${TH} text-right`}>Order Qty</th>
-                <th className={`${TH} text-right`}>Order Extension</th>
-                <th className={TH} />
-              </tr>
-            </thead>
-            <tbody>
-              {pos.map((p) => (
-                <tr key={p.id} className="hover:bg-light/40">
-                  <td className={`${TD} text-primary`}>{p.po}</td>
-                  <td className={TD}><DateCell label={`Target date ${p.po}`} value={p.targetDate} onChange={(targetDate) => patch(p.id, { targetDate })} /></td>
-                  <td className={TD}><DateCell label={`Confirmed date ${p.po}`} value={p.confirmedDate} onChange={(confirmedDate) => patch(p.id, { confirmedDate })} /></td>
-                  <td className={TD}><DateCell label={`Actual TA ${p.po}`} value={p.actualTa} onChange={(actualTa) => patch(p.id, { actualTa })} /></td>
-                  <td className={TD}>
-                    <InlineTextCell numeric align="center" value={String(p.orderQty)} onCommit={(v) => patch(p.id, { orderQty: Math.max(0, Math.round(Number(v) || 0)) })} />
-                  </td>
-                  <td className={`${TD} text-right`}>{p.orderExtension.toFixed(4)}</td>
-                  <td className={`${TD} w-8`}>
-                    <button type="button" aria-label={`Delete PO ${p.po}`} onClick={() => updateWorkspace(articleId, (ws) => ({ pos: ws.pos.filter((x) => x.id !== p.id) }))} className="text-secondary-gary hover:text-rose-500">
-                      <Trash2 className="size-3.5" />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </SectionCard>
+      {/* clip, not hidden: hidden would trap the sticky scroll arrows */}
+      <section className="overflow-clip rounded-lg border border-light-dark bg-white">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-light-dark px-4 py-3">
+          <h2 className="text-base font-semibold text-secondary">Supplier POs</h2>
+          <div className="flex flex-wrap items-center gap-3">
+            <RearrangeMenu
+              order={layout.order}
+              labels={Object.fromEntries(movable.map((c) => [c.key, c.header]))}
+              onChange={layout.setOrder}
+              onReset={layout.reset}
+            />
+            <button
+              type="button"
+              onClick={addPo}
+              className="inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-md bg-primary px-4 text-sm font-semibold text-white hover:bg-primary/90"
+            >
+              <Plus className="size-4" /> Add PO
+            </button>
+          </div>
+        </header>
+        <CommentGrid
+          columns={columns}
+          rows={pos}
+          emptyMessage="No Supplier POs yet"
+          showCount
+          onMove={(ids, targetId, after) =>
+            updateWorkspace(articleId, (ws) => ({ pos: moveIds(ws.pos, ids, targetId, after) }))
+          }
+          onColumnMove={layout.move}
+          onEditComment={(row, column) => setCommenting({ id: row.id, key: column.key, header: column.header })}
+          onResetComment={(row, column) => patch(row.id, { cellComments: withComment(row.cellComments, column.key, null) })}
+        />
+      </section>
+
+      {commenting && commented && (
+        <CommentModal
+          key={`${commenting.id}-${commenting.key}`}
+          context={`${commenting.header} · PO ${commented.po}`}
+          initial={commented.cellComments?.[commenting.key]}
+          onSave={(c) => {
+            patch(commented.id, {
+              cellComments: withComment(commented.cellComments, commenting.key, commentText(c.html) || c.color ? c : null),
+            });
+            setCommenting(undefined);
+          }}
+          onClose={() => setCommenting(undefined)}
+        />
+      )}
+
+      <DeleteConfirmDialog
+        isOpen={!!deleting}
+        onClose={() => setDeleting(undefined)}
+        onConfirm={confirmDelete}
+        title={`Delete PO ${deleting?.po ?? ""}?`}
+        description="Its quantities are taken off the style's SKUs."
+      />
     </div>
   );
 }

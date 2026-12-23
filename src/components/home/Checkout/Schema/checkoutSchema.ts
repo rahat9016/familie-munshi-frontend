@@ -11,6 +11,15 @@ export const checkoutSchema = Yup.object({
   addressLine2: Yup.string().optional().default(""),
   postalCode: Yup.string().default(""),
   city: Yup.string().required("City is required"),
+  /** The bag holds Custom-Teamwear: the order also becomes a Supplier PO. */
+  isTeamwear: Yup.boolean().default(false),
+  targetDate: Yup.string()
+    .default("")
+    .when("isTeamwear", {
+      is: true,
+      then: (s) => s.required("Pick the date you want to receive your team order"),
+    }),
+  warehouseLocation: Yup.string().trim().max(200).default(""),
   paymentMethod: Yup.mixed<PaymentMethod>()
     .oneOf(Object.values(PaymentMethod))
     .required("Select a payment method")

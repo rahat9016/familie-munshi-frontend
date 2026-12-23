@@ -1,5 +1,6 @@
 "use client";
 
+import TeamwearBulkOrder, { BulkEntry } from "./TeamwearBulkOrder";
 import { addToCart } from "@/src/lib/redux/features/cart/cartSlice";
 import { toggleTrialRoom } from "@/src/lib/redux/features/trialRoom/trialRoomSlice";
 import { toggleWishlist } from "@/src/lib/redux/features/wishlist/wishlistSlice";
@@ -75,6 +76,30 @@ export default function ProductDetailView({ product }: { product: ProductDetail 
       })
     );
     toast.success("Added to bag");
+  };
+
+  /** Custom-Teamwear: every colour × size with a quantity goes in the bag at once. */
+  const addBulk = (entries: BulkEntry[]) => {
+    entries.forEach(({ colorId, size: entrySize, qty }) => {
+      const color = product.colors.find((c) => c.id === colorId);
+      dispatch(
+        addToCart({
+          productId: product.id,
+          name: product.title,
+          slug: product.slug,
+          image: color?.image || product.images[0],
+          price: color?.price ?? product.price,
+          compareAtPrice: color?.lastLowest ?? product.lastLowest,
+          quantity: qty,
+          stock: 99999,
+          variantName: color?.label,
+          selectedAttributes: { Color: color?.label ?? "", Size: entrySize },
+          freeShipping: product.delivery.cost === "free",
+        })
+      );
+    });
+    const pieces = entries.reduce((s, e) => s + e.qty, 0);
+    toast.success(`${pieces} pieces added to bag`);
   };
 
   return (
@@ -235,6 +260,8 @@ export default function ProductDetailView({ product }: { product: ProductDetail 
               <Heart size={20} className={wished ? "text-red-500" : "text-secondary"} fill={wished ? "currentColor" : "none"} />
             </button>
           </div>
+
+          {product.teamwear && <TeamwearBulkOrder product={product} onAdd={addBulk} />}
 
           {/* Delivery */}
           <div className="mt-6">

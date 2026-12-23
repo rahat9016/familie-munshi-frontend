@@ -54,6 +54,7 @@ export const toPublishedDetail = (s: IPublishedStyle, all: IPublishedStyle[]): P
     colors: s.colors.map((c) => ({
       id: c.code,
       label: c.label,
+      colorway: c.colorway,
       image: imagesOf(c)[0] ?? pictureOf(s),
       images: c.media,
       ...priceOf(s, c.discount),
@@ -71,6 +72,7 @@ export const toPublishedDetail = (s: IPublishedStyle, all: IPublishedStyle[]): P
     articleNumber: s.number,
     sustainable: s.sustainable,
     virtualTrial: s.virtualTrial,
+    teamwear: s.customTeamwear.length > 0,
     related: {
       variations: linked(s.variations),
       betterTogether: linked(s.betterTogether),

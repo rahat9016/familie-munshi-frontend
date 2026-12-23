@@ -40,11 +40,13 @@ import {
   withoutExisting,
 } from "./utils/skuFormData";
 import { buildSkuPdf } from "./utils/skuPdf";
+import { lineKey, poQtyBySku } from "../Sourcing/Orders/utils/poUtils";
 
 /** Style → SKUs: one variant per active colorway and size. */
 export default function SkusPage({ route }: { route: ArticleRouteParams }) {
   const { articleId } = route;
-  const { styleSkus: skus } = useWorkspace(articleId);
+  const { styleSkus: skus, pos } = useWorkspace(articleId);
+  const poQty = poQtyBySku(pos);
   const colorwayItems = useAppSelector((s) => s.colorway.items);
   const { firstName, lastName } = useAppSelector((s) => s.auth.userInformation);
   const user = [firstName, lastName].filter(Boolean).join(" ") || "Super Admin";
@@ -179,6 +181,7 @@ export default function SkusPage({ route }: { route: ArticleRouteParams }) {
       return code && colorwayRoute(route, code);
     },
     storeQty: (s) => stored[skuStockKey({ articleId, colorway: s.colorway, size: s.size })] ?? 0,
+    orderQty: (s) => s.totalOrderQty + (poQty[lineKey(s.colorway, s.size)] ?? 0),
     onToggleActive: (s) => patch(s.id, { active: !s.active }),
     onEdit: openEdit,
     onDelete: setDeleting,

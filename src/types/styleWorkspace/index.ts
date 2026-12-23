@@ -260,8 +260,31 @@ export interface ISupplierPo {
   confirmedDate: string;
   /** Actual time of arrival — shown on Issues as "Actual TA". */
   actualTa: string;
+  /** Kept equal to the sum of `lines` once the PO has any. */
   orderQty: number;
+  /** Legacy — Order Extension is worked out from `firstOrderQty` (see `extensionOf`). */
   orderExtension: number;
+  /** Total Order Qty per Style SKU, keyed `${colorway}|${size}`. */
+  lines?: Record<string, number>;
+  /** Order Qty of the customer's first order — Order Extension is the change since. */
+  firstOrderQty?: number;
+  /** Per style, in order of first order (1, 2, 3…); one customer keeps one number. */
+  customerNumber?: string;
+  customerName?: string;
+  recipientAddress?: string;
+  warehouseLocation?: string;
+  contactNumber?: string;
+  email?: string;
+  /** Website order (Custom-Teamwear bulk order) this PO was made from. */
+  orderNumber?: string;
+  /** The customer cancelled that order — the PO shows red until it is deleted here. */
+  cancelled?: boolean;
+  /** Supplier PO grid comments, keyed by column. */
+  cellComments?: Record<string, ICellComment>;
+  /** PO detail grid: comments per Style SKU id, keyed by column. */
+  skuComments?: Record<string, Record<string, ICellComment>>;
+  /** PO detail grid: Style SKU ids in the order they were dragged to. */
+  skuOrder?: string[];
 }
 
 // ── Sourcing: Supplier Request ─────────────────────────────────────────

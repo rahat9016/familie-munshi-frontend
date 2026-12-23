@@ -7,7 +7,15 @@ import DOMPurify from "dompurify";
 import { Lock, MessageSquareText, RotateCcw } from "lucide-react";
 import SectionCard from "../../shared/SectionCard";
 import StatusPill from "../../shared/StatusPill";
-import { bulkAcceptOf, hasFailedCheck, readyToShipBlocker } from "./utils/inspectionRules";
+import { bulkAcceptOf, hasFailedCheck, readyOf, readyToShipBlocker } from "./utils/inspectionRules";
+
+/** Ready to Ship / Bulk Accept: blank, golden, green — light red (pink) while a checkpoint failed. */
+const BOX: Record<string, string> = {
+  Red: "bg-rose-200 text-rose-800",
+  Green: "bg-emerald-500 text-white",
+  Golden: "bg-amber-300 text-secondary",
+  "": "bg-light text-secondary",
+};
 
 const TONE: Record<string, string> = {
   Pass: "bg-emerald-500 text-white",
@@ -20,7 +28,7 @@ interface QualityCheckpointsProps {
   inspection: IInspection;
   canBulkAccept: boolean;
   onCycle: (check: InspectionCheck) => void;
-  onToggleReady: () => void;
+  onCycleReady: () => void;
   onCycleBulk: () => void;
   onEditBulkComment: () => void;
   onResetBulkComment: () => void;
@@ -31,7 +39,7 @@ export default function QualityCheckpoints({
   inspection,
   canBulkAccept,
   onCycle,
-  onToggleReady,
+  onCycleReady,
   onCycleBulk,
   onEditBulkComment,
   onResetBulkComment,
@@ -39,7 +47,10 @@ export default function QualityCheckpoints({
   const failed = hasFailedCheck(inspection);
   const readyBlocker = readyToShipBlocker(inspection);
   const bulk = bulkAcceptOf(inspection);
-  const bulkLocked = failed || !canBulkAccept;
+  const ready = readyOf(inspection);
+  const readyTone = failed ? "Red" : ready;
+  const bulkTone = failed ? "Red" : bulk === "Accepted" ? "Green" : bulk === "Conditional" ? "Golden" : "";
+  const readyLocked = failed || (!!readyBlocker && !ready);
   const comment = inspection.bulkComment;
   const hasComment = !!comment && (!!commentText(comment.html) || !!comment.color);
 
@@ -70,42 +81,43 @@ export default function QualityCheckpoints({
       <div className="mx-auto grid max-w-3xl gap-3 sm:grid-cols-[minmax(0,22rem)_1fr]">
         <button
           type="button"
-          onClick={onToggleReady}
-          aria-disabled={!!readyBlocker && !inspection.readyToShip}
-          title={readyBlocker && !inspection.readyToShip ? readyBlocker : undefined}
+          onClick={onCycleReady}
+          aria-disabled={readyLocked}
+          title={
+            failed
+              ? "A checkpoint failed — Ready to Ship stays red until the failure is cleared."
+              : readyBlocker && !ready
+                ? readyBlocker
+                : "Click to change: green → golden → blank"
+          }
           className={cn(
-            "rounded-md py-2.5 text-base font-semibold sm:col-start-1",
-            inspection.readyToShip ? "bg-emerald-500 text-white" : "bg-light text-secondary",
-            readyBlocker && !inspection.readyToShip ? "cursor-not-allowed opacity-70" : "cursor-pointer"
+            "inline-flex items-center justify-center gap-2 rounded-md py-2.5 text-base font-semibold sm:col-start-1",
+            BOX[readyTone],
+            failed ? "cursor-not-allowed" : readyLocked ? "cursor-not-allowed opacity-70" : "cursor-pointer"
           )}
         >
+          {failed && <Lock className="size-3.5 opacity-70" />}
           Ready to Ship
         </button>
 
         <button
           type="button"
           onClick={onCycleBulk}
-          disabled={bulkLocked}
+          disabled={failed}
           title={
             failed
               ? "A checkpoint failed — Bulk Accept stays red until the failure is cleared."
-              : !canBulkAccept
-                ? "Only a branch manager can change Bulk Accept."
-                : "Click to change: green (all checkpoints passed) → golden → blank"
+              : canBulkAccept
+                ? "Click to change: green (all checkpoints passed) → golden → blank"
+                : "Click to change: golden → blank. Only a branch manager or super admin can make it green."
           }
           className={cn(
             "inline-flex items-center justify-center gap-2 rounded-md py-2.5 text-base font-semibold sm:col-start-1",
-            failed
-              ? "bg-rose-200 text-rose-800"
-              : bulk === "Accepted"
-                ? "bg-emerald-500 text-white"
-                : bulk === "Conditional"
-                  ? "bg-amber-300 text-secondary"
-                  : "bg-light text-secondary",
-            bulkLocked ? "cursor-not-allowed" : "cursor-pointer"
+            BOX[bulkTone],
+            failed ? "cursor-not-allowed" : "cursor-pointer"
           )}
         >
-          {bulkLocked && <Lock className="size-3.5 opacity-70" />}
+          {failed && <Lock className="size-3.5 opacity-70" />}
           Bulk Accept
         </button>
 

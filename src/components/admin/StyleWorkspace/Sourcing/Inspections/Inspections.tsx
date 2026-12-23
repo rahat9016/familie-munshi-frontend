@@ -30,6 +30,8 @@ import {
   isBranchManager,
   NEXT_RESULT,
   nextBulkAccept,
+  nextReady,
+  readyPatch,
   readyToShipBlocker,
   reconcile,
 } from "./utils/inspectionRules";
@@ -81,6 +83,17 @@ export default function InspectionsPage({ articleId }: { articleId?: string }) {
   ];
   const colorwayOptions = articleColorways.length ? articleColorways : ACTIVE_COLORWAYS;
 
+  /** Passed Colorways (FGI) options: colorways inspected in the same style and batch, then the style's colorways. */
+  const passedOptionsOf = (row: InspectionRow) => {
+    const inBatch = inspections
+      .filter((r) => r.articleId === row.articleId && r.batch.trim() === row.batch.trim())
+      .map((r) => r.colorway);
+    const ofStyle = Object.values(colorwayItems)
+      .filter((c) => c.articleIds.includes(row.articleId) && c.active)
+      .map((c) => c.colorway);
+    return [...new Set([...inBatch, ...(ofStyle.length ? ofStyle : ACTIVE_COLORWAYS)].filter(Boolean))];
+  };
+
   // Shown in table order, one after another.
   const selected = inspections.filter((i) => picked.includes(i.id));
 
@@ -98,19 +111,19 @@ export default function InspectionsPage({ articleId }: { articleId?: string }) {
       return { checks, state: next.state, ...reconcile(next) };
     });
 
-  const toggleReady = (ins: InspectionRow) => {
+  const cycleReady = (ins: InspectionRow) => {
+    const next = nextReady(ins);
     const blocker = readyToShipBlocker(ins);
-    if (!ins.readyToShip && blocker) {
+    if (next && blocker) {
       toast.error(`Can't mark Ready to Ship: ${blocker}`);
       return;
     }
-    patch(ins, { readyToShip: !ins.readyToShip });
+    patch(ins, readyPatch(next));
   };
 
   const cycleBulk = (ins: InspectionRow) => {
     if (hasFailedCheck(ins)) return toast.error("Bulk Accept stays red while a checkpoint is failed.");
-    if (!canBulkAccept) return toast.error("Only a branch manager can change Bulk Accept.");
-    patch(ins, { bulkAccept: nextBulkAccept(ins), bulkAccepted: undefined });
+    patch(ins, { bulkAccept: nextBulkAccept(ins, canBulkAccept), bulkAccepted: undefined });
   };
 
   const setComment = (row: InspectionRow, key: string, comment: ICellComment | null) =>
@@ -199,6 +212,7 @@ export default function InspectionsPage({ articleId }: { articleId?: string }) {
     isSelected: (i) => picked.includes(i.id),
     onToggleSelect: (i) => setPicked((p) => (p.includes(i.id) ? p.filter((id) => id !== i.id) : [...p, i.id])),
     onPatch: (i, p) => patch(i, p),
+    passedOptionsOf,
     onEdit: openForm,
     onDelete: setDeleting,
   });
@@ -270,7 +284,7 @@ export default function InspectionsPage({ articleId }: { articleId?: string }) {
           inspection={ins}
           canBulkAccept={canBulkAccept}
           onCycle={(c) => cycleCheck(ins, c)}
-          onToggleReady={() => toggleReady(ins)}
+          onCycleReady={() => cycleReady(ins)}
           onCycleBulk={() => cycleBulk(ins)}
           onEditBulkComment={() => setBulkCommentFor(ins.id)}
           onResetBulkComment={() => patch(ins, { bulkComment: undefined })}

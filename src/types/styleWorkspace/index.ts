@@ -383,7 +383,12 @@ export interface IInspection {
   opticalTest: string;
   msmtTest: string;
   checks: Partial<Record<InspectionCheck, CheckResult>>;
+  /** Legacy on/off flag — read through `readyOf`, write `ready` too. */
   readyToShip: boolean;
+  /** "Green" or "Golden"; light red is shown automatically while a checkpoint failed. */
+  ready?: ReadyToShip;
+  /** Colorways of the batch that passed FGI; unset = the row's colorway once PASSED. */
+  passedColorways?: string[];
   /** Legacy on/off flag — read through `bulkAcceptOf`, write `bulkAccept`. */
   bulkAccepted?: boolean;
   /** Set by a branch manager: "Accepted" (green) or "Conditional" (golden). */
@@ -397,6 +402,7 @@ export interface IInspection {
 }
 
 export type BulkAccept = "" | "Accepted" | "Conditional";
+export type ReadyToShip = "" | "Green" | "Golden";
 
 export interface IInspectionImage {
   /** Key of the full-size picture in the IndexedDB image store. */

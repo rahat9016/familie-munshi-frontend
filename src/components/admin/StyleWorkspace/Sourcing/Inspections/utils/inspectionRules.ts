@@ -1,4 +1,4 @@
-import { BulkAccept, CheckResult, IInspection, INSPECTION_CHECKS } from "@/src/types/styleWorkspace";
+import { BulkAccept, CheckResult, IInspection, INSPECTION_CHECKS, ReadyToShip } from "@/src/types/styleWorkspace";
 import { SUPER_ADMIN_ROLE } from "@/src/constants/auth/permissions";
 import { UserRole } from "@/src/utils/UserRoleEnum";
 
@@ -27,6 +27,22 @@ export const readyToShipBlocker = (i: IInspection): string | null => {
   return null;
 };
 
+/** Older records stored a plain on/off flag; it showed as green. */
+export const readyOf = (i: IInspection): ReadyToShip => i.ready ?? (i.readyToShip ? "Green" : "");
+
+/** Ready to Ship click cycle: blank → green → golden → blank. */
+export const nextReady = (i: IInspection): ReadyToShip => {
+  const current = readyOf(i);
+  return current === "" ? "Green" : current === "Green" ? "Golden" : "";
+};
+
+/** Stored fields for a Ready to Ship value (keeps the legacy flag in step). */
+export const readyPatch = (ready: ReadyToShip) => ({ ready, readyToShip: ready !== "" });
+
+/** Colorways ticked in Passed Colorways (FGI). */
+export const passedColorwaysOf = (i: IInspection) =>
+  i.passedColorways ?? (i.state === "PASSED" && i.colorway ? [i.colorway] : []);
+
 /** Bulk Accept can be green only when every checkpoint passed and none is blank. */
 export const allChecksPassed = (i: IInspection) => results(i).every((r) => r === "Pass");
 
@@ -34,16 +50,20 @@ export const allChecksPassed = (i: IInspection) => results(i).every((r) => r ===
 export const bulkAcceptOf = (i: IInspection): BulkAccept =>
   i.bulkAccept ?? (i.bulkAccepted ? "Conditional" : "");
 
-/** Branch manager click cycle; green is skipped unless every checkpoint passed. */
-export const nextBulkAccept = (i: IInspection): BulkAccept => {
+/**
+ * Bulk Accept click cycle: blank → green → golden → blank. Green is skipped
+ * unless every checkpoint passed and the user may approve (branch manager or
+ * super admin); everyone else switches between blank and golden.
+ */
+export const nextBulkAccept = (i: IInspection, canApprove: boolean): BulkAccept => {
   const current = bulkAcceptOf(i);
-  if (current === "") return allChecksPassed(i) ? "Accepted" : "Conditional";
+  if (current === "") return canApprove && allChecksPassed(i) ? "Accepted" : "Conditional";
   if (current === "Accepted") return "Conditional";
   return "";
 };
 
 /**
- * Only branch managers may change Bulk Accept. The app has no dedicated role
+ * Only branch managers and super admins may turn Bulk Accept green. The app has no dedicated role
  * yet, so the branch account and the admins count as branch managers —
  * including the backend's super admin (SYS_SUPER_ADMIN).
  */
@@ -61,11 +81,11 @@ export const reconcile = (i: IInspection): Partial<IInspection> => {
   const patch: Partial<IInspection> = {};
   const bulk = bulkAcceptOf(i);
   if (hasFailedCheck(i)) {
-    if (i.readyToShip) patch.readyToShip = false;
+    if (readyOf(i)) Object.assign(patch, readyPatch(""));
     if (bulk) patch.bulkAccept = "";
   } else if (bulk === "Accepted" && !allChecksPassed(i)) {
     patch.bulkAccept = "";
   }
-  if (readyToShipBlocker(i) && i.readyToShip) patch.readyToShip = false;
+  if (readyToShipBlocker(i) && readyOf(i)) Object.assign(patch, readyPatch(""));
   return patch;
 };

@@ -8,7 +8,9 @@ import SelectCell from "../../../shared/SelectCell";
 import StatusPill from "../../../shared/StatusPill";
 import { dateTime } from "../../../utils/workspaceUtils";
 import InspectionImagesCell from "../InspectionImagesCell";
+import PassedColorwaysCell from "../PassedColorwaysCell";
 import { TEST_RESULTS } from "../utils/inspectionFormData";
+import { passedColorwaysOf } from "../utils/inspectionRules";
 
 type Column<T extends IInspection = IInspection> = CommentGridColumn<T>;
 
@@ -19,6 +21,8 @@ export interface InspectionRowActions<T extends IInspection = IInspection> {
   isSelected: (inspection: T) => boolean;
   onToggleSelect: (inspection: T) => void;
   onPatch: (inspection: T, patch: Partial<IInspection>) => void;
+  /** Colorways offered in Passed Colorways (FGI). */
+  passedOptionsOf: (inspection: T) => string[];
   onEdit?: (inspection: T) => void;
   onDelete?: (inspection: T) => void;
 }
@@ -37,6 +41,7 @@ export const GetInspectionColumns = <T extends IInspection>({
   isSelected,
   onToggleSelect,
   onPatch,
+  passedOptionsOf,
   onEdit,
   onDelete,
 }: InspectionRowActions<T>): Column<T>[] => {
@@ -93,9 +98,16 @@ export const GetInspectionColumns = <T extends IInspection>({
     {
       key: "passedColorways",
       header: "Passed Colorways (FGI)",
-      minWidth: "min-w-32",
-      filterValue: (r) => (r.state === "PASSED" ? r.colorway : ""),
-      render: (r) => <span className="text-xs text-secondary">{r.state === "PASSED" ? r.colorway : ""}</span>,
+      minWidth: "min-w-36",
+      filterValue: (r) => passedColorwaysOf(r).join(", "),
+      render: (r) => (
+        <PassedColorwaysCell
+          value={passedColorwaysOf(r)}
+          options={passedOptionsOf(r)}
+          label={`Passed colorways · ${r.articlePoColor}`}
+          onChange={(passedColorways) => onPatch(r, { passedColorways })}
+        />
+      ),
     },
     test("washTest", "Wash Test Result"),
     test("opticalTest", "Optical Test Result"),

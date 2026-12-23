@@ -7,7 +7,6 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import { toast } from "react-toastify";
-import { useClientPagination } from "../../Materials/hooks/useClientPagination";
 import {
   sizeChartActions,
   useSizeChartStore,
@@ -18,10 +17,11 @@ import {
   sizeRangeRoute,
   sortByMaster,
 } from "../utils/sizeChartUtils";
+import GridToolbar from "../shared/GridToolbar";
+import SizeChartGrid, { useGridColumns } from "../shared/SizeChartGrid";
 import { SizeRangeFormType, sizeRangeSchema } from "./Schema";
 import SelectSizesModal from "./SelectSizesModal";
 import SizeRangeFormModal from "./SizeRangeFormModal";
-import SizeRangesTable from "./SizeRangesTable";
 import { GetSizeRangeColumns } from "./TableColumns/SizeRangeColumns";
 import { SizeRangeFormState } from "./types";
 import {
@@ -115,9 +115,7 @@ export default function SizeRangesPage() {
     );
   }, [ranges, search]);
 
-  const pagination = useClientPagination(filtered);
-
-  const columns = useMemo(
+  const allColumns = useMemo(
     () =>
       GetSizeRangeColumns({
         onPickSizes: setPicking,
@@ -135,24 +133,32 @@ export default function SizeRangesPage() {
 
   const deletingUsage = deleting ? usage(deleting) : 0;
 
+  const { columns, labels, layout } = useGridColumns(
+    "size-chart-ranges",
+    allColumns
+  );
+
   return (
-    <div>
-      <SizeRangesTable
-        columns={columns}
-        data={pagination.pagedItems}
-        totalItems={pagination.totalItems}
-        currentPage={pagination.currentPage}
-        itemsPerPage={pagination.itemsPerPage}
-        setCurrentPage={pagination.setCurrentPage}
-        setItemsPerPage={pagination.setItemsPerPage}
+    <div className="w-full">
+      <GridToolbar
         search={search}
-        handleSearchChange={(e) => {
-          setSearch(e.target.value);
-          pagination.resetPage();
-        }}
-        showCreateButton
-        createTitle="Add New Size Range"
-        setIsModalOpen={() => openForm()}
+        onSearchChange={setSearch}
+        searchPlaceholder="Search size range or size..."
+        searchLabel="Search size ranges"
+        order={layout.order}
+        labels={labels}
+        onOrderChange={layout.setOrder}
+        onOrderReset={layout.reset}
+        createLabel="Add New Size Range"
+        onCreate={() => openForm()}
+      />
+      <SizeChartGrid
+        list="ranges"
+        columns={columns}
+        rows={filtered}
+        onColumnMove={layout.move}
+        rowLabel={(r) => r.name}
+        emptyMessage="No size ranges found"
       />
 
       <FormProvider {...methods}>

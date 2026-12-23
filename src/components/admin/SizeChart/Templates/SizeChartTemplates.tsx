@@ -12,17 +12,17 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import { toast } from "react-toastify";
-import { useClientPagination } from "../../Materials/hooks/useClientPagination";
 import {
   sizeChartActions,
   useSizeChartStore,
 } from "../hooks/useSizeChartStore";
+import GridToolbar from "../shared/GridToolbar";
 import OptionFilter from "../shared/OptionFilter";
+import SizeChartGrid, { useGridColumns } from "../shared/SizeChartGrid";
 import { templateRoute } from "../utils/sizeChartUtils";
 import { TemplateFormType, templateSchema } from "./Schema";
 import { GetTemplateColumns } from "./TableColumns/TemplateColumns";
 import TemplateFormModal from "./TemplateFormModal";
-import TemplatesTable from "./TemplatesTable";
 import { TemplateFormState, TemplateRow } from "./types";
 import {
   TEMPLATE_CATEGORIES_ENDPOINT,
@@ -137,9 +137,7 @@ export default function SizeChartTemplatesPage() {
     );
   }, [rows, search, division]);
 
-  const pagination = useClientPagination(filtered);
-
-  const columns = useMemo(
+  const allColumns = useMemo(
     () =>
       GetTemplateColumns({
         onOpen: (item) => router.push(templateRoute(item.id)),
@@ -154,36 +152,41 @@ export default function SizeChartTemplatesPage() {
     []
   );
 
+  const { columns, labels, layout } = useGridColumns(
+    "size-chart-templates",
+    allColumns
+  );
+
   return (
-    <div>
-      <TemplatesTable
-        columns={columns}
-        data={pagination.pagedItems}
-        totalItems={pagination.totalItems}
-        currentPage={pagination.currentPage}
-        itemsPerPage={pagination.itemsPerPage}
-        setCurrentPage={pagination.setCurrentPage}
-        setItemsPerPage={pagination.setItemsPerPage}
+    <div className="w-full">
+      <GridToolbar
         search={search}
-        handleSearchChange={(e) => {
-          setSearch(e.target.value);
-          pagination.resetPage();
-        }}
-        rightComponents={
+        onSearchChange={setSearch}
+        searchPlaceholder="Search template, category, fit..."
+        searchLabel="Search size chart templates"
+        order={layout.order}
+        labels={labels}
+        onOrderChange={layout.setOrder}
+        onOrderReset={layout.reset}
+        createLabel="New Size Chart Template"
+        onCreate={() => openForm()}
+        filter={
           <OptionFilter
             value={division}
-            onChange={(v) => {
-              setDivision(v);
-              pagination.resetPage();
-            }}
+            onChange={setDivision}
             options={DIVISIONS}
             allLabel="All divisions"
             ariaLabel="Filter by division"
           />
         }
-        showCreateButton
-        createTitle="New Size Chart Template"
-        setIsModalOpen={() => openForm()}
+      />
+      <SizeChartGrid
+        list="templates"
+        columns={columns}
+        rows={filtered}
+        onColumnMove={layout.move}
+        rowLabel={(t) => t.name}
+        emptyMessage="No size chart templates found"
       />
 
       <FormProvider {...methods}>

@@ -33,6 +33,8 @@ export interface ISize {
   /** Free text per region, e.g. { D: "48", US: "38" }. */
   sizeTypes: Partial<Record<SizeTypeKey, string>>;
   priceTag: boolean;
+  /** Cell comments on the list grid, keyed by column. */
+  cellComments?: Record<string, ICellComment>;
   createdAt: string;
 }
 
@@ -70,6 +72,8 @@ export interface ISizeRange {
   approvedSizes: string[];
   approvedAt?: string;
   rows: IGradingRow[];
+  /** Cell comments on the list grid, keyed by column. */
+  cellComments?: Record<string, ICellComment>;
   createdAt: string;
 }
 
@@ -82,6 +86,8 @@ export interface IPom {
   description: string;
   image?: string;
   active: boolean;
+  /** Cell comments on the list grid, keyed by column. */
+  cellComments?: Record<string, ICellComment>;
   createdAt: string;
 }
 
@@ -166,5 +172,7 @@ export interface ISizeChartTemplate {
   info: ITemplateInfo;
   rows: IMeasurementRow[];
   documents: ITemplateDocument[];
+  /** Cell comments on the list grid, keyed by column. */
+  cellComments?: Record<string, ICellComment>;
   createdAt: string;
 }

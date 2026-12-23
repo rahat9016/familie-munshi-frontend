@@ -39,7 +39,7 @@ export default function OptionFilter({
         className={
           compact
             ? "h-8! w-full min-w-20 bg-white text-xs font-normal"
-            : "h-11! w-full min-w-40 bg-white lg:w-44"
+            : "h-10! w-full min-w-40 bg-white lg:w-44"
         }
       >
         <SelectValue />

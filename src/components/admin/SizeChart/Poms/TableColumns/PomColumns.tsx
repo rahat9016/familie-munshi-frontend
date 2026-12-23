@@ -1,6 +1,6 @@
 import RowActionsMenu from "@/src/components/shared/RowActionsMenu/RowActionsMenu";
 import { Checkbox } from "@/src/components/ui/checkbox";
-import { ColumnDef } from "@/src/components/ui/data-table";
+import { CommentGridColumn } from "@/src/components/admin/shared/CommentGrid/CommentGrid";
 import { IPom } from "@/src/types/sizeChart";
 import { Pencil, Trash2 } from "lucide-react";
 import PreviewThumb from "@/src/components/shared/ImagePreviewModal/PreviewThumb";
@@ -15,27 +15,28 @@ export const GetPomColumns = ({
   onActiveChange,
   onEdit,
   onDelete,
-}: PomRowActions = {}): ColumnDef<IPom>[] => [
+}: PomRowActions = {}): CommentGridColumn<IPom>[] => [
   {
+    key: "code",
     header: "POM",
-    accessorKey: "code",
-    cell: (value, row) => (
+    filterValue: (row) => row.code,
+    render: (row) => (
       <button
         type="button"
         onClick={() => onEdit?.(row)}
         className="font-mono text-sm font-semibold text-primary hover:underline"
       >
-        {(value as string) || "(Unnamed)"}
+        {row.code || "(Unnamed)"}
       </button>
     ),
   },
   {
+    key: "image",
     header: "Image",
-    accessorKey: "image",
     align: "center",
-    cell: (value, row) => (
+    render: (row) => (
       <PreviewThumb
-        src={value as string | undefined}
+        src={row.image}
         alt={`POM ${row.code}`}
         title={`POM ${row.code}${row.description ? ` · ${row.description}` : ""}`}
         className="size-16"
@@ -43,30 +44,33 @@ export const GetPomColumns = ({
     ),
   },
   {
+    key: "description",
     header: "Description",
-    accessorKey: "description",
-    wrap: true,
-    cell: (value) => (
-      <span className="text-sm text-secondary">{value as string}</span>
+    minWidth: "min-w-56",
+    filterValue: (row) => row.description,
+    render: (row) => (
+      <span className="text-sm text-secondary">{row.description}</span>
     ),
   },
   {
+    key: "active",
     header: "Active",
-    accessorKey: "active",
     align: "center",
-    cell: (value, row) => (
+    filterValue: (row) => (row.active ? "Active" : "Inactive"),
+    render: (row) => (
       <Checkbox
-        checked={!!value}
+        checked={row.active}
         aria-label={`POM ${row.code} active`}
         onCheckedChange={(v) => onActiveChange?.(row, v === true)}
       />
     ),
   },
   {
+    key: "actions",
     header: "Action",
-    accessorKey: "id",
     align: "right",
-    cell: (_v, row) => (
+    commentable: false,
+    render: (row) => (
       <RowActionsMenu
         label={`Actions for POM ${row.code}`}
         actions={[

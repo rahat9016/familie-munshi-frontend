@@ -1,6 +1,11 @@
 "use client";
 
 import {
+  moveIds,
+  withComment,
+} from "@/src/components/admin/StyleWorkspace/Specification/Bom/utils/bomUtils";
+import { ICellComment } from "@/src/types/common/cellComment";
+import {
   IPom,
   ISize,
   ISizeChartTemplate,
@@ -62,6 +67,9 @@ const copyName = (name: string, taken: string[]) => {
   while (taken.includes(candidate)) candidate = `${name} (copy ${++n})`;
   return candidate;
 };
+
+/** The four lists of the module, each shown in its own grid. */
+export type SizeChartList = keyof SizeChartState;
 
 // ── Actions ────────────────────────────────────────────────────────────
 
@@ -154,6 +162,30 @@ export const sizeChartActions = {
     setState((s) => ({
       ...s,
       templates: s.templates.filter((t) => t.id !== id),
+    })),
+
+  // Grid extras shared by every list
+  /** Drag & drop: move `ids` before/after `targetId` in that list. */
+  moveRows: (list: SizeChartList, ids: string[], targetId: string, after: boolean) =>
+    setState((s) => ({
+      ...s,
+      [list]: moveIds<{ id: string }>(s[list], ids, targetId, after),
+    })),
+  /** Set (or with `null` remove) one cell comment of a row. */
+  setCellComment: (
+    list: SizeChartList,
+    id: string,
+    key: string,
+    comment: ICellComment | null
+  ) =>
+    setState((s) => ({
+      ...s,
+      [list]: (s[list] as { id: string; cellComments?: Record<string, ICellComment> }[]).map(
+        (row) =>
+          row.id === id
+            ? { ...row, cellComments: withComment(row.cellComments, key, comment) }
+            : row
+      ),
     })),
 
   /** Dev helper: back to the PDF sample data. */

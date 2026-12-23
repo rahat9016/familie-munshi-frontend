@@ -40,7 +40,7 @@ export default function SizeChartTabs() {
   return (
     <nav
       aria-label="Size chart sections"
-      className="mb-3 w-full overflow-x-auto scrollbar-hide"
+      className="mb-1 w-full overflow-x-auto scrollbar-hide"
     >
       <div className="flex w-max min-w-full items-center gap-1 border-b border-light-dark">
         {TABS.map(({ label, href, icon: Icon }) => {

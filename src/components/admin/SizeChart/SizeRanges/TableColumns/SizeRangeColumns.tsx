@@ -1,6 +1,6 @@
 import RowActionsMenu from "@/src/components/shared/RowActionsMenu/RowActionsMenu";
-import { ColumnDef } from "@/src/components/ui/data-table";
-import { Dimensional, ISizeRange } from "@/src/types/sizeChart";
+import { CommentGridColumn } from "@/src/components/admin/shared/CommentGrid/CommentGrid";
+import { ISizeRange } from "@/src/types/sizeChart";
 import {
   Check,
   Copy,
@@ -32,26 +32,27 @@ export const GetSizeRangeColumns = ({
   onEdit,
   onDuplicate,
   onDelete,
-}: SizeRangeRowActions = {}): ColumnDef<ISizeRange>[] => [
+}: SizeRangeRowActions = {}): CommentGridColumn<ISizeRange>[] => [
   {
+    key: "name",
     header: "Size Range",
-    accessorKey: "name",
-    cell: (value, row) => (
+    filterValue: (row) => row.name,
+    render: (row) => (
       <Link
         href={sizeRangeRoute(row.id)}
         className="text-sm font-semibold text-primary hover:underline"
       >
-        {value as string}
+        {row.name}
       </Link>
     ),
   },
   {
+    key: "image",
     header: "Image",
-    accessorKey: "image",
     align: "center",
-    cell: (value, row) => (
+    render: (row) => (
       <PreviewThumb
-        src={value as string | undefined}
+        src={row.image}
         alt={row.name}
         title={`Size Range · ${row.name}`}
         className="size-16"
@@ -59,34 +60,36 @@ export const GetSizeRangeColumns = ({
     ),
   },
   {
+    key: "defaultSize",
     header: "Default Size",
-    accessorKey: "defaultSize",
     align: "center",
-    cell: (value) =>
-      value ? (
+    filterValue: (row) => row.defaultSize,
+    render: (row) =>
+      row.defaultSize ? (
         <span className="rounded-md bg-secondary/5 px-2 py-0.5 text-sm font-semibold text-secondary">
-          {value as string}
+          {row.defaultSize}
         </span>
       ) : (
         "—"
       ),
   },
   {
+    key: "grading",
     header: "Grading",
-    accessorKey: "grading",
     align: "center",
-    cell: (value) =>
-      value ? (
+    filterValue: (row) => (row.grading ? "Yes" : "No"),
+    render: (row) =>
+      row.grading ? (
         <Check className="mx-auto size-4 text-primary" aria-label="Yes" />
       ) : (
         <Minus className="mx-auto size-4 text-secondary-gary" aria-label="No" />
       ),
   },
   {
+    key: "sizes",
     header: "Sizes",
-    accessorKey: "selection",
-    wrap: true,
-    cell: (_v, row) => {
+    filterValue: (row) => rangeSizes(row),
+    render: (row) => {
       const list = rangeSizes(row);
       return (
         <button
@@ -119,19 +122,21 @@ export const GetSizeRangeColumns = ({
     },
   },
   {
+    key: "dimensional",
     header: "Dimensional",
-    accessorKey: "dimensional",
-    cell: (value) => (
+    filterValue: (row) => dimensionalLabel(row.dimensional),
+    render: (row) => (
       <span className="text-sm text-secondary">
-        {dimensionalLabel(value as Dimensional | null)}
+        {dimensionalLabel(row.dimensional)}
       </span>
     ),
   },
   {
+    key: "actions",
     header: "Actions",
-    accessorKey: "id",
     align: "right",
-    cell: (_v, row) => (
+    commentable: false,
+    render: (row) => (
       <RowActionsMenu
         label={`Actions for ${row.name}`}
         actions={[

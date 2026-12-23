@@ -6,20 +6,19 @@ import { yupResolver } from "@hookform/resolvers/yup";
 import { useMemo, useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import { toast } from "react-toastify";
-import { useClientPagination } from "../../Materials/hooks/useClientPagination";
 import {
   sizeChartActions,
   useSizeChartStore,
 } from "../hooks/useSizeChartStore";
+import GridToolbar from "../shared/GridToolbar";
+import SizeChartGrid, { useGridColumns } from "../shared/SizeChartGrid";
 import { SizeFormType, sizeSchema } from "./Schema";
 import SizeFormModal from "./SizeFormModal";
-import SizesTable from "./SizesTable";
 import { GetSizeColumns } from "./TableColumns/SizeColumns";
-import { SizeFilterField, SizeFilters, SizeFormState } from "./types";
+import { SizeFormState } from "./types";
 import {
-  applySizeFilters,
   isDuplicateSize,
-  sizeFilterOptions,
+  searchSizes,
   toFormValues,
   toSizePayload,
 } from "./utils/sizeFormData";
@@ -34,7 +33,6 @@ export default function SizesPage() {
   const [formState, setFormState] = useState<SizeFormState>({ open: false });
   const [deleting, setDeleting] = useState<ISize>();
   const [search, setSearch] = useState("");
-  const [filters, setFilters] = useState<SizeFilters>({});
 
   const methods = useForm<SizeFormType>({
     resolver: yupResolver(sizeSchema),
@@ -87,55 +85,41 @@ export default function SizesPage() {
     setDeleting(undefined);
   };
 
-  const filtered = useMemo(
-    () => applySizeFilters(sizes, filters, search),
-    [sizes, filters, search]
+  const filtered = useMemo(() => searchSizes(sizes, search), [sizes, search]);
+
+  const { columns, labels, layout } = useGridColumns(
+    "size-chart-sizes",
+    GetSizeColumns({
+      onEdit: openForm,
+      onDelete: setDeleting,
+      onTogglePriceTag: (item, checked) =>
+        sizeChartActions.updateSize(item.id, { priceTag: checked }),
+    })
   );
-
-  const filterOptions = useMemo(
-    () => ({
-      name: sizeFilterOptions(sizes, "name"),
-      dimensionType: sizeFilterOptions(sizes, "dimensionType"),
-      priceTag: sizeFilterOptions(sizes, "priceTag"),
-    }),
-    [sizes]
-  );
-
-  const pagination = useClientPagination(filtered);
-
-  const columns = GetSizeColumns({
-    onEdit: openForm,
-    onDelete: setDeleting,
-    onTogglePriceTag: (item, checked) =>
-      sizeChartActions.updateSize(item.id, { priceTag: checked }),
-    filters,
-    filterOptions,
-    onFilterChange: (field: SizeFilterField, value: string[]) => {
-      setFilters((prev) => ({ ...prev, [field]: value }));
-      pagination.resetPage();
-    },
-  });
 
   const deletingUsage = deleting ? usedIn(deleting) : [];
 
   return (
-    <div>
-      <SizesTable
-        columns={columns}
-        data={pagination.pagedItems}
-        totalItems={pagination.totalItems}
-        currentPage={pagination.currentPage}
-        itemsPerPage={pagination.itemsPerPage}
-        setCurrentPage={pagination.setCurrentPage}
-        setItemsPerPage={pagination.setItemsPerPage}
+    <div className="w-full">
+      <GridToolbar
         search={search}
-        handleSearchChange={(e) => {
-          setSearch(e.target.value);
-          pagination.resetPage();
-        }}
-        showCreateButton
-        createTitle="Add New Size"
-        setIsModalOpen={() => openForm()}
+        onSearchChange={setSearch}
+        searchPlaceholder="Search size or size type..."
+        searchLabel="Search sizes"
+        order={layout.order}
+        labels={labels}
+        onOrderChange={layout.setOrder}
+        onOrderReset={layout.reset}
+        createLabel="Add New Size"
+        onCreate={() => openForm()}
+      />
+      <SizeChartGrid
+        list="sizes"
+        columns={columns}
+        rows={filtered}
+        onColumnMove={layout.move}
+        rowLabel={(s) => `Size ${s.name}`}
+        emptyMessage="No sizes found"
       />
 
       <FormProvider {...methods}>

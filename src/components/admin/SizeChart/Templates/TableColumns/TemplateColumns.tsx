@@ -1,5 +1,5 @@
 import RowActionsMenu from "@/src/components/shared/RowActionsMenu/RowActionsMenu";
-import { ColumnDef } from "@/src/components/ui/data-table";
+import { CommentGridColumn } from "@/src/components/admin/shared/CommentGrid/CommentGrid";
 import { Copy, ExternalLink, FileText, Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
 import PreviewThumb from "@/src/components/shared/ImagePreviewModal/PreviewThumb";
@@ -14,8 +14,8 @@ export interface TemplateRowActions {
   onDelete?: (item: TemplateRow) => void;
 }
 
-const muted = (v: unknown) => (
-  <span className="text-sm text-secondary">{(v as string) || "—"}</span>
+const muted = (v: string) => (
+  <span className="text-sm text-secondary">{v || "—"}</span>
 );
 
 export const GetTemplateColumns = ({
@@ -23,18 +23,19 @@ export const GetTemplateColumns = ({
   onEdit,
   onDuplicate,
   onDelete,
-}: TemplateRowActions = {}): ColumnDef<TemplateRow>[] => [
+}: TemplateRowActions = {}): CommentGridColumn<TemplateRow>[] => [
   {
+    key: "name",
+    minWidth: "min-w-56",
     header: "Size Chart Template",
-    accessorKey: "name",
-    wrap: true,
-    cell: (value, row) => (
+    filterValue: (row) => row.name,
+    render: (row) => (
       <div className="min-w-44 space-y-1">
         <Link
           href={templateRoute(row.id)}
-          className="block break-all text-sm font-semibold text-primary hover:underline"
+          className="block break-words text-sm font-semibold text-primary hover:underline"
         >
-          {value as string}
+          {row.name}
         </Link>
         <span
           className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-medium ${STATUS_BADGE[row.status]}`}
@@ -44,21 +45,29 @@ export const GetTemplateColumns = ({
       </div>
     ),
   },
-  { header: "Category", accessorKey: "category", cell: muted },
   {
+    key: "category",
+    minWidth: "min-w-28",
+    header: "Category",
+    filterValue: (row) => row.category,
+    render: (row) => muted(row.category),
+  },
+  {
+    key: "fit",
+    minWidth: "min-w-28",
     header: "Fit",
-    accessorKey: "fit",
-    cell: (v) => (
-      <span className="text-sm font-medium text-secondary">{v as string}</span>
+    filterValue: (row) => row.fit,
+    render: (row) => (
+      <span className="text-sm font-medium text-secondary">{row.fit}</span>
     ),
   },
   {
+    key: "image",
     header: "Image",
-    accessorKey: "image",
     align: "center",
-    cell: (v, row) => (
+    render: (row) => (
       <PreviewThumb
-        src={v as string | undefined}
+        src={row.image}
         alt={row.name}
         title={`Size Chart Template · ${row.name}`}
         className="size-16"
@@ -66,45 +75,47 @@ export const GetTemplateColumns = ({
     ),
   },
   {
+    key: "gprDescription",
     header: "GPR Description",
-    accessorKey: "gprDescription",
-    wrap: true,
-    cell: (v) => (
+    filterValue: (row) => row.gprDescription,
+    render: (row) => (
       <p className="line-clamp-4 min-w-48 whitespace-pre-line text-xs leading-relaxed text-secondary-gary">
-        {(v as string) || "—"}
+        {row.gprDescription || "—"}
       </p>
     ),
   },
   {
+    key: "gprHistory",
     header: "GPR History",
-    accessorKey: "gprHistory",
-    wrap: true,
-    cell: (v) => (
+    filterValue: (row) => row.gprHistory,
+    render: (row) => (
       <p className="line-clamp-3 min-w-36 text-xs text-secondary-gary">
-        {(v as string) || "—"}
+        {row.gprHistory || "—"}
       </p>
     ),
   },
   {
+    key: "sizeRangeName",
+    minWidth: "min-w-28",
     header: "Size Range",
-    accessorKey: "sizeRangeName",
-    cell: (v, row) =>
-      v ? (
+    filterValue: (row) => row.sizeRangeName,
+    render: (row) =>
+      row.sizeRangeName ? (
         <Link
           href={sizeRangeRoute(row.sizeRangeId)}
           className="text-sm text-primary hover:underline"
         >
-          {v as string}
+          {row.sizeRangeName}
         </Link>
       ) : (
         <span className="text-sm text-rose-500">Missing</span>
       ),
   },
   {
+    key: "selectedSizes",
     header: "Selected Sizes",
-    accessorKey: "selectedSizes",
-    wrap: true,
-    cell: (_v, row) =>
+    filterValue: (row) => row.selectedSizes,
+    render: (row) =>
       row.selectedSizes.length ? (
         <span className="flex min-w-40 max-w-72 flex-wrap gap-1">
           {row.selectedSizes.map((size) => (
@@ -121,24 +132,31 @@ export const GetTemplateColumns = ({
       ),
   },
   {
+    key: "defaultSize",
     header: "Default Size",
-    accessorKey: "defaultSize",
     align: "center",
-    cell: (v) =>
-      v ? (
+    filterValue: (row) => row.defaultSize,
+    render: (row) =>
+      row.defaultSize ? (
         <span className="rounded-md bg-secondary/5 px-2 py-0.5 text-sm font-semibold text-secondary">
-          {v as string}
+          {row.defaultSize}
         </span>
       ) : (
         "—"
       ),
   },
-  { header: "Division", accessorKey: "division", cell: muted },
   {
+    key: "division",
+    minWidth: "min-w-24",
+    header: "Division",
+    filterValue: (row) => row.division,
+    render: (row) => muted(row.division),
+  },
+  {
+    key: "documents",
     header: "Documents",
-    accessorKey: "documents",
-    wrap: true,
-    cell: (_v, row) =>
+    filterValue: (row) => row.documents.map((d) => d.name),
+    render: (row) =>
       row.documents.length ? (
         <ul className="min-w-44 space-y-0.5">
           {row.documents.slice(0, 3).map((d) => (
@@ -161,10 +179,11 @@ export const GetTemplateColumns = ({
       ),
   },
   {
+    key: "actions",
     header: "Actions",
-    accessorKey: "id",
     align: "right",
-    cell: (_v, row) => (
+    commentable: false,
+    render: (row) => (
       <RowActionsMenu
         label={`Actions for ${row.name}`}
         actions={[

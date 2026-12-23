@@ -7,19 +7,18 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import { toast } from "react-toastify";
-import { useClientPagination } from "../../Materials/hooks/useClientPagination";
 import {
   sizeChartActions,
   useSizeChartStore,
 } from "../hooks/useSizeChartStore";
+import GridToolbar from "../shared/GridToolbar";
 import OptionFilter from "../shared/OptionFilter";
+import SizeChartGrid, { useGridColumns } from "../shared/SizeChartGrid";
 import PomFormModal from "./PomFormModal";
-import PomsTable from "./PomsTable";
 import { PomFormType, pomSchema } from "./Schema";
 import { GetPomColumns } from "./TableColumns/PomColumns";
 import { PomFormState } from "./types";
 import {
-  comparePomCode,
   POM_STATUS_OPTIONS,
   toFormValues,
   toPomPayload,
@@ -92,18 +91,15 @@ export default function PomsPage() {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return poms
-      .filter(
-        (p) =>
-          (!status || (status === "Active" ? p.active : !p.active)) &&
-          (!q || `${p.code} ${p.description}`.toLowerCase().includes(q))
-      )
-      .sort(comparePomCode);
+    // Store order = the order the rows were dragged into.
+    return poms.filter(
+      (p) =>
+        (!status || (status === "Active" ? p.active : !p.active)) &&
+        (!q || `${p.code} ${p.description}`.toLowerCase().includes(q))
+    );
   }, [poms, search, status]);
 
-  const pagination = useClientPagination(filtered);
-
-  const columns = useMemo(
+  const allColumns = useMemo(
     () =>
       GetPomColumns({
         onActiveChange: (item, active) =>
@@ -117,36 +113,38 @@ export default function PomsPage() {
 
   const deletingUsage = deleting ? usage(deleting) : 0;
 
+  const { columns, labels, layout } = useGridColumns("size-chart-poms", allColumns);
+
   return (
-    <div>
-      <PomsTable
-        columns={columns}
-        data={pagination.pagedItems}
-        totalItems={pagination.totalItems}
-        currentPage={pagination.currentPage}
-        itemsPerPage={pagination.itemsPerPage}
-        setCurrentPage={pagination.setCurrentPage}
-        setItemsPerPage={pagination.setItemsPerPage}
+    <div className="w-full">
+      <GridToolbar
         search={search}
-        handleSearchChange={(e) => {
-          setSearch(e.target.value);
-          pagination.resetPage();
-        }}
-        rightComponents={
+        onSearchChange={setSearch}
+        searchPlaceholder="Search POM number or description..."
+        searchLabel="Search POMs"
+        order={layout.order}
+        labels={labels}
+        onOrderChange={layout.setOrder}
+        onOrderReset={layout.reset}
+        createLabel="Add New POM"
+        onCreate={() => openForm()}
+        filter={
           <OptionFilter
             value={status}
-            onChange={(v) => {
-              setStatus(v);
-              pagination.resetPage();
-            }}
+            onChange={setStatus}
             options={POM_STATUS_OPTIONS}
             allLabel="All POMs"
             ariaLabel="Filter by status"
           />
         }
-        showCreateButton
-        createTitle="Add New POM"
-        setIsModalOpen={() => openForm()}
+      />
+      <SizeChartGrid
+        list="poms"
+        columns={columns}
+        rows={filtered}
+        onColumnMove={layout.move}
+        rowLabel={(p) => `POM ${p.code}`}
+        emptyMessage="No POMs found"
       />
 
       <FormProvider {...methods}>

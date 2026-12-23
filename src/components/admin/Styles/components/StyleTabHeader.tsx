@@ -15,12 +15,12 @@ export const STYLE_TABS: StyleTab[] = [
   { label: "Style", href: "/admin/product-development" },
   { label: "Material", href: "/admin/product-development/material" },
   { label: "Color Way", href: "/admin/product-development/color-way" },
-  { label: "Inspection", href: "/admin/product-development/inspection" },
   { label: "Size Chart Template", href: "/admin/product-development/size-chart-template" },
   { label: "Care Label Info", href: "/admin/product-development/care-label-info" },
   { label: "Supplier", href: "/admin/product-development/supplier" },
   { label: "Development Playbook", href: "/admin/product-development/development-playbook" },
   { label: "Document", href: "/admin/product-development/documents" },
+  { label: "Inspection", href: "/admin/product-development/inspection" },
 ];
 
 function isTabActive(tab: StyleTab, pathname: string) {

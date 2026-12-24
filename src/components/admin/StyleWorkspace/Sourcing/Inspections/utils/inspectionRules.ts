@@ -51,15 +51,24 @@ export const bulkAcceptOf = (i: IInspection): BulkAccept =>
   i.bulkAccept ?? (i.bulkAccepted ? "Conditional" : "");
 
 /**
- * Bulk Accept click cycle: blank → green → golden → blank. Green is skipped
- * unless every checkpoint passed and the user may approve (branch manager or
- * super admin); everyone else switches between blank and golden.
+ * Bulk Accept click cycle (4 options): no colour → green → golden → red →
+ * no colour. Green is skipped unless every checkpoint passed and the user
+ * may approve (branch manager or super admin). Only golden has a comment.
  */
 export const nextBulkAccept = (i: IInspection, canApprove: boolean): BulkAccept => {
   const current = bulkAcceptOf(i);
   if (current === "") return canApprove && allChecksPassed(i) ? "Accepted" : "Conditional";
   if (current === "Accepted") return "Conditional";
+  if (current === "Conditional") return "Rejected";
   return "";
+};
+
+/** Box colour of a Bulk Accept value ("" = no colour). */
+export const BULK_TONE: Record<BulkAccept, "" | "Green" | "Golden" | "Red"> = {
+  "": "",
+  Accepted: "Green",
+  Conditional: "Golden",
+  Rejected: "Red",
 };
 
 /**

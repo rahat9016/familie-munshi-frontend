@@ -4,6 +4,7 @@ import { cn } from "@/src/lib/utils";
 import { ImageIcon, ZoomIn } from "lucide-react";
 import { useState } from "react";
 import ImagePreviewModal from "./ImagePreviewModal";
+import { PreviewSize } from "./types";
 
 interface PreviewThumbProps {
   /** Image data URL / URL. No src → static placeholder, nothing to open. */
@@ -13,8 +14,8 @@ interface PreviewThumbProps {
   title?: string;
   /** Size of the thumbnail frame, e.g. "size-16". */
   className?: string;
-  /** Popup size; "large" fills most of the screen. */
-  size?: "default" | "large";
+  /** Popup size; "large" fills most of the screen, "roomy" is a bit bigger than default. */
+  size?: PreviewSize;
 }
 
 /**

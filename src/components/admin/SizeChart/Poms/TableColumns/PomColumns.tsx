@@ -40,6 +40,7 @@ export const GetPomColumns = ({
         alt={`POM ${row.code}`}
         title={`POM ${row.code}${row.description ? ` · ${row.description}` : ""}`}
         className="size-16"
+        size="roomy"
       />
     ),
   },

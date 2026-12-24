@@ -3,7 +3,7 @@ import { IInspection, INSPECTION_CHECKS } from "@/src/types/styleWorkspace";
 import { createPdf, decorate, NAVY } from "../../../utils/pdfUtils";
 import { dateTime } from "../../../utils/workspaceUtils";
 import { getImages } from "@/src/utils/imageStore";
-import { bulkAcceptOf, hasFailedCheck, passedColorwaysOf, readyOf } from "./inspectionRules";
+import { BULK_TONE, bulkAcceptOf, hasFailedCheck, passedColorwaysOf, readyOf } from "./inspectionRules";
 
 type RGB = [number, number, number];
 const HEAD: RGB = [80, 152, 213];
@@ -26,8 +26,7 @@ const formatOf = (dataUrl: string) => (/^data:image\/png/i.test(dataUrl) ? "PNG"
 
 const bulkLabel = (i: IInspection) => {
   if (hasFailedCheck(i)) return "Red";
-  const bulk = bulkAcceptOf(i);
-  return bulk === "Accepted" ? "Green" : bulk === "Conditional" ? "Golden" : "";
+  return BULK_TONE[bulkAcceptOf(i)];
 };
 
 /**

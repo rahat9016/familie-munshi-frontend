@@ -10,22 +10,23 @@ import { Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "react-toastify";
-import { removeWorkspace } from "../hooks/useWorkspaceStore";
+import { getWorkspace, removeWorkspace, useWorkspace } from "../hooks/useWorkspaceStore";
 import { ARTICLE_BASE, ArticleRouteParams } from "../utils/workspaceUtils";
 import { deleteBlockedReason } from "./utils/styleDelete";
 
-/** Delete Style: only once it is old enough and nothing is left in any Box. */
+/** Delete Style: only in Promote Status "Concept" and with nothing left in any Box; then back to the category's Articles. */
 export default function DeleteStyle({ route, createdAt }: { route: ArticleRouteParams; createdAt?: string }) {
   const { articleId, seasonId, departmentId, categoryId } = route;
   const dispatch = useAppDispatch();
   const router = useRouter();
   const stored = Object.values(useStoreQtyOf(articleId)).reduce((a, b) => a + b, 0);
-  const reason = deleteBlockedReason(createdAt, stored);
+  const { promoteStatus } = useWorkspace(articleId);
+  const reason = deleteBlockedReason(createdAt, promoteStatus, stored);
   const [confirming, setConfirming] = useState(false);
 
   const remove = () => {
-    // Checked again: boxes may have changed while the dialog was open.
-    const late = deleteBlockedReason(createdAt, storedPiecesOf(articleId));
+    // Checked again: status or boxes may have changed while the dialog was open.
+    const late = deleteBlockedReason(createdAt, getWorkspace(articleId).promoteStatus, storedPiecesOf(articleId));
     setConfirming(false);
     if (late) return toast.error(late);
     unpublishStyle(articleId);

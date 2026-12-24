@@ -1,3 +1,5 @@
+export type PreviewSize = "default" | "roomy" | "wide" | "large";
+
 export interface PreviewImage {
   id: string;
   url: string;
@@ -13,8 +15,12 @@ export interface ImagePreviewModalProps {
   title?: string;
   /** Alt text stem — the index is appended per image. */
   alt?: string;
-  /** "large" fills most of the screen (document images). */
-  size?: "default" | "large";
+  /**
+   * "large" fills most of the screen (document images); "roomy" is the
+   * default popup 5 cm wider and 3 cm taller (POM pictures); "wide" takes
+   * about 3/4 of the screen (style pictures).
+   */
+  size?: PreviewSize;
   onClose: () => void;
   /** Makes the caption editable (e.g. naming the fault in each photo). */
   onRename?: (index: number, name: string) => void;

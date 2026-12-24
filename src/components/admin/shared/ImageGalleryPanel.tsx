@@ -1,6 +1,7 @@
 "use client";
 
-import { ImageIcon, Star, Upload, X } from "lucide-react";
+import ImagePreviewModal from "@/src/components/shared/ImagePreviewModal/ImagePreviewModal";
+import { ImageIcon, Star, Upload, X, ZoomIn } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { useImageDrop } from "@/src/hooks/useImageDrop";
 import { cn } from "@/src/lib/utils";
@@ -39,6 +40,7 @@ export default function ImageGalleryPanel({
   const inputId = useId();
   const [selected, setSelected] = useState(0);
   const [previews, setPreviews] = useState<Record<string, string>>({});
+  const [viewing, setViewing] = useState(false);
 
   const imageIds = images
     .map((image) => image.id)
@@ -80,22 +82,37 @@ export default function ImageGalleryPanel({
         className
       )}
     >
-      <label
-        htmlFor={readOnly ? undefined : inputId}
-        className={cn(
-          "group relative flex items-center justify-center overflow-hidden rounded-md bg-light",
-          previewClassName,
-          !readOnly && "cursor-pointer"
-        )}
-      >
-        {preview ? (
-          // eslint-disable-next-line @next/next/no-img-element
+      {preview ? (
+        // A picture opens big (zoom, ‹ ›, × back) — review 24.12.26. Uploads use "Add Images" or a drop.
+        <button
+          type="button"
+          onClick={() => setViewing(true)}
+          title="Click to view big"
+          aria-label={`View ${alt} big`}
+          className={cn(
+            "group relative flex w-full cursor-zoom-in items-center justify-center overflow-hidden rounded-md bg-light",
+            previewClassName
+          )}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={preview}
             alt={alt}
             className="h-full w-full object-contain"
           />
-        ) : (
+          <span className="absolute inset-0 flex items-center justify-center bg-black/0 opacity-0 transition-all group-hover:bg-black/30 group-hover:opacity-100">
+            <ZoomIn className="size-6 text-white" />
+          </span>
+        </button>
+      ) : (
+        <label
+          htmlFor={readOnly ? undefined : inputId}
+          className={cn(
+            "group relative flex items-center justify-center overflow-hidden rounded-md bg-light",
+            previewClassName,
+            !readOnly && "cursor-pointer"
+          )}
+        >
           <span className="flex flex-col items-center gap-2 px-4 text-center text-sm text-secondary-gary">
             <ImageIcon className="size-6" />
             {readOnly ? (
@@ -109,13 +126,26 @@ export default function ImageGalleryPanel({
               </>
             )}
           </span>
-        )}
-        {!readOnly && (
-          <span className="absolute inset-0 flex items-center justify-center bg-black/45 opacity-0 transition-opacity group-hover:opacity-100">
-            <Upload className="size-5 text-white" />
-          </span>
-        )}
-      </label>
+          {!readOnly && (
+            <span className="absolute inset-0 flex items-center justify-center bg-black/45 opacity-0 transition-opacity group-hover:opacity-100">
+              <Upload className="size-5 text-white" />
+            </span>
+          )}
+        </label>
+      )}
+
+      <ImagePreviewModal
+        open={viewing}
+        size="wide"
+        title={alt}
+        alt={alt}
+        images={images.map((image, index) => ({
+          id: image.id || `legacy-${index}`,
+          url: previews[image.id] ?? image.thumbnail,
+        }))}
+        initialIndex={activeIndex}
+        onClose={() => setViewing(false)}
+      />
 
       {/* Index 0 is the thumbnail the list table renders. */}
       {images.length > 0 && (

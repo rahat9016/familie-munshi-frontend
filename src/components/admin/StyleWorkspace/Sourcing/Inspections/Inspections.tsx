@@ -9,10 +9,10 @@ import DeleteConfirmDialog from "@/src/components/shared/DeleteConfirmDialog";
 import { Button } from "@/src/components/ui/button";
 import { useAppSelector } from "@/src/lib/redux/hooks";
 import { ICellComment } from "@/src/types/common/cellComment";
-import { IInspection, INSPECTION_CHECKS, InspectionCheck } from "@/src/types/styleWorkspace";
+import { IInspection, InspectionCheck } from "@/src/types/styleWorkspace";
 import { yupResolver } from "@hookform/resolvers/yup";
-import { FileText, Plus, Printer } from "lucide-react";
-import { useMemo, useState } from "react";
+import { FileText, Plus, Printer, Search, X } from "lucide-react";
+import { useCallback, useMemo, useState } from "react";
 import { FormProvider, useForm, useWatch } from "react-hook-form";
 import { toast } from "react-toastify";
 import { ACTIVE_COLORWAYS } from "../../data/mockWorkspaceData";
@@ -54,8 +54,14 @@ export default function InspectionsPage({ articleId }: { articleId?: string }) {
   const allStyles = useAllStyles();
   const styles = useMemo(() => (articleId ? [articleId] : allStyles.map((s) => s.style)), [articleId, allStyles]);
   const workspaces = useWorkspacesOf(styles);
-  const inspections = workspaces.flatMap(({ style, ws }) => ws.inspections.map((i) => toRow(style, i)));
-  const withInspections = workspaces.filter(({ ws }) => ws.inspections.length > 0).map(({ style }) => style);
+  const [styleSearch, setStyleSearch] = useState("");
+  // All-styles page: the search keeps only the styles whose number (or Article-PO-Color) matches.
+  const q = styleSearch.trim().toLowerCase();
+  const inspections = workspaces
+    .flatMap(({ style, ws }) => ws.inspections.map((i) => toRow(style, i)))
+    .filter((r) => !q || r.articleId.toLowerCase().includes(q) || r.articlePoColor.toLowerCase().includes(q));
+  const withInspections = [...new Set(inspections.map((r) => r.articleId))];
+  const shownStyles = workspaces.map(({ style }) => style).filter((style) => withInspections.includes(style));
 
   const role = useAppSelector((s) => s.auth.userInformation.role);
   const colorwayItems = useAppSelector((s) => s.colorway.items);
@@ -99,8 +105,17 @@ export default function InspectionsPage({ articleId }: { articleId?: string }) {
     return [...new Set([...inBatch, ...(ofStyle.length ? ofStyle : ACTIVE_COLORWAYS)].filter(Boolean))];
   };
 
-  // Shown in table order, one after another.
-  const selected = inspections.filter((i) => picked.includes(i.id));
+  // Rows the grid's column filters leave visible (null = not reported yet).
+  const [visibleIds, setVisibleIds] = useState<string[] | null>(null);
+  const onVisibleChange = useCallback((rows: InspectionRow[]) => {
+    const ids = rows.map((r) => r.id);
+    setVisibleIds((prev) => (prev && prev.length === ids.length && prev.every((id, i) => id === ids[i]) ? prev : ids));
+  }, []);
+
+  // Shown in table order, one after another — only rows still visible in the table.
+  const selected = inspections.filter(
+    (i) => picked.includes(i.id) && (!visibleIds || visibleIds.includes(i.id))
+  );
 
   const patch = (row: InspectionRow, p: Partial<IInspection> | ((i: IInspection) => Partial<IInspection>)) =>
     updateWorkspace(row.articleId, (ws) => ({
@@ -112,7 +127,7 @@ export default function InspectionsPage({ articleId }: { articleId?: string }) {
   const cycleCheck = (ins: InspectionRow, check: InspectionCheck) =>
     patch(ins, (i) => {
       const checks = { ...i.checks, [check]: NEXT_RESULT[i.checks[check] ?? ""] };
-      const next = { ...i, checks, state: stateFromChecks(checks, INSPECTION_CHECKS.length) };
+      const next = { ...i, checks, state: stateFromChecks(checks) };
       return { checks, state: next.state, ...reconcile(next) };
     });
 
@@ -235,7 +250,30 @@ export default function InspectionsPage({ articleId }: { articleId?: string }) {
       {/* clip, not hidden: hidden would trap the sticky scroll arrows */}
       <section className="overflow-clip rounded-lg border border-light-dark bg-white">
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-light-dark px-4 py-3">
-          <h2 className="text-base font-semibold text-secondary">Inspections</h2>
+          <div className="flex flex-wrap items-center gap-3">
+            {!articleId && (
+              <label className="flex h-11 w-72 items-center gap-2 rounded-md border border-light-dark bg-white px-2">
+                <Search className="size-4 shrink-0 text-secondary-gary" />
+                <input
+                  value={styleSearch}
+                  onChange={(e) => setStyleSearch(e.target.value)}
+                  placeholder="Search style..."
+                  aria-label="Search inspections by style"
+                  className="w-full bg-transparent text-sm outline-none"
+                />
+                {styleSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setStyleSearch("")}
+                    aria-label="Clear style search"
+                    className="text-secondary-gary hover:text-secondary"
+                  >
+                    <X className="size-4" />
+                  </button>
+                )}
+              </label>
+            )}
+          </div>
           <div className="flex flex-wrap items-center gap-3">
             <Button
               variant="outline"
@@ -269,17 +307,18 @@ export default function InspectionsPage({ articleId }: { articleId?: string }) {
         <CommentGrid
           columns={columns}
           rows={inspections}
-          emptyMessage="No inspections yet"
-          groups={articleId ? undefined : withInspections.map((style) => ({ key: style, label: `Style ${style}` }))}
+          emptyMessage={q ? `No inspections for "${styleSearch.trim()}"` : "No inspections yet"}
+          groups={articleId ? undefined : shownStyles.map((style) => ({ key: style, label: `Style ${style}` }))}
           groupOf={(r) => r.articleId}
           onMove={move}
           onColumnMove={layout.move}
+          onVisibleChange={onVisibleChange}
           onEditComment={(row, column) => setCommenting({ id: row.id, key: column.key, header: column.header })}
           onResetComment={(row, column) => setComment(row, column.key, null)}
         />
       </section>
 
-      {selected.length === 0 && inspections.length > 0 && (
+      {selected.length === 0 && (visibleIds?.length ?? inspections.length) > 0 && (
         <p className="rounded-lg border border-dashed border-light-dark p-6 text-center text-sm text-secondary-gary">
           Tick an Article-PO-Color above to see its quality checkpoints.
         </p>

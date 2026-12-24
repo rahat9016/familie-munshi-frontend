@@ -8,7 +8,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/src/components/ui/dropdown-menu";
-import { Popover, PopoverContent, PopoverTrigger } from "@/src/components/ui/popover";
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/src/components/ui/popover";
 import { Check, ChevronDown, LucideIcon, Pencil, Search } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
@@ -98,6 +98,7 @@ export function PickTextCell({
   value,
   label,
   pickers,
+  suggestions,
   disabled,
   maxLength = 200,
   onCommit,
@@ -105,14 +106,38 @@ export function PickTextCell({
   value: string;
   label: string;
   pickers: PickerSpec[];
+  /**
+   * Listed under the cell while it is being edited, filtered by what is
+   * typed (e.g. the material's Colored Materials — review 24.12.26).
+   * Free typing still works; picking is optional.
+   */
+  suggestions?: { title: string; options: ColorOption[] };
   disabled: boolean;
   maxLength?: number;
   onCommit: (value: string) => void;
 }) {
+  const [editing, setEditing] = useState(false);
+  const [query, setQuery] = useState("");
+  const q = query.trim().toLowerCase();
+  const shown = (suggestions?.options ?? []).filter(
+    (o) => !q || o.label.toLowerCase().includes(q) || o.value.toLowerCase().includes(q)
+  );
+  const open = editing && !disabled && shown.length > 0;
+
   return (
-    <div className="flex items-start gap-0.5">
-      <div className="min-w-0 flex-1">
-        <InlineTextCell
+    <Popover open={open}>
+      <div className="flex items-start gap-0.5">
+        <PopoverAnchor asChild>
+          <div
+            className="min-w-0 flex-1"
+            onFocus={() => {
+              setEditing(true);
+              setQuery("");
+            }}
+            onBlur={() => setEditing(false)}
+            onInput={(e) => setQuery((e.target as HTMLTextAreaElement).value)}
+          >
+            <InlineTextCell
           multiline
           value={value}
           disabled={disabled}
@@ -122,15 +147,50 @@ export function PickTextCell({
           ariaLabel={label}
           onCommit={onCommit}
         />
+          </div>
+        </PopoverAnchor>
+        {!disabled && (
+          <div className="mt-1 flex shrink-0 flex-col gap-0.5">
+            {pickers.map((p) => (
+              <SearchPick key={p.title} spec={p} label={label} onPick={onCommit} />
+            ))}
+          </div>
+        )}
       </div>
-      {!disabled && (
-        <div className="mt-1 flex shrink-0 flex-col gap-0.5">
-          {pickers.map((p) => (
-            <SearchPick key={p.title} spec={p} label={label} onPick={onCommit} />
+      <PopoverContent
+        align="start"
+        className="w-64 bg-white p-1"
+        // The cell keeps the focus, so typing keeps filtering.
+        onOpenAutoFocus={(e) => e.preventDefault()}
+        onCloseAutoFocus={(e) => e.preventDefault()}
+      >
+        <p className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-secondary-gary">
+          {suggestions?.title}
+        </p>
+        <div role="listbox" aria-label={`${suggestions?.title} for ${label}`} className="max-h-56 overflow-y-auto">
+          {shown.map((o, i) => (
+            <button
+              key={`${i}-${o.value}`}
+              type="button"
+              role="option"
+              aria-selected={o.value === value}
+              // mousedown, so the cell's blur can't come first. Leave the cell
+              // (it saves what was typed), then store the pick on top of it.
+              onMouseDown={(e) => {
+                e.preventDefault();
+                (document.activeElement as HTMLElement | null)?.blur();
+                setEditing(false);
+                onCommit(o.value);
+              }}
+              className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-xs text-secondary hover:bg-primary/5"
+            >
+              <Check className={o.value === value ? "size-3.5 text-primary" : "size-3.5 opacity-0"} />
+              <span className="min-w-0 flex-1 truncate">{o.label}</span>
+            </button>
           ))}
         </div>
-      )}
-    </div>
+      </PopoverContent>
+    </Popover>
   );
 }
 

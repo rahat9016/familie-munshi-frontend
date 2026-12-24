@@ -27,7 +27,6 @@ const toMedia = async (file: File): Promise<IStyleMedia> => {
   return { id, kind: "image", src: await readImageFile(file, 1200), label: "" };
 };
 
-const ZOOM_SCALE = 2.5;
 const isFileDrag = (e: DragEvent) => e.dataTransfer.types.includes("Files");
 
 /**
@@ -41,8 +40,6 @@ export default function ImageSetCard({ set, colorways, locked, onChange, positio
   const [dragging, setDragging] = useState(false);
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [zoomed, setZoomed] = useState(false);
-  const [origin, setOrigin] = useState("50% 50%");
   const [large, setLarge] = useState(false);
   const [order, setOrder] = useState(String(position));
   const [shownPosition, setShownPosition] = useState(position);
@@ -79,20 +76,11 @@ export default function ImageSetCard({ set, colorways, locked, onChange, positio
   };
 
   const pick = (e: MouseEvent, id: string) => {
-    setZoomed(false);
     setPicked(e.metaKey || e.ctrlKey || e.shiftKey ? (ids.includes(id) && ids.length > 1 ? ids.filter((x) => x !== id) : [...ids.filter((x) => x !== id), id]) : [id]);
   };
 
   /** × — back to how the box looked before a picture was clicked. */
-  const back = () => {
-    setZoomed(false);
-    setPicked([]);
-  };
-
-  const originFrom = (e: MouseEvent<HTMLElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    return `${((e.clientX - rect.left) / rect.width) * 100}% ${((e.clientY - rect.top) / rect.height) * 100}%`;
-  };
+  const back = () => setPicked([]);
 
   const commitOrder = () => {
     const n = Math.round(Number(order));
@@ -103,7 +91,7 @@ export default function ImageSetCard({ set, colorways, locked, onChange, positio
   };
 
   const images = media.filter((m) => m.kind === "image");
-  const showBack = known.length > 0 || zoomed;
+  const showBack = known.length > 0;
 
   const refresh = () => {
     // Leave the box being typed in first, so it is saved before the reload.
@@ -156,24 +144,20 @@ export default function ImageSetCard({ set, colorways, locked, onChange, positio
       >
         <div className="relative flex h-[26rem] items-center justify-center overflow-hidden bg-white p-2">
           {active?.kind === "image" ? (
-            // Click to zoom in (follows the mouse), click again to zoom out.
+            // Click opens the big viewer (zoom, ‹ › to the other pictures, × back) — review 24.12.26.
             <div
               key={active.id}
               role="button"
               tabIndex={0}
-              aria-label={zoomed ? "Zoom out" : "Zoom in"}
-              onClick={(e) => {
-                setOrigin(originFrom(e));
-                setZoomed((z) => !z);
-              }}
+              aria-label="Open the picture big"
+              title="Click to view big"
+              onClick={() => setLarge(true)}
               onKeyDown={(e) => {
                 if (e.key !== "Enter" && e.key !== " ") return;
                 e.preventDefault();
-                setZoomed((z) => !z);
+                setLarge(true);
               }}
-              onMouseMove={(e) => zoomed && setOrigin(originFrom(e))}
-              style={{ transformOrigin: origin, transform: zoomed ? `scale(${ZOOM_SCALE})` : undefined }}
-              className={cn("size-full transition-transform duration-200", zoomed ? "cursor-zoom-out" : "cursor-zoom-in")}
+              className="size-full cursor-zoom-in"
             >
               <MediaView media={active} className="object-contain" />
             </div>
@@ -316,7 +300,7 @@ export default function ImageSetCard({ set, colorways, locked, onChange, positio
 
       <ImagePreviewModal
         open={large}
-        size="large"
+        size="wide"
         title={active?.label || "Picture"}
         alt={active?.label || "Style picture"}
         images={images.map((m) => ({ id: m.id, url: m.src }))}

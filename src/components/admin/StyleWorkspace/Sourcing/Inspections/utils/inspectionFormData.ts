@@ -79,8 +79,12 @@ export const toInspection = (d: InspectionFormType): IInspection => ({
 });
 
 /** Any failed check → FAILED; every check answered (Pass/Marginal) → PASSED. */
-export const stateFromChecks = (checks: IInspection["checks"], total: number): IInspection["state"] => {
-  const values = Object.values(checks).filter(Boolean);
+/** Green (Pass) checkpoints that make the inspection PASSED (review 24.12.26). */
+export const PASSED_MIN_CHECKS = 5;
+
+/** A failed checkpoint → FAILED; any 5 passed checkpoints → PASSED; otherwise PENDING. */
+export const stateFromChecks = (checks: IInspection["checks"]): IInspection["state"] => {
+  const values = Object.values(checks);
   if (values.includes("Fail")) return "FAILED";
-  return values.length === total ? "PASSED" : "PENDING";
+  return values.filter((v) => v === "Pass").length >= PASSED_MIN_CHECKS ? "PASSED" : "PENDING";
 };

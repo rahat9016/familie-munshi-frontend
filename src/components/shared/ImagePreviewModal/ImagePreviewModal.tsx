@@ -30,6 +30,8 @@ export default function ImagePreviewModal({
   onRemove,
 }: ImagePreviewModalProps) {
   const large = size === "large";
+  const roomy = size === "roomy";
+  const wide = size === "wide";
   const [index, setIndex] = useState(initialIndex);
   const [zoomed, setZoomed] = useState(false);
   const [origin, setOrigin] = useState("50% 50%");
@@ -75,7 +77,13 @@ export default function ImagePreviewModal({
       <DialogContent
         className={cn(
           "bg-white max-h-[95vh]",
-          large ? "sm:max-w-[min(94vw,1600px)]" : "sm:max-w-5xl"
+          large
+            ? "sm:max-w-[min(94vw,1600px)]"
+            : wide
+              ? "sm:max-w-[75vw]"
+              : roomy
+              ? "sm:max-w-[min(94vw,calc(64rem+5cm))]"
+              : "sm:max-w-5xl"
         )}
         onKeyDown={onKeyDown}
       >
@@ -126,7 +134,13 @@ export default function ImagePreviewModal({
         <div
           className={cn(
             "relative flex items-center justify-center overflow-hidden rounded-md bg-light",
-            large ? (hasCaptionRow ? "h-[66vh]" : "h-[78vh]") : hasCaptionRow ? "h-[52vh]" : "h-[60vh]"
+            large
+              ? hasCaptionRow ? "h-[66vh]" : "h-[78vh]"
+              : wide
+                ? hasCaptionRow ? "h-[calc(75vh-15.5rem)]" : "h-[calc(75vh-12.5rem)]"
+                : roomy
+                ? hasCaptionRow ? "h-[min(66vh,calc(52vh+3cm))]" : "h-[min(78vh,calc(60vh+3cm))]"
+                : hasCaptionRow ? "h-[52vh]" : "h-[60vh]"
           )}
         >
           {current ? (

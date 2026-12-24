@@ -1,22 +1,21 @@
-/** A style can be deleted this many years after it was created (client review 20.12.2026). */
-export const STYLE_DELETE_MIN_YEARS = 5;
+import { PromoteStatus } from "@/src/types/styleWorkspace";
 
-/** First day the style may be deleted. */
-export const deletableFrom = (createdAt: string) => {
-  const d = new Date(createdAt);
-  d.setFullYear(d.getFullYear() + STYLE_DELETE_MIN_YEARS);
-  return d;
-};
+/** Promote status a style must be in to be deleted (client review 24.12.2026). */
+export const STYLE_DELETE_STATUS: PromoteStatus = "Concept";
 
 /**
  * Why the style can't be deleted yet, or undefined when it can: it must be
- * at least STYLE_DELETE_MIN_YEARS old and no piece may be left in any
- * branch Box (Total Store Qty 0 on every SKU).
+ * back in Promote Status "Concept" (Demote it first) and no piece may be
+ * left in any branch Box (Total Store Qty 0 on every SKU).
  */
-export const deleteBlockedReason = (createdAt: string | undefined, storedPieces: number, now = new Date()) => {
+export const deleteBlockedReason = (
+  createdAt: string | undefined,
+  status: PromoteStatus,
+  storedPieces: number
+) => {
   if (!createdAt) return "Only styles created in Product Development can be deleted.";
-  if (now < deletableFrom(createdAt))
-    return `Can be deleted from ${deletableFrom(createdAt).toLocaleDateString()} — ${STYLE_DELETE_MIN_YEARS} years after it was created.`;
+  if (status !== STYLE_DELETE_STATUS)
+    return `Promote Status is "${status}" — demote the style to "${STYLE_DELETE_STATUS}" to delete it.`;
   if (storedPieces > 0)
     return `${storedPieces} piece(s) are still in branch boxes — Total Store Qty must be 0 on every SKU.`;
 };

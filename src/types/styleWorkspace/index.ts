@@ -414,7 +414,7 @@ export interface IInspection {
   passedColorways?: string[];
   /** Legacy on/off flag — read through `bulkAcceptOf`, write `bulkAccept`. */
   bulkAccepted?: boolean;
-  /** Set by a branch manager: "Accepted" (green) or "Conditional" (golden). */
+  /** "Accepted" (green), "Conditional" (golden, with a comment) or "Rejected" (red); "" = no colour. */
   bulkAccept?: BulkAccept;
   /** Details kept next to a golden Bulk Accept. */
   bulkComment?: ICellComment;
@@ -424,7 +424,7 @@ export interface IInspection {
   cellComments?: Record<string, ICellComment>;
 }
 
-export type BulkAccept = "" | "Accepted" | "Conditional";
+export type BulkAccept = "" | "Accepted" | "Conditional" | "Rejected";
 export type ReadyToShip = "" | "Green" | "Golden";
 
 export interface IInspectionImage {

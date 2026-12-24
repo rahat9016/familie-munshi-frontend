@@ -7,11 +7,13 @@ import DOMPurify from "dompurify";
 import { Lock, MessageSquareText, RotateCcw } from "lucide-react";
 import SectionCard from "../../shared/SectionCard";
 import StatusPill from "../../shared/StatusPill";
-import { bulkAcceptOf, hasFailedCheck, readyOf, readyToShipBlocker } from "./utils/inspectionRules";
+import { BULK_TONE, bulkAcceptOf, hasFailedCheck, readyOf, readyToShipBlocker } from "./utils/inspectionRules";
 
 /** Ready to Ship / Bulk Accept: blank, golden, green — light red (pink) while a checkpoint failed. */
 const BOX: Record<string, string> = {
   Red: "bg-rose-200 text-rose-800",
+  /** Bulk Accept picked red (not a failed checkpoint). */
+  Rot: "bg-rose-500 text-white",
   Green: "bg-emerald-500 text-white",
   Golden: "bg-amber-300 text-secondary",
   "": "bg-light text-secondary",
@@ -49,7 +51,7 @@ export default function QualityCheckpoints({
   const bulk = bulkAcceptOf(inspection);
   const ready = readyOf(inspection);
   const readyTone = failed ? "Red" : ready;
-  const bulkTone = failed ? "Red" : bulk === "Accepted" ? "Green" : bulk === "Conditional" ? "Golden" : "";
+  const bulkTone = failed ? "Red" : bulk === "Rejected" ? "Rot" : BULK_TONE[bulk];
   const readyLocked = failed || (!!readyBlocker && !ready);
   const comment = inspection.bulkComment;
   const hasComment = !!comment && (!!commentText(comment.html) || !!comment.color);
@@ -108,8 +110,8 @@ export default function QualityCheckpoints({
             failed
               ? "A checkpoint failed — Bulk Accept stays red until the failure is cleared."
               : canBulkAccept
-                ? "Click to change: green (all checkpoints passed) → golden → blank"
-                : "Click to change: golden → blank. Only a branch manager or super admin can make it green."
+                ? "Click to change: green (all checkpoints passed) → golden → red → no colour"
+                : "Click to change: golden → red → no colour. Only a branch manager or super admin can make it green."
           }
           className={cn(
             "inline-flex items-center justify-center gap-2 rounded-md py-2.5 text-base font-semibold sm:col-start-1",

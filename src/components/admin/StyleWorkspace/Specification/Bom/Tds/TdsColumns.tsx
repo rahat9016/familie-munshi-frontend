@@ -90,6 +90,15 @@ export const GetTdsColumns = ({
 
   // "Pick from Colorways" (Color Way library) and, via the pencil, the
   // row material's Colored Materials (review 21.12.2026).
+  /** Listed while a colour cell is edited: the row material's Colored Materials. */
+  const coloredSuggestions = (r: IBomPlacement) => ({
+    title: "Colored Materials",
+    options: (materialOf(r.materialCode)?.coloredMaterials ?? []).map((c) => ({
+      value: c.name,
+      label: [c.name, c.pantone].filter(Boolean).join(" · "),
+    })),
+  });
+
   const colorPickers = (r: IBomPlacement): PickerSpec[] => {
     const m = materialOf(r.materialCode);
     return [
@@ -250,6 +259,7 @@ export const GetTdsColumns = ({
               value={r.commonColor ?? ""}
               label="Common color"
               pickers={colorPickers(r)}
+              suggestions={coloredSuggestions(r)}
               disabled={locked}
               onCommit={(v) => {
                 // Shows in every product color of the row.
@@ -279,6 +289,7 @@ export const GetTdsColumns = ({
                 value={r.colors[cw] ?? ""}
                 label={`Color for ${cw}`}
                 pickers={colorPickers(r)}
+              suggestions={coloredSuggestions(r)}
                 disabled={locked}
                 onCommit={(v) => onPatch(r, { colors: { ...r.colors, [cw]: v } })}
               />

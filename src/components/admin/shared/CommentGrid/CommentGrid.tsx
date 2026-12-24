@@ -175,11 +175,15 @@ export default function CommentGrid<
 
   useEffect(() => onVisibleChange?.(visible), [visible, onVisibleChange]);
 
+  // While a column filter is set, groups left without rows are hidden.
+  const filtering = Object.values(filters).some((v) => v?.length);
   const sections = groups
-    ? groups.map((group) => ({
-        group,
-        rows: visible.filter((r) => groupOf?.(r) === group.key),
-      }))
+    ? groups
+        .map((group) => ({
+          group,
+          rows: visible.filter((r) => groupOf?.(r) === group.key),
+        }))
+        .filter((s) => !filtering || s.rows.length > 0)
     : [{ group: undefined, rows: visible }];
 
   const toggleSelect = (e: MouseEvent, id: string) => {
@@ -325,7 +329,7 @@ export default function CommentGrid<
             </tr>
           </thead>
           <tbody>
-            {(groups ? groups.length === 0 : visible.length === 0) && (
+            {(groups ? sections.length === 0 : visible.length === 0) && (
               <tr>
                 <td
                   colSpan={columns.length}

@@ -6,8 +6,12 @@ import { useColumnOrder } from "@/src/components/admin/shared/CommentGrid/useCol
 import { useSupplierList } from "@/src/components/admin/Suppliers/hooks/useSupplierList";
 import { BOM_SECTIONS, BomSection, IMaterialCost, IOperationCost } from "@/src/types/styleWorkspace";
 import { newLocalId } from "@/src/utils/createLocalStore";
-import { ArrowLeft, Lock, Plus } from "lucide-react";
+import { Button } from "@/src/components/ui/button";
+import { ArrowLeft, FileText, Lock, Plus, Printer } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { toast } from "react-toastify";
+import SubtabActions from "../../../shared/SubtabActions";
 import { CommentGridColumn } from "@/src/components/admin/shared/CommentGrid/CommentGrid";
 import { useWorkspace } from "../../../hooks/useWorkspaceStore";
 import SectionCard from "../../../shared/SectionCard";
@@ -18,7 +22,9 @@ import { GetOperationCostColumns } from "../TableColumns/OperationCostColumns";
 import { CostScenarioProps } from "../types";
 import { bomMaterials, costingBom, costTotals, factoryCurrency, materialLineTotal } from "../utils/costingUtils";
 import CostGrid from "./CostGrid";
+import CostScenarioPdfView from "./CostScenarioPdfView";
 import CostSummary from "./CostSummary";
+import { buildCostScenarioPdf } from "../utils/costScenarioPdf";
 
 const NO_COLORWAYS: string[] = [];
 // Without a BOM: the standard costing sections, plus any other that has lines.
@@ -74,6 +80,46 @@ export default function CostScenario({ articleId, quote, readOnly, onChange, onB
   const materialOf = (code?: string) =>
     code ? library.find((m) => m.code.toLowerCase() === code.trim().toLowerCase()) : undefined;
 
+  const currency = factoryCurrency(quote, suppliers);
+  const fileName = `Cost Scenario - ${quote.name} - ${articleId}.pdf`.replace(/[\\/:*?"<>|]/g, "-");
+  const [pdfUrl, setPdfUrl] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  // Free the PDF blob when it is replaced or the page closes.
+  useEffect(() => () => {
+    if (pdfUrl) URL.revokeObjectURL(pdfUrl);
+  }, [pdfUrl]);
+
+  const makePdf = async () => {
+    const pdf = await buildCostScenarioPdf({ articleId, quote: effective, sections, currency, bomName: bom?.name, firstColorway });
+    return URL.createObjectURL(pdf.output("blob"));
+  };
+  /** Print without leaving the page: the PDF in a hidden frame. */
+  const printUrl = (url: string) => {
+    const frame = document.createElement("iframe");
+    frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
+    frame.src = url;
+    frame.onload = () => {
+      frame.contentWindow?.focus();
+      frame.contentWindow?.print();
+      setTimeout(() => frame.remove(), 60_000);
+    };
+    document.body.appendChild(frame);
+  };
+  const run = async (print: boolean) => {
+    setBusy(true);
+    try {
+      const url = await makePdf();
+      if (print) {
+        printUrl(url);
+        setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      } else setPdfUrl(url);
+    } catch {
+      toast.error("Couldn't create the PDF");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const ops = useOrderedColumns(
     "cost-scenario-operations",
     GetOperationCostColumns({
@@ -106,8 +152,27 @@ export default function CostScenario({ articleId, quote, readOnly, onChange, onB
     router.push(`${window.location.pathname}?${next.toString()}`, { scroll: false });
   };
 
+  if (pdfUrl)
+    return (
+      <CostScenarioPdfView
+        url={pdfUrl}
+        title={quote.name}
+        fileName={fileName}
+        onPrint={() => printUrl(pdfUrl)}
+        onBack={() => setPdfUrl(undefined)}
+      />
+    );
+
   return (
     <div className="space-y-4">
+      <SubtabActions>
+        <Button type="button" variant="outline" disabled={busy} onClick={() => void run(false)} className="h-9 gap-1.5" title="Open the cost scenario as a PDF">
+          <FileText className="size-4" /> PDF
+        </Button>
+        <Button type="button" variant="outline" disabled={busy} onClick={() => void run(true)} className="h-9 gap-1.5" title="Print the cost scenario">
+          <Printer className="size-4" /> Print
+        </Button>
+      </SubtabActions>
       <div className="flex items-center gap-3">
         <button
           type="button"
@@ -133,7 +198,7 @@ export default function CostScenario({ articleId, quote, readOnly, onChange, onB
         totals={totals}
         readOnly={readOnly}
         factories={[...new Set(suppliers.map((s) => s.name).filter(Boolean))]}
-        currency={factoryCurrency(quote, suppliers)}
+        currency={currency}
         bomName={bom?.name}
         onOpenBom={openBom}
         onChange={onChange}

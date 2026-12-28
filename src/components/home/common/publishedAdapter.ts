@@ -50,7 +50,8 @@ export const toPublishedDetail = (s: IPublishedStyle, all: IPublishedStyle[]): P
     title: s.title,
     ...priceOf(s, s.colors[0]?.discount ?? 0),
     colourName: s.colors[0]?.label ?? "",
-    images: s.colors.flatMap((c) => c.media),
+    // No picture yet: the placeholder, so the product page still opens cleanly.
+    images: s.colors.flatMap((c) => c.media).length ? s.colors.flatMap((c) => c.media) : [FALLBACK_IMAGE],
     colors: s.colors.map((c) => ({
       id: c.code,
       label: c.label,
@@ -126,21 +127,21 @@ const asSlug = (text: string) => text.trim().toLowerCase().replace(/[^a-z0-9]+/g
 export const isBulkOrderPage = (categoryName = "") => asSlug(categoryName).startsWith("bulk-order");
 
 /**
- * Is this style sold on the catalog page the visitor opened? (client review 27.12.2026)
+ * Is this style sold on the catalog page the visitor opened?
  * - Bulk-order styles ("Catalogue Published" … ) are only on the Bulk-order page,
- *   and on its sub-category pages picked in "Custom-Teamwear (Sub Category)".
- * - Launched styles: the pages picked in Marketing Info. A parent category page
- *   shows them only when no category under it is picked. Without Product
- *   Presentation picks, the style's Classification decides.
+ *   and on its sub-category pages picked in "Custom-Teamwear (Sub Category)" (review 27.12.2026).
+ * - Launched styles: always on the pages of the Classification picked when the
+ *   article was created (parent category, category, sub category — client 28.12.2026),
+ *   plus the pages picked in Marketing Info. A Product Presentation parent page
+ *   shows them only when no category under that parent is picked.
  */
 export const isInCatalog = (s: IPublishedStyle, { category = "", categoryName = "", subCategoryId }: PublishedFilter) => {
   const pages = s.pageIds;
-  const classified = !pages?.presented;
   if (isBulkOrderPage(categoryName)) return !!s.bulkOrder && (!subCategoryId || !!pages?.subCategories.includes(subCategoryId));
   if (s.bulkOrder) return false;
-  if (subCategoryId) return !!pages?.subCategories.includes(subCategoryId) || (classified && s.classificationIds.includes(subCategoryId));
+  if (subCategoryId) return s.classificationIds.includes(subCategoryId) || !!pages?.subCategories.includes(subCategoryId);
+  if (s.classificationIds.includes(category)) return true;
   if (pages && (pages.categories.includes(category) || pages.parents.includes(category))) return true;
-  if (classified && s.classificationIds.includes(category)) return true;
   const key = asSlug(categoryName || category);
   if (key === "rent-a-dress") return s.rentADress.length > 0;
   if (key === "custom-teamwear") return s.customTeamwear.length > 0;

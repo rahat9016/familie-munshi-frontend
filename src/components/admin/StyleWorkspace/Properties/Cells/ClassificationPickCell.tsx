@@ -100,18 +100,14 @@ export default function ClassificationPickCell({
                   </button>
                 )}
                 {expanded &&
-                  (g.options.length ? (
-                    g.options.map((o) => (
-                      <label
-                        key={o.id}
-                        className={cn("flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-xs text-secondary hover:bg-light", !flat && "pl-7")}
-                      >
-                        <Checkbox checked={picked.has(o.id)} onCheckedChange={(on) => toggle(o.id, on === true)} />
-                        {o.name}
-                      </label>
-                    ))
-                  ) : (
-                    <p className={cn("px-2 py-1.5 text-xs text-secondary-gary/70", !flat && "pl-7")}>Nothing under it yet.</p>
+                  g.options.map((o) => (
+                    <label
+                      key={o.id}
+                      className={cn("flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-xs text-secondary hover:bg-light", !flat && "pl-7")}
+                    >
+                      <Checkbox checked={picked.has(o.id)} onCheckedChange={(on) => toggle(o.id, on === true)} />
+                      {o.name}
+                    </label>
                   ))}
               </div>
             );

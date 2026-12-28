@@ -80,12 +80,11 @@ export const pickPatch = (picks: StylePicks, row: PickRow, value: IClassificatio
   };
 };
 
-/** Pages of the website the style is shown on (by tree id). */
+/** Website pages the style is shown on besides its Classification (by tree id). */
 export const pageIdsOf = (picks: StylePicks | undefined) => {
   const ids = (row: PickRow) => (picks?.[row] ?? []).map((x) => x.id);
   const withCategory = new Set((picks?.presentationCategory ?? []).map((x) => x.parentId));
   return {
-    presented: ids("presentationParent").length > 0,
     parents: ids("presentationParent").filter((id) => !withCategory.has(id)),
     categories: [...ids("presentationCategory"), ...ids("teamwear"), ...ids("rent")],
     subCategories: [...ids("presentationSub"), ...ids("teamwearSub"), ...ids("rentSub")],

@@ -17,12 +17,15 @@ export function useStyleSizeSetup(articleId: string) {
     ranges[0];
 
   const sizes = useMemo(() => p.sizes ?? sizesOfRange(range), [p.sizes, range]);
+  /** Sizes were set for this style (picked, or by its size range / template), not only the fallback range. */
+  const defined = !!(p.sizes || p.sizeRangeId || template);
 
   return {
     templateName: p.sizeChartTemplate,
     template,
     range,
     sizes,
+    defined,
     branch: p.assignedBranch,
     supplier: p.supplier,
   };

@@ -213,10 +213,8 @@ export interface IPublishedStyle {
   bulkOrder?: boolean;
   /** From the style's Time Schedule; the bulk-order pages filter and sort by it. */
   collection?: WebsiteCollection;
-  /** Category-tree picks by id: which website pages show the style. */
+  /** Marketing Info picks by id: website pages that show the style besides its Classification. */
   pageIds?: {
-    /** Product Presentation rows are picked: they decide the pages, not the Classification. */
-    presented: boolean;
     /** Parent categories with no category picked under them. */
     parents: string[];
     categories: string[];

@@ -70,14 +70,15 @@ export default function StylePropertiesPage({ route }: { route: ArticleRoutePara
         articleId,
         p,
         category: p.category,
-        sizes: setup.sizes,
+        // No sizes defined: the website sells it without a size (client 28.12.2026).
+        sizes: setup.defined ? setup.sizes : [],
         marketing,
         colorName: (code) => Object.values(colorItems).find((c) => c.colorway === code)?.name || code,
         status: promoteStatus,
         collectionType,
       })
     );
-  }, [stage, promoteStatus, collectionType, articleId, p, setup.sizes, marketing, colorItems]);
+  }, [stage, promoteStatus, collectionType, articleId, p, setup.defined, setup.sizes, marketing, colorItems]);
 
   // From "Free For Production" on, customers' team orders of this style are locked.
   const inProduction = isInProduction(promoteStatus);

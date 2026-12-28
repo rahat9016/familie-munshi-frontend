@@ -33,15 +33,19 @@ export default function TeamwearBulkOrder({
     ? product.sizes.map((s) => s.label)
     : ["One size"];
   const stock = useStoreQtyOf(product.articleNumber ?? "");
-  /** Pieces left in the Branch Boxes; no limit for bulk orders. */
-  const left = (colorway: string | undefined, size: string) =>
+  /**
+   * Pieces left in the Branch Boxes; no limit for bulk orders.
+   * No `{ size }` shorthand here: the production minifier inlines this into
+   * the row loop and left a bare `size` behind ("size is not defined").
+   */
+  const left = (colorway: string | undefined, sizeLabel: string) =>
     product.bulkOrder
       ? Infinity
       : (stock[
           skuStockKey({
             articleId: product.articleNumber ?? "",
             colorway: colorway ?? "",
-            size,
+            size: sizeLabel,
           })
         ] ?? 0);
 

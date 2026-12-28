@@ -189,6 +189,7 @@ export interface IOperationCost {
   name: string;
   description: string;
   cost: number;
+  cellComments?: Record<string, ICellComment>;
 }
 
 export const BOM_SECTIONS = [
@@ -210,7 +211,16 @@ export interface IMaterialCost {
   id: string;
   section: BomSection;
   keyMaterial: string;
+  /** Legacy "Product" column — shown as Material Source when that is empty. */
   product: string;
+  /** BOM placement this line comes from; its BOM fields are filled from it. */
+  placementId?: string;
+  /** Added by hand on the Cost Scenario (not from the BOM). */
+  manual?: boolean;
+  /** Qty is the BOM's (read-only); false while the BOM line has none. */
+  qtyFromBom?: boolean;
+  materialSource?: string;
+  materialCode?: string;
   description: string;
   color: string;
   unitCost: number;
@@ -218,7 +228,12 @@ export interface IMaterialCost {
   qty: number;
   /** Percent, e.g. 3 = 3 %. */
   wastage: number;
+  cellComments?: Record<string, ICellComment>;
 }
+
+/** Quote state: Draft (orange) keeps the cost scenario editable, Approved (green) locks it. */
+export const QUOTE_STATES = ["DRAFT", "APPROVED", "REJECTED"] as const;
+export type QuoteState = (typeof QUOTE_STATES)[number];
 
 export interface ISupplierQuote {
   id: string;
@@ -230,7 +245,7 @@ export interface ISupplierQuote {
   quoteStatus: QuoteStatus;
   colors: string;
   mainClass: string;
-  state: DocState;
+  state: QuoteState;
   minQtyPerColor: number;
   minQtyPerOrder: number;
   transportMode: string;
@@ -243,12 +258,19 @@ export interface ISupplierQuote {
   countryOfOrigin: string;
   shippingPort: string;
   transitDays: number;
+  /** Days; shown on the Cost Scenario summary. */
+  fabricTransit?: number;
+  fabricProdDyeing?: number;
+  garmentProd?: number;
+  /** Legacy — the currency now comes from the factory (Supplier page). */
   purchaseCurrency: string;
   useOfferedPrice: boolean;
   priceComment: string;
   operations: IOperationCost[];
   materials: IMaterialCost[];
   createdAt: string;
+  /** Review comments on the quotes chart, per column key. */
+  cellComments?: Record<string, ICellComment>;
 }
 
 // ── Sourcing: Orders ───────────────────────────────────────────────────

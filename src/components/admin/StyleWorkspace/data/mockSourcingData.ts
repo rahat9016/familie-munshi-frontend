@@ -102,7 +102,7 @@ export const seedQuotes = (articleId: string): ISupplierQuote[] => [
   }),
   quote("sq-3", {
     name: "Texeurop (BD) Ltd - Final Order",
-    supplierRequest: "Production WS_S/S'27",
+    supplierRequest: "Production Techpack(TP)",
     quoteStatus: "Final Order",
     minQtyPerColor: 0,
     minQtyPerOrder: 0,
@@ -182,7 +182,7 @@ export const seedSupplierRequests = (): ISupplierRequest[] => [
     dataSheetIds: ["ds-img", "ds-bom-s", "ds-sc-1"],
   }),
   sr("sr-3", {
-    name: "Production WS_S/S'27",
+    name: "Production Techpack(TP)",
     srType: "Production",
     template: "Production W.S.",
     dataPackageTemplate: "Full Worksheet - Production Pantone",

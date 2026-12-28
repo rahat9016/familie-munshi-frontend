@@ -48,6 +48,7 @@ export default function BomsPage({ articleId }: { articleId: string }) {
     const next = new URLSearchParams(params.toString());
     next.delete("bom");
     next.delete("view");
+    if (!bom) next.delete("back");
     if (bom) next.set("bom", bom);
     if (bom && tab && tab !== "TDS") next.set("view", tab);
     router.replace(`${pathname}?${next.toString()}`, { scroll: false });
@@ -109,7 +110,12 @@ export default function BomsPage({ articleId }: { articleId: string }) {
         onTab={(t) => go(open.id, t)}
         backHref={`${pathname}?${params.toString()}`}
         onChange={(p) => patch(open.id, p)}
-        onBack={() => setOpenId(undefined)}
+        onBack={() => {
+          // Opened from a Cost Scenario: its Back returns there.
+          const back = params.get("back");
+          if (back?.startsWith("/")) router.push(back, { scroll: false });
+          else setOpenId(undefined);
+        }}
       />
     );
 

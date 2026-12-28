@@ -77,6 +77,8 @@ interface CommentGridProps<
   showCount?: boolean;
   /** Existing comments can be read but not added, edited or reset (e.g. an approved BOM). */
   readOnlyComments?: boolean;
+  /** Center every header label, whatever the column's body alignment. */
+  centerHeaders?: boolean;
 }
 
 const DRAG_HINT =
@@ -107,6 +109,7 @@ export default function CommentGrid<
   onVisibleChange,
   showCount = false,
   readOnlyComments = false,
+  centerHeaders = false,
 }: CommentGridProps<T>) {
   const [filters, setFilters] = useState<Record<string, string[]>>({});
   const [selected, setSelected] = useState<string[]>([]);
@@ -270,7 +273,7 @@ export default function CommentGrid<
                     "border-r border-white/30 px-3 py-3 text-xs font-semibold last:border-r-0",
                     i < frozen && "bg-[#5098D5]",
                     lastFrozen(i),
-                    alignClass(c.align),
+                    alignClass(centerHeaders ? "center" : c.align),
                     c.minWidth
                   )}
                 >

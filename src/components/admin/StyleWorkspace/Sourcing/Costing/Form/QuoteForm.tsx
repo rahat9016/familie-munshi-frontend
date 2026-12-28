@@ -1,23 +1,29 @@
 "use client";
 
 import ControlledInputField from "@/src/components/shared/FromController/ControlledInputField";
+import ControlledSearchableSelectField from "@/src/components/shared/FromController/ControlledSearchableSelectField";
 import ControlledSelectField from "@/src/components/shared/FromController/ControlledSelectField";
 import InputLabel from "@/src/components/shared/InputLabel";
 import SubmitButton from "@/src/components/shared/SubmitButton";
 import { Button } from "@/src/components/ui/button";
 import { QUOTE_STATUSES } from "@/src/types/styleWorkspace";
 import { useFormContext } from "react-hook-form";
-import { ACTIVE_COLORWAYS } from "../../../data/mockWorkspaceData";
 import ChipMultiField from "../../../shared/ChipMultiField";
 import { toOptions } from "../../../utils/workspaceUtils";
-import { SUPPLIER_OPTIONS } from "../../../Samples/utils/sampleFormData";
 import { QuoteFormType } from "../Schema";
 import { QuoteFormProps } from "../types";
-import { TRANSPORT_MODES } from "../utils/costingUtils";
 
 const L = "text-sm";
 
-export default function QuoteForm({ onSubmit, onCancel, srOptions, isPending = false }: QuoteFormProps) {
+export default function QuoteForm({
+  onSubmit,
+  onCancel,
+  srOptions,
+  supplierOptions,
+  transportOptions,
+  colorOptions,
+  isPending = false,
+}: QuoteFormProps) {
   const methods = useFormContext<QuoteFormType>();
   return (
     <form onSubmit={methods.handleSubmit(onSubmit)} className="grid gap-4 sm:grid-cols-2">
@@ -27,7 +33,14 @@ export default function QuoteForm({ onSubmit, onCancel, srOptions, isPending = f
       </div>
       <div>
         <InputLabel label="Supplier" required className={L} />
-        <ControlledSelectField name="supplier" options={SUPPLIER_OPTIONS} className="bg-light" />
+        <ControlledSearchableSelectField
+          name="supplier"
+          options={supplierOptions}
+          placeholder="Select supplier"
+          searchPlaceholder="Search supplier..."
+          emptyMessage="No supplier found."
+          className="bg-light"
+        />
       </div>
       <div>
         <InputLabel label="Quote Status" required className={L} />
@@ -39,7 +52,14 @@ export default function QuoteForm({ onSubmit, onCancel, srOptions, isPending = f
       </div>
       <div>
         <InputLabel label="Transport Mode" className={L} />
-        <ControlledSelectField name="transportMode" options={toOptions(TRANSPORT_MODES)} className="bg-light" />
+        <ControlledSearchableSelectField
+          name="transportMode"
+          options={transportOptions}
+          placeholder="Select transport mode"
+          searchPlaceholder="Search transport mode..."
+          emptyMessage="No transport mode found."
+          className="bg-light"
+        />
       </div>
       <div>
         <InputLabel label="Minimum Qty per Color" required className={L} />
@@ -55,7 +75,7 @@ export default function QuoteForm({ onSubmit, onCancel, srOptions, isPending = f
       </div>
       <div className="sm:col-span-2">
         <InputLabel label="Colors" className={L} />
-        <ChipMultiField name="colors" options={ACTIVE_COLORWAYS} />
+        <ChipMultiField name="colors" options={colorOptions} emptyText="The style has no active colorways." />
       </div>
       <div className="flex justify-end gap-3 sm:col-span-2">
         <Button type="button" variant="outline" onClick={onCancel} disabled={isPending}>

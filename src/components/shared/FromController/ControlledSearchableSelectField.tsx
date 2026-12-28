@@ -83,7 +83,7 @@ const ControlledSearchableSelectField: React.FC<
               </PopoverTrigger>
 
               <PopoverContent
-                className="p-0 w-(--radix-popover-trigger-width)"
+                className="w-(--radix-popover-trigger-width) bg-white p-0"
                 align="start"
               >
                 <Command>

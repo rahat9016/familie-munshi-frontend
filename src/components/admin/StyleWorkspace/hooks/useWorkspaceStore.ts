@@ -98,10 +98,23 @@ const seedFor = (articleId: string): IStyleWorkspace => {
   return ws;
 };
 
-const resolve = (state: WorkspaceState, articleId: string): IStyleWorkspace => ({
-  ...seedFor(articleId),
-  ...state.byArticle[articleId],
-});
+// Supplier request renamed in the Costing review (28.12.2026).
+const LEGACY_SR = "Production WS_S/S'27";
+const RENAMED_SR = "Production Techpack(TP)";
+const renameSr = (ws: IStyleWorkspace): IStyleWorkspace =>
+  ws.supplierRequests.some((r) => r.name === LEGACY_SR) || ws.quotes.some((q) => q.supplierRequest === LEGACY_SR)
+    ? {
+        ...ws,
+        supplierRequests: ws.supplierRequests.map((r) => (r.name === LEGACY_SR ? { ...r, name: RENAMED_SR } : r)),
+        quotes: ws.quotes.map((q) => (q.supplierRequest === LEGACY_SR ? { ...q, supplierRequest: RENAMED_SR } : q)),
+      }
+    : ws;
+
+const resolve = (state: WorkspaceState, articleId: string): IStyleWorkspace =>
+  renameSr({
+    ...seedFor(articleId),
+    ...state.byArticle[articleId],
+  });
 
 export function useWorkspace(articleId: string): IStyleWorkspace {
   const state = store.useStore();

@@ -1,227 +1,202 @@
 "use client";
 
-import InlineTextCell from "@/src/components/admin/SizeChart/shared/InlineTextCell";
-import { Checkbox } from "@/src/components/ui/checkbox";
+import { useMaterials } from "@/src/components/admin/Materials/hooks/useMaterials";
+import RearrangeMenu from "@/src/components/admin/Materials/MaterialGrid/RearrangeMenu";
+import { useColumnOrder } from "@/src/components/admin/shared/CommentGrid/useColumnOrder";
+import { useSupplierList } from "@/src/components/admin/Suppliers/hooks/useSupplierList";
 import { BOM_SECTIONS, BomSection, IMaterialCost, IOperationCost } from "@/src/types/styleWorkspace";
 import { newLocalId } from "@/src/utils/createLocalStore";
-import { ArrowLeft, ChevronDown, ChevronRight, Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
-import SectionCard, { InfoGrid } from "../../../shared/SectionCard";
-import { shortDate } from "../../../utils/workspaceUtils";
+import { ArrowLeft, Lock, Plus } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { CommentGridColumn } from "@/src/components/admin/shared/CommentGrid/CommentGrid";
+import { useWorkspace } from "../../../hooks/useWorkspaceStore";
+import SectionCard from "../../../shared/SectionCard";
+import { useActiveColorways } from "../../../Specification/Bom/hooks/useActiveColorways";
+import { moveIds, withComment } from "../../../Specification/Bom/utils/bomUtils";
+import { GetMaterialCostColumns } from "../TableColumns/MaterialCostColumns";
+import { GetOperationCostColumns } from "../TableColumns/OperationCostColumns";
 import { CostScenarioProps } from "../types";
-import { costTotals, materialLineTotal, pricePerUnit, qtyUsage } from "../utils/costingUtils";
+import { bomMaterials, costingBom, costTotals, factoryCurrency, materialLineTotal } from "../utils/costingUtils";
+import CostGrid from "./CostGrid";
+import CostSummary from "./CostSummary";
 
-const num = (v: string) => {
-  const n = Number(v.replace(",", "."));
-  return Number.isFinite(n) ? n : 0;
-};
+const NO_COLORWAYS: string[] = [];
+// Without a BOM: the standard costing sections, plus any other that has lines.
+const DEFAULT_SECTIONS: BomSection[] = ["Fabric", "Lining", "Interlining", "Trim", "Labelling", "Finishing", "Artwork", "Packing"];
 
-const TH = "border-b border-light-dark px-2 py-2 text-left text-xs font-semibold text-secondary whitespace-nowrap";
-const TD = "border-b border-light-dark/60 px-1 py-1 text-xs text-secondary";
+/** Saved column order; "actions" stays last. */
+function useOrderedColumns<T>(table: string, all: CommentGridColumn<T>[]) {
+  const movable = all.filter((c) => c.key !== "actions");
+  const layout = useColumnOrder(table, movable.map((c) => c.key));
+  const columns = [...layout.order, "actions"].flatMap((k) => all.filter((c) => c.key === k));
+  const labels = Object.fromEntries(movable.map((c) => [c.key, c.header || c.key]));
+  return { columns, labels, layout };
+}
 
-/** Cost Scenario: summary + editable operation and material costs (PDF p.21–22). */
-export default function CostScenario({ quote, onChange, onBack }: CostScenarioProps) {
-  const totals = costTotals(quote);
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+const ADD_BTN =
+  "inline-flex h-8 items-center gap-1 rounded-md border border-light-dark px-2 text-xs font-semibold text-secondary hover:border-primary hover:text-primary";
 
-  const setOp = (id: string, p: Partial<IOperationCost>) =>
-    onChange({ operations: quote.operations.map((o) => (o.id === id ? { ...o, ...p } : o)) });
-  const setMat = (id: string, p: Partial<IMaterialCost>) =>
-    onChange({ materials: quote.materials.map((m) => (m.id === id ? { ...m, ...p } : m)) });
+/** Cost Scenario: summary + operation and material costs (review 28.12.2026). */
+export default function CostScenario({ articleId, quote, readOnly, onChange, onBack }: CostScenarioProps) {
+  const router = useRouter();
+  const { boms } = useWorkspace(articleId);
+  const suppliers = useSupplierList();
+  const { materials: library } = useMaterials();
+  const bom = costingBom(boms);
+  const colorways = useActiveColorways(articleId, bom?.colorways ?? NO_COLORWAYS);
+  const firstColorway = colorways[0] ?? "";
 
+  const materials = bomMaterials(quote, bom, firstColorway);
+  const effective = { ...quote, materials };
+  const totals = costTotals(effective);
+
+  const setOp = (o: IOperationCost, p: Partial<IOperationCost>) =>
+    onChange({ operations: quote.operations.map((x) => (x.id === o.id ? { ...x, ...p } : x)) });
+  // BOM lines are saved the first time something of theirs changes.
+  const setMat = (m: IMaterialCost, p: Partial<IMaterialCost>) =>
+    onChange({
+      materials: quote.materials.some((x) => x.id === m.id)
+        ? quote.materials.map((x) => (x.id === m.id ? { ...x, ...m, ...p } : x))
+        : [...quote.materials, { ...m, ...p }],
+    });
   const addMaterial = (section: BomSection) =>
     onChange({
       materials: [
         ...quote.materials,
-        { id: newLocalId("m"), section, keyMaterial: "", product: "", description: "", color: "", unitCost: 0, exchangeRate: 1, qty: 1, wastage: 3 },
+        { id: newLocalId("m"), manual: true, section, keyMaterial: "", product: "", materialSource: "", description: "", color: "", unitCost: 0, exchangeRate: 1, qty: 1, wastage: 3 },
       ],
     });
 
-  // Standard costing sections, plus any other section that has lines.
-  const DEFAULT: BomSection[] = ["Fabric", "Lining", "Interlining", "Trim", "Labelling", "Finishing", "Artwork", "Packing"];
-  const sections = BOM_SECTIONS.filter((s) => DEFAULT.includes(s) || quote.materials.some((m) => m.section === s));
+  const sections = bom
+    ? bom.sections
+    : BOM_SECTIONS.filter((s) => DEFAULT_SECTIONS.includes(s) || materials.some((m) => m.section === s));
+
+  const materialOf = (code?: string) =>
+    code ? library.find((m) => m.code.toLowerCase() === code.trim().toLowerCase()) : undefined;
+
+  const ops = useOrderedColumns(
+    "cost-scenario-operations",
+    GetOperationCostColumns({
+      readOnly,
+      onPatch: setOp,
+      onRemove: (o) => onChange({ operations: quote.operations.filter((x) => x.id !== o.id) }),
+    })
+  );
+  const mats = useOrderedColumns(
+    "cost-scenario-materials",
+    GetMaterialCostColumns({
+      materialOf,
+      firstColorway,
+      readOnly,
+      onPatch: setMat,
+      onRemove: (m) => onChange({ materials: quote.materials.filter((x) => x.id !== m.id) }),
+    })
+  );
+
+  /** BOM → its TDS; the BOM page's back arrow returns here. */
+  const openBom = () => {
+    if (!bom) return;
+    const here = `${window.location.pathname}${window.location.search}`;
+    const next = new URLSearchParams(window.location.search);
+    next.delete("scenario");
+    next.set("tab", "BOM");
+    next.set("bom", bom.id);
+    next.delete("view");
+    next.set("back", here);
+    router.push(`${window.location.pathname}?${next.toString()}`, { scroll: false });
+  };
 
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-3">
-        <button type="button" onClick={onBack} aria-label="Back to supplier quotes" className="inline-flex size-9 items-center justify-center rounded-lg border border-light-dark bg-white text-secondary-gary hover:text-primary">
+        <button
+          type="button"
+          onClick={onBack}
+          aria-label="Back to supplier quotes"
+          className="inline-flex size-9 items-center justify-center rounded-lg border border-light-dark bg-white text-secondary-gary hover:text-primary"
+        >
           <ArrowLeft className="size-4" />
         </button>
-        <div>
+        <div className="flex-1">
           <p className="text-xs uppercase tracking-wide text-secondary-gary">Cost Scenario</p>
           <h2 className="text-lg font-semibold text-secondary">{quote.name}</h2>
         </div>
+        {readOnly && (
+          <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">
+            <Lock className="size-3.5" /> Approved — read-only. Set the quote back to Draft to edit.
+          </span>
+        )}
       </div>
 
-      <SectionCard title="Summary" bodyClassName="p-4">
-        <InfoGrid
-          rows={[
-            { label: "Quote Status", value: quote.quoteStatus },
-            { label: "Fabric Prod. Dyeing", value: "50" },
-            { label: "Operation Total", value: totals.operationTotal.toFixed(2) },
-            { label: "Colors", value: quote.colors },
-            { label: "Garment Prod.", value: "45" },
-            { label: "Material Total", value: totals.materialTotal.toFixed(2) },
-            { label: "Branch", value: <span className="text-primary">{quote.branch}</span> },
-            { label: "Country of Origin", value: quote.countryOfOrigin },
-            { label: "Calculated Purchase Price", value: totals.calculated.toFixed(2) },
-            { label: "Supplier", value: quote.supplier },
-            { label: "Shipping Port", value: quote.shippingPort },
-            { label: "Offered Price", value: quote.offeredPrice.toFixed(2) },
-            { label: "Factory", value: quote.factory },
-            { label: "Transit Times", value: String(quote.transitDays) },
-            {
-              label: "Use Offered Price",
-              value: (
-                <Checkbox
-                  checked={quote.useOfferedPrice}
-                  onCheckedChange={(c) => onChange({ useOfferedPrice: c === true })}
-                  aria-label="Use offered price"
-                />
-              ),
-            },
-            { label: "Minimum Qty per Color", value: String(quote.minQtyPerColor) },
-            { label: "Planned Handover Date", value: shortDate(quote.plannedHandoverDate) },
-            { label: "Purchase Price", value: <b className="text-secondary">{totals.purchasePrice.toFixed(2)}</b> },
-            { label: "Minimum Qty per Order", value: String(quote.minQtyPerOrder) },
-            { label: "Calc. Block Date Greige", value: shortDate(quote.calcBlockDateGreige) },
-            { label: "Operation Total %", value: totals.operationPct },
-            { label: "Fabric Transit", value: "0" },
-            { label: "Calc. Block Date Color", value: shortDate(quote.calcBlockDateColor) },
-            { label: "Material Total %", value: totals.materialPct },
-            { label: "Purchase Currency", value: quote.purchaseCurrency },
-            {
-              label: "Price Comment",
-              value: (
-                <InlineTextCell value={quote.priceComment} placeholder="Add comment" maxLength={200} onCommit={(priceComment) => onChange({ priceComment })} />
-              ),
-            },
-            { label: "BOM", value: <span className="text-primary">2061396 - Imported BOM</span> },
-          ]}
+      <CostSummary
+        quote={quote}
+        totals={totals}
+        readOnly={readOnly}
+        factories={[...new Set(suppliers.map((s) => s.name).filter(Boolean))]}
+        currency={factoryCurrency(quote, suppliers)}
+        bomName={bom?.name}
+        onOpenBom={openBom}
+        onChange={onChange}
+      />
+
+      <SectionCard
+        title={`Operation Costs · Total ${totals.operationTotal.toFixed(3)}`}
+        actions={
+          <div className="flex items-center gap-2">
+            <RearrangeMenu order={ops.layout.order} labels={ops.labels} onChange={ops.layout.setOrder} onReset={ops.layout.reset} />
+            {!readOnly && (
+              <button
+                type="button"
+                onClick={() => onChange({ operations: [...quote.operations, { id: newLocalId("op"), name: "", description: "", cost: 0 }] })}
+                className={ADD_BTN}
+              >
+                <Plus className="size-3.5" /> Add cost
+              </button>
+            )}
+          </div>
+        }
+      >
+        <CostGrid
+          columns={ops.columns}
+          rows={quote.operations}
+          emptyMessage="No operation costs yet"
+          readOnly={readOnly}
+          centerHeaders
+          rowLabel={(o) => o.name || "Operation cost"}
+          onMove={(ids, targetId, after) => onChange({ operations: moveIds(quote.operations, ids, targetId, after) })}
+          onColumnMove={ops.layout.move}
+          onComment={(o, key, c) => setOp(o, { cellComments: withComment(o.cellComments, key, c) })}
         />
       </SectionCard>
 
       <SectionCard
-        title="Operation Costs"
-        actions={
-          <button
-            type="button"
-            onClick={() => onChange({ operations: [...quote.operations, { id: newLocalId("op"), name: "", description: "", cost: 0 }] })}
-            className="inline-flex h-8 items-center gap-1 rounded-md border border-light-dark px-2 text-xs font-semibold text-secondary hover:border-primary hover:text-primary"
-          >
-            <Plus className="size-3.5" /> Add cost
-          </button>
-        }
+        title={`Material Costs · Total ${totals.materialTotal.toFixed(3)}`}
+        actions={<RearrangeMenu order={mats.layout.order} labels={mats.labels} onChange={mats.layout.setOrder} onReset={mats.layout.reset} />}
       >
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[40rem] border-collapse">
-            <thead className="bg-[#E3E8F2]">
-              <tr>
-                <th className={TH}>Miscellaneous</th>
-                <th className={TH}>Description</th>
-                <th className={`${TH} text-right`}>Miscellaneous Cost</th>
-                <th className={`${TH} text-right`}>Operation Total</th>
-                <th className={TH} />
-              </tr>
-            </thead>
-            <tbody>
-              <tr className="bg-light/70 font-semibold">
-                <td className={TD} colSpan={3}>Report</td>
-                <td className={`${TD} text-right font-bold`}>{totals.operationTotal.toFixed(3)}</td>
-                <td className={TD} />
-              </tr>
-              {quote.operations.map((o) => (
-                <tr key={o.id}>
-                  <td className={TD}><InlineTextCell value={o.name} placeholder="Cost name" onCommit={(name) => setOp(o.id, { name })} /></td>
-                  <td className={TD}><InlineTextCell value={o.description} placeholder="—" maxLength={120} onCommit={(description) => setOp(o.id, { description })} /></td>
-                  <td className={TD}><InlineTextCell numeric align="center" value={String(o.cost)} onCommit={(v) => setOp(o.id, { cost: num(v) })} /></td>
-                  <td className={`${TD} text-right font-semibold`}>{o.cost.toFixed(3)}</td>
-                  <td className={`${TD} w-8`}>
-                    <button type="button" aria-label="Remove cost" onClick={() => onChange({ operations: quote.operations.filter((x) => x.id !== o.id) })} className="text-secondary-gary hover:text-rose-500">
-                      <Trash2 className="size-3.5" />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </SectionCard>
-
-      <SectionCard title="Material Costs">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[70rem] border-collapse">
-            <thead className="bg-[#E3E8F2]">
-              <tr>
-                {["BOM Section", "Key Material Title", "Product", "Cost Material Description", "Color", "Unit Cost", "Exchange Rate", "Price per Unit", "Qty", "Wastage %", "Qty Usage", "Material Total", ""].map((h) => (
-                  <th key={h} className={TH}>{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              <tr className="bg-light/70">
-                <td className={`${TD} font-semibold`} colSpan={11}>Report</td>
-                <td className={`${TD} text-right font-bold`}>{totals.materialTotal.toFixed(3)}</td>
-                <td className={TD} />
-              </tr>
-              {sections.map((section) => {
-                const rows = quote.materials.filter((m) => m.section === section);
-                const open = !collapsed.has(section);
-                const subtotal = rows.reduce((s, m) => s + materialLineTotal(m), 0);
-                return [
-                  <tr key={section} className="bg-sky-50/60">
-                    <td className={TD} colSpan={11}>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setCollapsed((c) => {
-                            const n = new Set(c);
-                            if (n.has(section)) n.delete(section);
-                            else n.add(section);
-                            return n;
-                          })
-                        }
-                        className="flex items-center gap-1 font-semibold"
-                      >
-                        {open ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
-                        {section} ({rows.length})
-                      </button>
-                    </td>
-                    <td className={`${TD} text-right font-bold`}>{subtotal.toFixed(3)}</td>
-                    <td className={TD}>
-                      <button type="button" aria-label={`Add ${section} line`} onClick={() => addMaterial(section)} className="text-secondary-gary hover:text-primary">
-                        <Plus className="size-3.5" />
-                      </button>
-                    </td>
-                  </tr>,
-                  ...(open
-                    ? rows.map((m) => (
-                        <tr key={m.id}>
-                          <td className={`${TD} px-2 text-primary`}>{m.section}</td>
-                          <td className={TD}><InlineTextCell value={m.keyMaterial} onCommit={(keyMaterial) => setMat(m.id, { keyMaterial })} /></td>
-                          <td className={TD}><InlineTextCell value={m.product} className="text-primary" onCommit={(product) => setMat(m.id, { product })} /></td>
-                          <td className={TD}><InlineTextCell value={m.description} maxLength={160} onCommit={(description) => setMat(m.id, { description })} /></td>
-                          <td className={TD}><InlineTextCell value={m.color} onCommit={(color) => setMat(m.id, { color })} /></td>
-                          <td className={TD}><InlineTextCell numeric align="center" value={String(m.unitCost)} onCommit={(v) => setMat(m.id, { unitCost: num(v) })} /></td>
-                          <td className={TD}><InlineTextCell numeric align="center" value={String(m.exchangeRate)} onCommit={(v) => setMat(m.id, { exchangeRate: num(v) })} /></td>
-                          <td className={`${TD} text-right`}>{pricePerUnit(m)}</td>
-                          <td className={TD}><InlineTextCell numeric align="center" value={String(m.qty)} onCommit={(v) => setMat(m.id, { qty: num(v) })} /></td>
-                          <td className={TD}><InlineTextCell numeric align="center" value={String(m.wastage)} onCommit={(v) => setMat(m.id, { wastage: num(v) })} /></td>
-                          <td className={`${TD} text-right`}>{qtyUsage(m).toFixed(3)}</td>
-                          <td className={`${TD} text-right font-semibold`}>{materialLineTotal(m).toFixed(3)}</td>
-                          <td className={TD}>
-                            <button type="button" aria-label="Remove line" onClick={() => onChange({ materials: quote.materials.filter((x) => x.id !== m.id) })} className="text-secondary-gary hover:text-rose-500">
-                              <Trash2 className="size-3.5" />
-                            </button>
-                          </td>
-                        </tr>
-                      ))
-                    : []),
-                ];
-              })}
-            </tbody>
-          </table>
-        </div>
+        <CostGrid
+          columns={mats.columns}
+          rows={materials}
+          emptyMessage={bom ? `${bom.name} has no TDS sections.` : "No material costs yet"}
+          readOnly={readOnly}
+          centerHeaders
+          groups={sections.map((section) => {
+            const subtotal = materials.filter((m) => m.section === section).reduce((s, m) => s + materialLineTotal(m), 0);
+            return {
+              key: section,
+              label: `${section} · ${subtotal.toFixed(3)}`,
+              actions: readOnly ? undefined : (
+                <button type="button" aria-label={`Add ${section} line`} onClick={() => addMaterial(section)} className="text-secondary-gary hover:text-primary">
+                  <Plus className="size-3.5" />
+                </button>
+              ),
+            };
+          })}
+          groupOf={(m) => m.section}
+          rowLabel={(m) => m.keyMaterial || m.section}
+          onMove={(ids, targetId, after) => onChange({ materials: moveIds(materials, ids, targetId, after) })}
+          onColumnMove={mats.layout.move}
+          onComment={(m, key, c) => setMat(m, { cellComments: withComment(m.cellComments, key, c) })}
+        />
       </SectionCard>
     </div>
   );

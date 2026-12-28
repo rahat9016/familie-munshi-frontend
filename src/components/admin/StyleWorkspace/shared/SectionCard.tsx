@@ -46,7 +46,7 @@ export function InfoGrid({
       {rows.map((r) => (
         <div key={r.label} className="flex items-start gap-3 border-b border-light-dark/60 py-1.5">
           <dt className="w-44 shrink-0 font-semibold text-secondary">{r.label}</dt>
-          <dd className="min-w-0 text-secondary-gary">{r.value || "—"}</dd>
+          <dd className="min-w-0 flex-1 text-secondary-gary">{r.value || "—"}</dd>
         </div>
       ))}
     </dl>

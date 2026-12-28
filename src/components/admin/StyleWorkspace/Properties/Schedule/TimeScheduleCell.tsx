@@ -9,7 +9,7 @@ import { TimeScheduleCellProps } from "../types";
  * Time Schedule box. Clicking the schedule opens it (dates can be changed
  * for this style); Transfer only decides whether another schedule can be picked.
  */
-export default function TimeScheduleCell({ value, options, canPick, hint, changedCount, onPick, onOpen }: TimeScheduleCellProps) {
+export default function TimeScheduleCell({ value, approved, options, canPick, hint, changedCount, onPick, onOpen }: TimeScheduleCellProps) {
   const openButton = value && (
     <button
       type="button"
@@ -47,6 +47,7 @@ export default function TimeScheduleCell({ value, options, canPick, hint, change
       >
         {value || "–"}
         {changedCount > 0 && <span className="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 no-underline">changed</span>}
+        {approved && <span className="ml-1.5 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 no-underline">approved</span>}
       </button>
       {openButton}
     </div>

@@ -100,8 +100,9 @@ export default function PropertyGrid({ articleId, p, locked, change, status, set
           canPick={!transfer.disabled}
           hint={transfer.hint}
           changedCount={Object.keys(p.scheduleDates ?? {}).length}
+          approved={!!p.scheduleApproved}
           // Another schedule brings its own dates; this style's changes were for the old one.
-          onPick={(timeSchedule) => change({ timeSchedule, scheduleDates: {} })}
+          onPick={(timeSchedule) => change({ timeSchedule, scheduleDates: {}, scheduleApproved: false })}
           onOpen={() => (schedule ? setScheduleOpen(true) : undefined)}
         />
       ),
@@ -191,7 +192,9 @@ export default function PropertyGrid({ articleId, p, locked, change, status, set
           overrides={p.scheduleDates ?? {}}
           // Transfer is not needed for dates; only approval or Data Locked freeze them.
           readOnly={p.approved || p.dataLocked}
+          approved={!!p.scheduleApproved}
           onSave={(scheduleDates) => change({ scheduleDates })}
+          onApprove={(scheduleApproved, scheduleDates) => change({ scheduleApproved, ...(scheduleDates ? { scheduleDates } : {}) })}
           onClose={() => setScheduleOpen(false)}
         />
       )}

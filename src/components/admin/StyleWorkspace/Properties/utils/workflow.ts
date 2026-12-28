@@ -15,6 +15,23 @@ type Flags = Pick<IStyleProperties, "approved" | "transferring" | "cancelled" | 
 
 const rank = (status: PromoteStatus) => PROMOTE_STATUSES.indexOf(status);
 
+/**
+ * Where the website shows the style (client review 27.12.2026):
+ * - "bulk": "Catalogue Published" until "Free For Production", only in
+ *   Custom-Teamwear → "Bulk order for wholesale Business", where team orders
+ *   become Supplier POs;
+ * - "launched": "Product Launched", the normal shop;
+ * - null: not on the website.
+ */
+export const websiteStage = (status: PromoteStatus, active: boolean): "bulk" | "launched" | null => {
+  if (!active) return null;
+  if (status === "Product Launched") return "launched";
+  return rank(status) >= rank("Catalogue Published") && rank(status) < rank("Free For Production") ? "bulk" : null;
+};
+
+/** From "Free For Production" on, customers' team orders of the style can't be cancelled or reduced. */
+export const isInProduction = (status: PromoteStatus) => rank(status) >= rank("Free For Production");
+
 /** Why a button does nothing right now; undefined = it works. */
 export const blockedReason = (action: WorkflowAction, p: Flags, status: PromoteStatus): string | undefined => {
   if (p.approved) return action === "Approve" ? undefined : "The style is approved. Click Approve again to unlock it.";

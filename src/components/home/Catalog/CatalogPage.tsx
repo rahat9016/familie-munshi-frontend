@@ -1,9 +1,8 @@
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { makeProducts } from "../data/homeData";
-import CatalogProducts from "./CatalogProducts";
+import CatalogResults from "./CatalogResults";
 import CatalogSubCategories from "./CatalogSubCategories";
-import FilterBar from "./FilterBar";
 
 /** Static fallback for legacy slug links (`?c=clothing`, e.g. footer). */
 const SUBCATEGORIES = [
@@ -104,16 +103,12 @@ export default function CatalogPage({
 
         {/* Main */}
         <div className="min-w-0 flex-1">
-          <FilterBar />
-
-          <div className="mt-1">
-            <CatalogProducts
-              category={category}
-              categoryName={categoryName}
-              subCategoryId={subCategoryId}
-              products={makeProducts(`catalog-${subCategoryId ?? category}`, 12)}
-            />
-          </div>
+          <CatalogResults
+            category={category}
+            categoryName={categoryName}
+            subCategoryId={subCategoryId}
+            products={makeProducts(`catalog-${subCategoryId ?? category}`, 12)}
+          />
         </div>
       </div>
     </div>

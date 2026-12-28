@@ -95,15 +95,22 @@ export function useNavigationRoots() {
  * dedupes by key so every header part shares one request per root.
  */
 export function useClassificationTree(rootId?: string) {
+  const { tree, isLoading } = useClassificationTreeData(rootId);
+  const navLinks = useMemo(() => (tree ? mapTreeToNav(tree) : []), [tree]);
+
+  return { navLinks, isLoading };
+}
+
+/**
+ * Raw category tree of one root (same request and cache as the header), for
+ * screens that need the nodes themselves, e.g. the style's Marketing Info.
+ */
+export function useClassificationTreeData(rootId?: string) {
   const { data, isLoading } = useGet<IProductClassificationTreeNode>(
     `${TREE_ENDPOINT}/${rootId}`,
     [NAV_QUERY_KEY, "tree", rootId ?? ""],
     undefined,
     { enabled: !!rootId, staleTime: NAV_STALE_TIME }
   );
-
-  const tree = data?.data;
-  const navLinks = useMemo(() => (tree ? mapTreeToNav(tree) : []), [tree]);
-
-  return { navLinks, isLoading };
+  return { tree: data?.data, isLoading: !!rootId && isLoading };
 }

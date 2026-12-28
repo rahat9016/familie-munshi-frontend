@@ -263,10 +263,12 @@ export default function ProductDetailView({ product }: { product: ProductDetail 
 
           {product.teamwear && <TeamwearBulkOrder product={product} onAdd={addBulk} />}
 
-          {/* Delivery */}
-          <div className="mt-6">
-            <DeliveryInfo soldBy={product.soldBy} range={product.delivery.range} cost={product.delivery.cost} />
-          </div>
+          {/* Delivery — not for bulk orders: they ship with production (review 27.12.2026) */}
+          {!product.bulkOrder && (
+            <div className="mt-6">
+              <DeliveryInfo soldBy={product.soldBy} range={product.delivery.range} cost={product.delivery.cost} />
+            </div>
+          )}
 
           {/* Accordions */}
           <div className="mt-6">

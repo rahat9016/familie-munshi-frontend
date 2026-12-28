@@ -1,25 +1,34 @@
 "use client";
 
 import { productSections } from "@/src/components/home/data/homeData";
-import { getMegaMenu } from "@/src/components/layout/rootLayout/Header/megaMenuData";
 import { COMMENT_COLORS } from "@/src/components/shared/CellComment/commentColors";
 import { cn } from "@/src/lib/utils";
-import { IDetailAnswer, IStyleProperties } from "@/src/types/styleProperties";
+import type { IProductClassificationTreeNode as TreeNode } from "@/src/types/productClassification";
+import { IClassificationPick, IDetailAnswer, IStyleProperties, PickRow } from "@/src/types/styleProperties";
 import { textColorOn } from "@/src/utils/hexColor";
-import { ReactNode } from "react";
-import MultiSelectCell from "../shared/MultiSelectCell";
+import { ReactNode, useMemo } from "react";
+import ClassificationPickCell from "./Cells/ClassificationPickCell";
 import CommentBox from "./Cells/CommentBox";
 import HexColorField from "./Cells/HexColorField";
 import { TextCell } from "./Cells/InputCells";
 import LinkedStylesCell from "./Cells/LinkedStylesCell";
 import OptionCell, { YesNoCell } from "./Cells/OptionCell";
 import { IStyleMarketing } from "./hooks/useStyleMarketing";
+import { useStyleTree } from "./hooks/useStyleTree";
 import { PropertySectionProps } from "./types";
+import {
+  byPosition,
+  categoriesOf,
+  parentNamed,
+  pickPatch,
+  PickGroup,
+  RENT_PARENT,
+  resolvePicks,
+  TEAMWEAR_PARENT,
+} from "./utils/classificationPicks";
 import { pprOf, pprTone } from "./utils/money";
 
-const menuNames = (menu: string) => [...new Set(getMegaMenu(menu).columns.flatMap((c) => c.items.map((i) => i.label)))];
-const TEAMWEAR = menuNames("Custom-Teamwear");
-const RENT_A_DRESS = menuNames("Rent-a-Dress");
+const childrenOf = (node: TreeNode) => byPosition(node.children);
 /** Product rows of the website's front page. */
 const PROMOTIONAL_HEADERS = productSections.map((s) => s.title);
 
@@ -40,6 +49,9 @@ const Automatic = ({ lines, hint }: { lines: string[]; hint: string }) => (
 
 export default function MarketingInfo({ articleId, p, locked, change, marketing }: PropertySectionProps & { marketing: IStyleMarketing }) {
   const ppr = pprOf(p.fob, p.retailPrice);
+  // Live category tree of the style's group: current names and positions (review 27.12.2026).
+  const { tree, nodes, isLoading } = useStyleTree(p.classification[0]);
+  const picks = useMemo(() => resolvePicks(p, tree), [p, tree]);
 
   const text = (key: "handfeel" | "fabricStability", label: string) => (
     <Row id={key} label={label}>
@@ -51,11 +63,33 @@ export default function MarketingInfo({ articleId, p, locked, change, marketing 
       <LinkedStylesCell articleId={articleId} label={label} value={p[key]} locked={locked} onChange={(v) => change({ [key]: v })} />
     </Row>
   );
-  const several = (key: "customTeamwear" | "rentADress", label: string, options: string[]) => (
-    <Row id={key} label={label}>
-      {locked ? <p className="px-2 py-2 text-secondary">{p[key] || "–"}</p> : <MultiSelectCell label={label} value={p[key]} options={options} onChange={(v) => change({ [key]: v })} />}
+  const nameOf = (x: IClassificationPick) => nodes.get(x.id)?.name ?? x.name;
+  /** One group without header: every choice under `node`. */
+  const all = (node: TreeNode | undefined, options: (n: TreeNode) => TreeNode[]): PickGroup[] =>
+    node ? [{ id: node.id, title: node.name, options: options(node) }] : [];
+  /** One header per pick of the row above. */
+  const under = (row: PickRow, options: (n: TreeNode) => TreeNode[]): PickGroup[] =>
+    (picks[row] ?? []).flatMap((x) => {
+      const node = nodes.get(x.id);
+      return node ? [{ id: node.id, title: node.name, options: options(node) }] : [];
+    });
+  const pick = (row: PickRow, id: string, label: string, groups: PickGroup[], emptyHint: string, flat = false) => (
+    <Row id={id} label={label}>
+      <ClassificationPickCell
+        label={label}
+        groups={groups}
+        flat={flat}
+        value={picks[row] ?? []}
+        nameOf={nameOf}
+        locked={locked}
+        loading={isLoading}
+        emptyHint={emptyHint}
+        onChange={(value) => change((c: IStyleProperties) => pickPatch(resolvePicks(c, tree), row, value))}
+      />
     </Row>
   );
+  const teamwear = parentNamed(tree, TEAMWEAR_PARENT);
+  const rent = parentNamed(tree, RENT_PARENT);
   const detail = (id: string, patch: Partial<IDetailAnswer>) =>
     change((c: IStyleProperties) => ({ details: c.details.map((d) => (d.id === id ? { ...d, ...patch } : d)) }));
 
@@ -137,8 +171,13 @@ export default function MarketingInfo({ articleId, p, locked, change, marketing 
           {styles("variations", "Variations of this style")}
           {styles("betterTogether", "Better Together")}
           {styles("recommendations", "Recommendations")}
-          {several("customTeamwear", "Custom-Teamwear", TEAMWEAR)}
-          {several("rentADress", "Rent-a-Dress", RENT_A_DRESS)}
+          {pick("teamwear", "customTeamwear", "Custom-Teamwear", all(teamwear, categoriesOf), `No "${TEAMWEAR_PARENT}" in this group.`, true)}
+          {pick("teamwearSub", "teamwearSub", "Custom-Teamwear (Sub Category)", under("teamwear", childrenOf), "Pick a Custom-Teamwear category first.")}
+          {pick("rent", "rentADress", "Rent-a-Dress", all(rent, categoriesOf), `No "${RENT_PARENT}" in this group.`, true)}
+          {pick("rentSub", "rentSub", "Rent-a-Dress (Sub Category)", under("rent", childrenOf), "Pick a Rent-a-Dress category first.")}
+          {pick("presentationParent", "presentationParent", "Product Presentation (Parent Category)", all(tree, childrenOf), "No parent categories in this group.", true)}
+          {pick("presentationCategory", "presentationCategory", "Product Presentation (Category)", under("presentationParent", categoriesOf), "Pick a parent category first.")}
+          {pick("presentationSub", "presentationSub", "Product Presentation (Sub Category)", under("presentationCategory", childrenOf), "Pick a category first.")}
           <Row id="ppr" label="PPR">
             <span title="FOB ÷ Retail Price, both converted to US dollars" className="inline-block px-2 py-1.5">
               {ppr === null ? (

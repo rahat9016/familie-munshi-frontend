@@ -1,4 +1,4 @@
-import { IStyleProperties } from "@/src/types/styleProperties";
+import { IStyleProperties, PickRow } from "@/src/types/styleProperties";
 import { toJpeg } from "../../utils/pdfImage";
 import { createPdf, decorate, NAVY, ORANGE } from "../../utils/pdfUtils";
 import { IStyleMarketing } from "../hooks/useStyleMarketing";
@@ -13,6 +13,8 @@ interface PropertiesPdfInput {
   marketing: IStyleMarketing;
   ppr: string;
 }
+
+const pickNames = (p: IStyleProperties, row: PickRow) => (p.picks?.[row] ?? []).map((x) => x.name).join(", ");
 
 /** Pictures, then the product info, then the marketing info. */
 export const buildPropertiesPdf = async ({ articleId, p, left, right, marketing, ppr }: PropertiesPdfInput) => {
@@ -95,7 +97,12 @@ export const buildPropertiesPdf = async ({ articleId, p, left, right, marketing,
       ["Better Together", p.betterTogether.join(", ")],
       ["Recommendations", p.recommendations.join(", ")],
       ["Custom-Teamwear", p.customTeamwear],
+      ["Custom-Teamwear (Sub Category)", pickNames(p, "teamwearSub")],
       ["Rent-a-Dress", p.rentADress],
+      ["Rent-a-Dress (Sub Category)", pickNames(p, "rentSub")],
+      ["Product Presentation (Parent Category)", pickNames(p, "presentationParent")],
+      ["Product Presentation (Category)", pickNames(p, "presentationCategory")],
+      ["Product Presentation (Sub Category)", pickNames(p, "presentationSub")],
       ["PPR", ppr],
       ["Golden-Draw", p.goldenDraw ? "Yes" : "No"],
       ["Promotional Header", p.promotionalHeader],

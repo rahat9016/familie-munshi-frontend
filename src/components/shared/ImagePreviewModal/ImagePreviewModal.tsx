@@ -32,6 +32,7 @@ export default function ImagePreviewModal({
   const large = size === "large";
   const roomy = size === "roomy";
   const wide = size === "wide";
+  const fit = size === "fit";
   const [index, setIndex] = useState(initialIndex);
   const [zoomed, setZoomed] = useState(false);
   const [origin, setOrigin] = useState("50% 50%");
@@ -79,6 +80,8 @@ export default function ImagePreviewModal({
           "bg-white max-h-[95vh]",
           large
             ? "sm:max-w-[min(94vw,1600px)]"
+            : fit
+              ? "w-auto min-w-[min(28rem,calc(100%-2rem))] max-h-[95vh] sm:max-w-[95vw]"
             : wide
               ? "sm:max-w-[75vw]"
               : roomy
@@ -91,7 +94,8 @@ export default function ImagePreviewModal({
           <DialogTitle className="text-secondary text-lg font-semibold">
             {title}
           </DialogTitle>
-          <DialogDescription className="text-xs text-secondary-gary">
+          {/* "fit": no hint line, the picture gets the room (client review 27.12.2026). */}
+          <DialogDescription className={cn("text-xs text-secondary-gary", fit && "sr-only")}>
             Click the image to zoom
             {count > 1 && " · use ← → to switch images"}
           </DialogDescription>
@@ -136,6 +140,15 @@ export default function ImagePreviewModal({
             "relative flex items-center justify-center overflow-hidden rounded-md bg-light",
             large
               ? hasCaptionRow ? "h-[66vh]" : "h-[78vh]"
+              : fit
+                ? cn(
+                    // "wide" + 3 cm above and below; the frame is as wide as the picture.
+                    "mx-auto w-fit max-w-[calc(95vw-3rem)]",
+                    // The rest of the popup (title, strip, padding, border) keeps clear of 95vh: no scrollbar.
+                    hasCaptionRow
+                      ? "h-[min(calc(75vh-14.25rem+6cm),calc(95vh-14.5rem))]"
+                      : "h-[min(calc(75vh-11rem+6cm),calc(95vh-11.25rem))]"
+                  )
               : wide
                 ? hasCaptionRow ? "h-[calc(75vh-15.5rem)]" : "h-[calc(75vh-12.5rem)]"
                 : roomy
@@ -160,7 +173,8 @@ export default function ImagePreviewModal({
                 transform: zoomed ? `scale(${ZOOM_SCALE})` : undefined,
               }}
               className={cn(
-                "size-full select-none object-contain transition-transform duration-200",
+                "select-none object-contain transition-transform duration-200",
+                fit ? "h-full w-auto max-w-full" : "size-full",
                 zoomed ? "cursor-zoom-out" : "cursor-zoom-in"
               )}
             />
@@ -197,7 +211,8 @@ export default function ImagePreviewModal({
         </div>
 
         {count > 1 && (
-          <div className="flex gap-2 overflow-x-auto pb-1">
+          // In "fit" the strip must not widen the popup past the picture.
+          <div className={cn("flex gap-2 overflow-x-auto pb-1", fit && "w-0 min-w-full")}>
             {images.map((image, i) => (
               <button
                 key={image.id}

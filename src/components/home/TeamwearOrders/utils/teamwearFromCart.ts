@@ -6,14 +6,18 @@ import { ITeamwearOrderLine } from "@/src/types/teamwearOrder";
 /** sessionStorage key: number of the team order just placed, for the success page. */
 export const LAST_TEAMWEAR_ORDER_KEY = "teamwear.lastOrder";
 
-/** Cart items of Custom-Teamwear styles → order lines (style, colorway, size, qty). */
+/**
+ * Cart items of styles in "Bulk order for wholesale Business" → order lines
+ * (style, colorway, size, qty); they become Supplier POs. Team orders of
+ * launched styles are normal shop orders (client review 27.12.2026).
+ */
 export const teamwearLines = (
   items: ICartItem[],
   styles: IPublishedStyle[],
   colorways: Record<string, IColorway>
 ): ITeamwearOrderLine[] =>
   items.flatMap((item) => {
-    const style = styles.find((s) => s.slug === item.productId && s.customTeamwear.length > 0);
+    const style = styles.find((s) => s.slug === item.productId && s.bulkOrder);
     if (!style) return [];
     const label = item.selectedAttributes?.Color ?? "";
     const published = style.colors.find((c) => c.label === label);

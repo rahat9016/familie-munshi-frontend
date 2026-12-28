@@ -29,7 +29,7 @@ export default function ImageSheetsPage({ articleId }: { articleId: string }) {
   if (open) return <ImageSheetViewer sheet={open} onChange={(images) => patch(open.id, { images })} onBack={() => setOpenId(undefined)} />;
 
   const create = () => {
-    if (!labeledImages(p.imageSets).length) toast.info("No picture has a label yet. Give one with the Label button in Style → Properties.");
+    if (!labeledImages(p.imageSets).length) toast.info("No picture has a label yet. Give one with the Label button in Design → Properties.");
     const sheet: IImageDataSheet = {
       id: newLocalId("img"),
       name: `Image Data Sheet ${imageSheets.length + 1}`,

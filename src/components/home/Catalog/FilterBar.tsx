@@ -1,5 +1,6 @@
 "use client";
 
+import { WEBSITE_COLLECTIONS } from "@/src/types/styleProperties";
 import FilterDropdown from "./FilterDropdown";
 
 const FILTERS: { label: string; options: string[] }[] = [
@@ -13,13 +14,21 @@ const FILTERS: { label: string; options: string[] }[] = [
   { label: "Fit", options: ["Regular", "Slim", "Relaxed", "Oversized"] },
 ];
 
+interface FilterBarProps {
+  /** Bulk-order pages: the "Collection" filter after "Fit" (client review 27.12.2026). */
+  collection?: { selected: string[]; onChange: (selected: string[]) => void };
+}
+
 /** Horizontal wrap of filter pills + "Show all filters". */
-export default function FilterBar() {
+export default function FilterBar({ collection }: FilterBarProps) {
   return (
     <div className="flex flex-wrap items-center gap-2.5">
       {FILTERS.map((f) => (
         <FilterDropdown key={f.label} label={f.label} options={f.options} />
       ))}
+      {collection && (
+        <FilterDropdown label="Collection" options={WEBSITE_COLLECTIONS} selected={collection.selected} onChange={collection.onChange} />
+      )}
     </div>
   );
 }

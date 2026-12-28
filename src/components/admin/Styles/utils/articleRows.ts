@@ -80,6 +80,7 @@ export const toCopiedProperties = (source: IStyleProperties, d: NewFromStyleForm
       details: source.details,
       customTeamwear: source.customTeamwear,
       rentADress: source.rentADress,
+      picks: source.picks,
     }),
     imageSets: images
       ? source.imageSets.map((s) => ({ ...s, discount: "", colorway: colorways && d.colorways.includes(s.colorway) ? s.colorway : "" }))

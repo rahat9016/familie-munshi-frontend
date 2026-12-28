@@ -3,10 +3,23 @@
 import { usePublishedStyles } from "@/src/hooks/usePublishedStyles";
 import { HomeProduct } from "../common/homeTypes";
 import ProductGrid from "../common/ProductGrid";
-import { isInCatalog, PublishedFilter, toPublishedTile } from "../common/publishedAdapter";
+import { byCollection, isBulkOrderPage, isInCatalog, PublishedFilter, toPublishedTile } from "../common/publishedAdapter";
 
-/** Product grid of a category: launched styles of that category first. */
-export default function CatalogProducts({ products, ...filter }: PublishedFilter & { products: HomeProduct[] }) {
+interface CatalogProductsProps extends PublishedFilter {
+  products: HomeProduct[];
+  /** Bulk-order pages: picked "Collection" filter values. */
+  collections?: string[];
+}
+
+/**
+ * Product grid of a category: its styles first, then the demo products.
+ * Bulk-order pages sort by collection and, while a Collection filter is
+ * picked, show only those styles.
+ */
+export default function CatalogProducts({ products, collections = [], ...filter }: CatalogProductsProps) {
   const { styles } = usePublishedStyles();
-  return <ProductGrid products={[...styles.filter((s) => isInCatalog(s, filter)).map(toPublishedTile), ...products]} cols={3} />;
+  const bulk = isBulkOrderPage(filter.categoryName);
+  const shown = styles.filter((s) => isInCatalog(s, filter));
+  const tiles = (bulk ? byCollection(shown, collections) : shown).map(toPublishedTile);
+  return <ProductGrid products={bulk && collections.length ? tiles : [...tiles, ...products]} cols={3} />;
 }

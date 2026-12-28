@@ -53,6 +53,29 @@ export interface IStyleImageSet {
 
 // ── Place in the shop's category tree ──────────────────────────────────
 
+/**
+ * A pick in the live category tree (Product Classification), kept by id so a
+ * renamed category shows its new name; `name` is only the fallback.
+ */
+export interface IClassificationPick {
+  id: string;
+  name: string;
+  /** The pick one level up it hangs under ("" for the top level). */
+  parentId: string;
+}
+
+/** Marketing Info rows picked from the category tree (client review 27.12.2026). */
+export const PICK_ROWS = [
+  "teamwear",
+  "teamwearSub",
+  "rent",
+  "rentSub",
+  "presentationParent",
+  "presentationCategory",
+  "presentationSub",
+] as const;
+export type PickRow = (typeof PICK_ROWS)[number];
+
 /** Group → Parent Category → Segment → Category → Sub Category. */
 export interface IClassificationStep {
   id: string;
@@ -80,6 +103,8 @@ export interface IStyleProperties {
    * Development Playbook schedule (which itself never changes from here).
    */
   scheduleDates: Partial<MilestoneDates>;
+  /** Time Schedule "Approve" (green): its dates can't be changed until it is clicked again. */
+  scheduleApproved?: boolean;
   category: string;
   department: string;
   fit: string;
@@ -115,8 +140,12 @@ export interface IStyleProperties {
   variations: string[];
   betterTogether: string[];
   recommendations: string[];
+  /** Names of the Custom-Teamwear categories (kept in step with `picks.teamwear`). */
   customTeamwear: string;
+  /** Names of the Rent-a-Dress categories (kept in step with `picks.rent`). */
   rentADress: string;
+  /** Category-tree picks of the Marketing Info rows; missing on older styles. */
+  picks?: Partial<Record<PickRow, IClassificationPick[]>>;
   goldenDraw: boolean;
   promotionalHeader: string;
   designedIn: string;
@@ -156,6 +185,10 @@ export interface ICareInLanguage {
   text: string;
 }
 
+/** Website "Collection" filter, in its default order. */
+export const WEBSITE_COLLECTIONS = ["NOOS", "Monthly/Main Collection", "Special Collection"] as const;
+export type WebsiteCollection = (typeof WEBSITE_COLLECTIONS)[number];
+
 export interface IPublishedStyle {
   number: string;
   slug: string;
@@ -173,6 +206,22 @@ export interface IPublishedStyle {
   customTeamwear: string[];
   rentADress: string[];
   classificationIds: string[];
+  /**
+   * "Catalogue Published" up to "Free For Production": shown only in "Bulk
+   * order for wholesale Business", where team orders become Supplier POs.
+   */
+  bulkOrder?: boolean;
+  /** From the style's Time Schedule; the bulk-order pages filter and sort by it. */
+  collection?: WebsiteCollection;
+  /** Category-tree picks by id: which website pages show the style. */
+  pageIds?: {
+    /** Product Presentation rows are picked: they decide the pages, not the Classification. */
+    presented: boolean;
+    /** Parent categories with no category picked under them. */
+    parents: string[];
+    categories: string[];
+    subCategories: string[];
+  };
   material: { label: string; value: string }[];
   details: IDetailAnswer[];
   careLabelPrint: { label: string; value: string }[];

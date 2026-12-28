@@ -1,4 +1,4 @@
-export type PreviewSize = "default" | "roomy" | "wide" | "large";
+export type PreviewSize = "default" | "roomy" | "wide" | "large" | "fit";
 
 export interface PreviewImage {
   id: string;
@@ -18,7 +18,8 @@ export interface ImagePreviewModalProps {
   /**
    * "large" fills most of the screen (document images); "roomy" is the
    * default popup 5 cm wider and 3 cm taller (POM pictures); "wide" takes
-   * about 3/4 of the screen (style pictures).
+   * about 3/4 of the screen; "fit" is "wide" 6 cm taller with the popup as
+   * narrow as the picture, so no empty sides (style pictures on Properties).
    */
   size?: PreviewSize;
   onClose: () => void;

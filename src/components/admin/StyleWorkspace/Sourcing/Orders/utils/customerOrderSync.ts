@@ -18,7 +18,8 @@ const linesOf = (order: ITeamwearOrder, articleId: string) => {
  * Website Custom-Teamwear order → one Supplier PO per style (Sourcing → Orders).
  * First call creates the PO (customer details, target date, quantities per
  * colorway & size); later calls follow the customer's changes: quantities go
- * up or down with the order, a cancelled order turns the PO red. Removing a
+ * up or down with the order, a cancelled order turns the PO red, and the
+ * recipient address / warehouse location follow. Removing a
  * cancelled PO is left to the team.
  * `articleIds` must include styles that dropped out of the order since last time.
  * Loads the style data first, so it also works from the website pages.
@@ -34,7 +35,16 @@ export const syncTeamwearOrder = async (order: ITeamwearOrder, articleIds: strin
       if (existing) {
         return {
           pos: ws.pos.map((p) =>
-            p.id === existing.id ? { ...p, ...linesPatch(lines), cancelled: order.status === "CANCELLED" } : p
+            p.id === existing.id
+              ? {
+                  ...p,
+                  ...linesPatch(lines),
+                  cancelled: order.status === "CANCELLED",
+                  // The customer may still change where it goes, also once it is in production.
+                  recipientAddress: customer.recipientAddress,
+                  warehouseLocation: customer.warehouseLocation,
+                }
+              : p
           ),
         };
       }

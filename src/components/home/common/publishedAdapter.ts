@@ -1,5 +1,5 @@
 import { IProduct } from "@/src/types/ecommerce/product";
-import { IPublishedColor, IPublishedStyle } from "@/src/types/styleProperties";
+import { IPublishedColor, IPublishedStyle, WEBSITE_COLLECTIONS } from "@/src/types/styleProperties";
 import { VIDEO_PREFIX } from "@/src/utils/publishedStyles";
 import { ProductDetail } from "../ProductDetails/detail/detailTypes";
 import { HomeProduct } from "./homeTypes";
@@ -72,7 +72,8 @@ export const toPublishedDetail = (s: IPublishedStyle, all: IPublishedStyle[]): P
     articleNumber: s.number,
     sustainable: s.sustainable,
     virtualTrial: s.virtualTrial,
-    teamwear: s.customTeamwear.length > 0,
+    teamwear: !!s.bulkOrder || s.customTeamwear.length > 0,
+    bulkOrder: !!s.bulkOrder,
     related: {
       variations: linked(s.variations),
       betterTogether: linked(s.betterTogether),
@@ -118,13 +119,43 @@ export interface PublishedFilter {
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 const asSlug = (text: string) => text.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-");
 
-/** Is this launched style sold on the catalog page the visitor opened? */
+/**
+ * Custom-Teamwear → "Bulk order for wholesale Business" (and its sub-category
+ * pages, whose links keep the category name).
+ */
+export const isBulkOrderPage = (categoryName = "") => asSlug(categoryName).startsWith("bulk-order");
+
+/**
+ * Is this style sold on the catalog page the visitor opened? (client review 27.12.2026)
+ * - Bulk-order styles ("Catalogue Published" … ) are only on the Bulk-order page,
+ *   and on its sub-category pages picked in "Custom-Teamwear (Sub Category)".
+ * - Launched styles: the pages picked in Marketing Info. A parent category page
+ *   shows them only when no category under it is picked. Without Product
+ *   Presentation picks, the style's Classification decides.
+ */
 export const isInCatalog = (s: IPublishedStyle, { category = "", categoryName = "", subCategoryId }: PublishedFilter) => {
-  if (subCategoryId) return s.classificationIds.includes(subCategoryId);
-  if (s.classificationIds.includes(category)) return true;
+  const pages = s.pageIds;
+  const classified = !pages?.presented;
+  if (isBulkOrderPage(categoryName)) return !!s.bulkOrder && (!subCategoryId || !!pages?.subCategories.includes(subCategoryId));
+  if (s.bulkOrder) return false;
+  if (subCategoryId) return !!pages?.subCategories.includes(subCategoryId) || (classified && s.classificationIds.includes(subCategoryId));
+  if (pages && (pages.categories.includes(category) || pages.parents.includes(category))) return true;
+  if (classified && s.classificationIds.includes(category)) return true;
   const key = asSlug(categoryName || category);
   if (key === "rent-a-dress") return s.rentADress.length > 0;
   if (key === "custom-teamwear") return s.customTeamwear.length > 0;
   if (key === "golden-draw") return s.goldenDraw;
   return [...s.rentADress, ...s.customTeamwear].some((name) => same(name, categoryName || category));
 };
+
+const COLLECTION_ORDER: readonly string[] = WEBSITE_COLLECTIONS;
+const collectionRank = (s: IPublishedStyle) => {
+  const i = s.collection ? COLLECTION_ORDER.indexOf(s.collection) : -1;
+  return i < 0 ? COLLECTION_ORDER.length : i;
+};
+
+/** Bulk-order pages: NOOS, then Monthly/Main, then Special Collection; only the picked ones when filtered. */
+export const byCollection = (styles: IPublishedStyle[], picked: string[]) =>
+  styles
+    .filter((s) => !picked.length || (!!s.collection && picked.includes(s.collection)))
+    .sort((a, b) => collectionRank(a) - collectionRank(b));

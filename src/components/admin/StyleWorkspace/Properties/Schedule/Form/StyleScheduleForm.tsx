@@ -12,7 +12,8 @@ import { useMilestoneColumnWidths } from "@/src/components/admin/DevelopmentPlay
 import { durationLabel, totalDuration } from "@/src/components/admin/DevelopmentPlaybook/utils/playbookUtils";
 import { Button } from "@/src/components/ui/button";
 import { MILESTONE_KEYS, MilestoneDates } from "@/src/types/playbook";
-import { CalendarRange, RotateCcw } from "lucide-react";
+import { cn } from "@/src/lib/utils";
+import { CalendarRange, CheckCircle2, RotateCcw } from "lucide-react";
 import { useFormContext, useWatch } from "react-hook-form";
 import { StyleScheduleFormProps } from "../../types";
 import { shortDate } from "../../utils/styleSchedule";
@@ -20,7 +21,7 @@ import { shortDate } from "../../utils/styleSchedule";
 const nextOf = (index: number) => MILESTONE_KEYS[index + 1];
 
 /** Milestone dates of one style; changed ones show the playbook date below. */
-export default function StyleScheduleForm({ schedule, readOnly, onSubmit, onCancel }: StyleScheduleFormProps) {
+export default function StyleScheduleForm({ schedule, readOnly, canApprove, approved, onSubmit, onApprove, onCancel }: StyleScheduleFormProps) {
   const methods = useFormContext<MilestoneFormType>();
   const dates = useWatch({ control: methods.control, name: "dates" }) as MilestoneDates;
   const widths = useMilestoneColumnWidths();
@@ -30,8 +31,8 @@ export default function StyleScheduleForm({ schedule, readOnly, onSubmit, onCanc
     MILESTONE_KEYS.forEach((k) => methods.setValue(`dates.${k}`, schedule.dates[k] ?? "", { shouldDirty: true, shouldValidate: true }));
 
   return (
-    <form onSubmit={methods.handleSubmit(onSubmit)} className="flex min-h-0 flex-1 flex-col">
-      <div className="flex flex-wrap items-center gap-2 border-b border-light-dark px-6 py-2.5">
+    <form onSubmit={methods.handleSubmit(onSubmit)} className="flex flex-col">
+      <div className="flex flex-wrap items-center gap-2 border-b border-light-dark px-6 py-1.5">
         <span className="flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
           <CalendarRange className="size-3.5" />
           Total Duration {durationLabel(totalDuration(dates))}
@@ -42,7 +43,7 @@ export default function StyleScheduleForm({ schedule, readOnly, onSubmit, onCanc
       </div>
 
       {/* A disabled fieldset turns every date box read-only at once. */}
-      <fieldset disabled={readOnly} className={`${MILESTONE_HALVES} min-h-0 flex-1 overflow-y-auto px-6 py-2`} style={widths.style}>
+      <fieldset disabled={readOnly} className={`${MILESTONE_HALVES} px-6 pb-2 pt-1`} style={widths.style}>
         {MILESTONE_COLUMNS.map((column, c) => (
           <div key={c} className={MILESTONE_HALF}>
             <MilestoneHeaderRow />
@@ -67,6 +68,22 @@ export default function StyleScheduleForm({ schedule, readOnly, onSubmit, onCanc
             className="mr-auto h-10 gap-2 border border-light-dark bg-white text-secondary shadow-none hover:bg-light"
           >
             <RotateCcw className="size-4" /> Use playbook dates
+          </Button>
+        )}
+        {canApprove && (
+          <Button
+            type="button"
+            onClick={onApprove}
+            aria-pressed={approved}
+            title={approved ? "Approved — click to change the dates again" : "Approve: lock these dates"}
+            className={cn(
+              "h-10 gap-2 border shadow-none",
+              approved
+                ? "border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700"
+                : "border-emerald-600 bg-white text-emerald-700 hover:bg-emerald-50"
+            )}
+          >
+            <CheckCircle2 className="size-4" /> {approved ? "Approved" : "Approve"}
           </Button>
         )}
         <Button type="button" onClick={onCancel} className="h-10 border bg-transparent text-secondary-foreground shadow-none hover:bg-transparent">

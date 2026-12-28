@@ -300,7 +300,7 @@ export default function ImageSetCard({ set, colorways, locked, onChange, positio
 
       <ImagePreviewModal
         open={large}
-        size="wide"
+        size="fit"
         title={active?.label || "Picture"}
         alt={active?.label || "Style picture"}
         images={images.map((m) => ({ id: m.id, url: m.src }))}
@@ -317,7 +317,7 @@ export default function ImageSetCard({ set, colorways, locked, onChange, positio
           setDeleting(false);
         }}
         title={ids.length > 1 ? `Delete ${ids.length} pictures?` : `Delete "${active?.label || "No Name"}"?`}
-        description="It is also removed from draft sheets in Specification → Image."
+        description="It is also removed from draft sheets in Engineering → Image."
       />
     </div>
   );

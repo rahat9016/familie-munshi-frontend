@@ -10,7 +10,8 @@ import { toPublishedTile } from "../common/publishedAdapter";
 export default function PromotedCarousel({ title, products, rows }: { title: string; products: HomeProduct[]; rows: 1 | 2 }) {
   const { styles } = usePublishedStyles();
   const all = useMemo(
-    () => [...styles.filter((s) => s.promotionalHeader === title).map(toPublishedTile), ...products],
+    // Bulk-order styles are only on the Bulk-order pages.
+    () => [...styles.filter((s) => !s.bulkOrder && s.promotionalHeader === title).map(toPublishedTile), ...products],
     [styles, title, products]
   );
   return (

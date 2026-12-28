@@ -1,5 +1,7 @@
 "use client";
 
+import { usePlaybookStore } from "@/src/components/admin/DevelopmentPlaybook/hooks/usePlaybookStore";
+import { setStyleInProduction } from "@/src/components/home/TeamwearOrders/hooks/useTeamwearOrders";
 import { useSizeChartStore } from "@/src/components/admin/SizeChart/hooks/useSizeChartStore";
 import { useSupplierList } from "@/src/components/admin/Suppliers/hooks/useSupplierList";
 import { useAppSelector } from "@/src/lib/redux/hooks";
@@ -26,7 +28,7 @@ import { pprOf } from "./utils/money";
 import { hasWebsiteMedia, toPublishedStyle } from "./utils/publish";
 import { articleNumber } from "./utils/styleProperties";
 import { sizeOptions, sizesText } from "./utils/styleSizes";
-import { launchProblem, moveStatus, WorkflowAction } from "./utils/workflow";
+import { isInProduction, launchProblem, moveStatus, websiteStage, WorkflowAction } from "./utils/workflow";
 import WorkflowActions from "./WorkflowActions";
 
 const yesNo = (value: boolean) => (value ? "Yes" : "No");
@@ -43,6 +45,7 @@ export default function StylePropertiesPage({ route }: { route: ArticleRoutePara
   const suppliers = useSupplierList();
   const { sizes: master } = useSizeChartStore();
   const colorItems = useAppSelector((s) => s.colorway.items);
+  const { schedules } = usePlaybookStore();
 
   // Until they are changed, these three follow the folder the style is in.
   const p = useMemo(
@@ -56,11 +59,12 @@ export default function StylePropertiesPage({ route }: { route: ArticleRoutePara
   );
   // Data Locked = "Yes" freezes every box of this page (client review 20.12.2026).
   const locked = p.approved || p.transferring || p.dataLocked;
-  const launched = promoteStatus === "Product Launched" && p.active;
+  const stage = websiteStage(promoteStatus, p.active);
+  const collectionType = schedules.find((s) => s.name === p.timeSchedule)?.collectionType;
 
-  // A launched style stays up to date on the website; otherwise it is not shown.
+  // A style on the website (bulk order or launched) stays up to date there; otherwise it is not shown.
   useEffect(() => {
-    if (!launched) return unpublishStyle(articleId);
+    if (!stage) return unpublishStyle(articleId);
     publishStyle(
       toPublishedStyle({
         articleId,
@@ -69,9 +73,15 @@ export default function StylePropertiesPage({ route }: { route: ArticleRoutePara
         sizes: setup.sizes,
         marketing,
         colorName: (code) => Object.values(colorItems).find((c) => c.colorway === code)?.name || code,
+        status: promoteStatus,
+        collectionType,
       })
     );
-  }, [launched, articleId, p, setup.sizes, marketing, colorItems]);
+  }, [stage, promoteStatus, collectionType, articleId, p, setup.sizes, marketing, colorItems]);
+
+  // From "Free For Production" on, customers' team orders of this style are locked.
+  const inProduction = isInProduction(promoteStatus);
+  useEffect(() => setStyleInProduction(articleId, inProduction), [articleId, inProduction]);
 
   const move = (step: 1 | -1) => {
     // Read fresh: a box that was just left may have been saved by this very click.

@@ -5,13 +5,17 @@ import { useEffect, useRef, useState } from "react";
 
 interface FilterDropdownProps {
   label: string;
-  options: string[];
+  options: readonly string[];
+  /** Controlled picks (filters that really filter); otherwise kept inside. */
+  selected?: string[];
+  onChange?: (selected: string[]) => void;
 }
 
 /** A single filter pill that opens a checkbox dropdown. */
-export default function FilterDropdown({ label, options }: FilterDropdownProps) {
+export default function FilterDropdown({ label, options, selected: picked, onChange }: FilterDropdownProps) {
   const [open, setOpen] = useState(false);
-  const [selected, setSelected] = useState<string[]>([]);
+  const [own, setOwn] = useState<string[]>([]);
+  const selected = picked ?? own;
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -22,8 +26,11 @@ export default function FilterDropdown({ label, options }: FilterDropdownProps) 
     return () => document.removeEventListener("mousedown", onDoc);
   }, []);
 
-  const toggle = (o: string) =>
-    setSelected((s) => (s.includes(o) ? s.filter((x) => x !== o) : [...s, o]));
+  const toggle = (o: string) => {
+    const next = selected.includes(o) ? selected.filter((x) => x !== o) : [...selected, o];
+    if (picked === undefined) setOwn(next);
+    onChange?.(next);
+  };
 
   return (
     <div className="relative" ref={ref}>

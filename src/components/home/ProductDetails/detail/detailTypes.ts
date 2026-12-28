@@ -60,6 +60,11 @@ export interface ProductDetail {
   sustainable?: boolean;
   /** Sold as Custom-Teamwear: customers order bulk quantities per colour and size. */
   teamwear?: boolean;
+  /**
+   * In "Bulk order for wholesale Business": team orders become Supplier POs
+   * and the delivery block is hidden. Otherwise team orders take Branch Box stock.
+   */
+  bulkOrder?: boolean;
   /** virtual trial-room camera; shown unless false */
   virtualTrial?: boolean;
   /** the three carousels; demo products when absent */

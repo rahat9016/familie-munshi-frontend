@@ -44,8 +44,9 @@ export default function Gallery({ images, alt, badge }: GalleryProps) {
     <div className="flex flex-col-reverse md:flex-row gap-2 pt-0 md:pt-0">
       {/* Thumbnails */}
       {/* md+: the rail is as tall as the main image and shows three whole
-          thumbnails (no half-cut third one); more scroll into view. */}
-      <div className="relative w-full shrink-0 md:w-32 lg:w-40 xl:w-44">
+          thumbnails (no half-cut third one); more scroll into view.
+          1.3cm wider than before, taken from the main image (review 27.12.2026). */}
+      <div className="relative w-full shrink-0 md:w-[calc(8rem+1.3cm)] lg:w-[calc(10rem+1.3cm)] xl:w-[calc(11rem+1.3cm)]">
       <div className="flex w-full flex-row gap-1 overflow-x-auto py-1 md:absolute md:inset-0 md:py-0 md:flex-col md:overflow-x-hidden md:overflow-y-auto md:snap-y md:snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {list.map((src, i) => (
             <button
@@ -58,14 +59,14 @@ export default function Gallery({ images, alt, badge }: GalleryProps) {
               }`}
             >
               <div className="relative h-full w-full overflow-hidden rounded-md bg-light">
-                {isVideo(src) ? <GalleryVideo src={src} still /> : <Image src={src} alt={`${alt} ${i + 1}`} fill sizes="(max-width: 768px) 80px, 128px" className="object-cover" />}
+                {isVideo(src) ? <GalleryVideo src={src} still /> : <Image src={src} alt={`${alt} ${i + 1}`} fill sizes="(max-width: 768px) 80px, 230px" className="object-cover" />}
               </div>
             </button>
           ))}
       </div>
       </div>
 
-      {/* Main image — fills the gallery column; zooms toward the cursor on hover */}
+      {/* Main image — the whole picture fits (no crop); zooms toward the cursor on hover */}
       <div
         className={`relative aspect-4/5 md:aspect-3/4 flex-1 overflow-hidden rounded-xl bg-light ${showsVideo ? "" : "cursor-zoom-in"}`}
         onMouseEnter={() => setZoomed(true)}
@@ -79,7 +80,7 @@ export default function Gallery({ images, alt, badge }: GalleryProps) {
           fill
           sizes="(max-width:1024px) 90vw, 60vw"
           style={{ transformOrigin: origin }}
-          className={`object-cover transition-transform duration-200 ease-out ${
+          className={`object-contain transition-transform duration-200 ease-out ${
             zoomed ? "scale-200" : "scale-100"
           }`}
           priority

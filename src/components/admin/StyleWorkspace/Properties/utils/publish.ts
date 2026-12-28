@@ -1,7 +1,10 @@
-import { IStyleProperties, IPublishedStyle } from "@/src/types/styleProperties";
+import { CollectionType } from "@/src/types/playbook";
+import { IPublishedStyle, IStyleProperties, WebsiteCollection } from "@/src/types/styleProperties";
+import { PromoteStatus } from "@/src/types/styleWorkspace";
 import { VIDEO_PREFIX } from "@/src/utils/publishedStyles";
 import { splitList } from "../../utils/workspaceUtils";
 import { IStyleMarketing } from "../hooks/useStyleMarketing";
+import { pageIdsOf } from "./classificationPicks";
 import { isWebsiteMedia } from "./imageSets";
 import { convert } from "./money";
 
@@ -13,20 +16,32 @@ interface PublishInput {
   marketing: IStyleMarketing;
   /** Marketing name of a colorway. */
   colorName: (colorway: string) => string;
+  /** "Product Launched", or a bulk-order status (see `websiteStage`). */
+  status: PromoteStatus;
+  /** Collection type of the style's Time Schedule. */
+  collectionType?: CollectionType;
 }
+
+/** Time Schedule collection type → website "Collection" filter. */
+export const websiteCollection = (type?: CollectionType): WebsiteCollection | undefined => {
+  if (type === "NOOS") return "NOOS";
+  if (type === "Main Collection") return "Monthly/Main Collection";
+  if (type === "Capsule Collection" || type === "Pre Collection") return "Special Collection";
+  return undefined;
+};
 
 export const hasWebsiteMedia = (p: IStyleProperties) => p.imageSets.some((s) => s.media.some((m) => m.kind === "image" && isWebsiteMedia(m)));
 
 const spec = (label: string, value: string) => (value.trim() ? [{ label, value }] : []);
 
-/** Everything the website shows of a launched style. */
-export const toPublishedStyle = ({ articleId, p, category, sizes, marketing, colorName }: PublishInput): IPublishedStyle => {
+/** Everything the website shows of a launched (or bulk-order) style. */
+export const toPublishedStyle = ({ articleId, p, category, sizes, marketing, colorName, status, collectionType }: PublishInput): IPublishedStyle => {
   const labeled = hasWebsiteMedia(p);
   return {
     number: articleId,
     slug: `style-${articleId}`,
     title: [category, p.fit && `${p.fit} Fit`].filter(Boolean).join(" - "),
-    status: "Product Launched",
+    status,
     price: Math.round(convert(p.retailPrice, "EUR") * 100) / 100,
     fit: p.fit,
     sizes,
@@ -52,6 +67,9 @@ export const toPublishedStyle = ({ articleId, p, category, sizes, marketing, col
     customTeamwear: splitList(p.customTeamwear),
     rentADress: splitList(p.rentADress),
     classificationIds: p.classification.map((c) => c.id),
+    bulkOrder: status !== "Product Launched",
+    collection: websiteCollection(collectionType),
+    pageIds: pageIdsOf(p.picks),
     material: [
       ...spec("Fabric", marketing.fabricDescription.join("; ")),
       ...spec("Composition", marketing.fabricComposition.join("; ")),

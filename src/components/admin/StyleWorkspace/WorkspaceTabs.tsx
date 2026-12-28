@@ -10,12 +10,19 @@ export const WORKSPACE_GROUPS = {
 } as const;
 export type WorkspaceGroup = keyof typeof WORKSPACE_GROUPS;
 
+/** What the tabs say; the keys stay as they are (client review 27.12.2026). */
+export const WORKSPACE_GROUP_LABEL: Record<WorkspaceGroup, string> = {
+  Style: "Design",
+  Sourcing: "Sourcing",
+  Specification: "Engineering",
+};
+
 export const groupOf = (tab: string): WorkspaceGroup =>
   (Object.keys(WORKSPACE_GROUPS) as WorkspaceGroup[]).find((g) =>
     (WORKSPACE_GROUPS[g] as readonly string[]).includes(tab)
   ) ?? "Style";
 
-/** Style · Sourcing · Specification (+ `actions` on the far right), then the active group's sub tabs. */
+/** Design · Sourcing · Engineering (+ `actions` on the far right), then the active group's sub tabs. */
 export default function WorkspaceTabs({ tab, onTab, actions }: { tab: string; onTab: (tab: string) => void; actions?: ReactNode }) {
   const group = groupOf(tab);
   return (
@@ -31,7 +38,7 @@ export default function WorkspaceTabs({ tab, onTab, actions }: { tab: string; on
               g === group ? "border-primary text-primary" : "border-transparent text-emerald-700 hover:text-primary"
             )}
           >
-            {g}
+            {WORKSPACE_GROUP_LABEL[g]}
           </button>
         ))}
         {actions && <div className="mb-1 ml-auto flex flex-wrap items-center gap-2">{actions}</div>}

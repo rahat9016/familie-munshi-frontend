@@ -4,8 +4,11 @@ import { shortDate } from "../../../utils/workspaceUtils";
 import { costTotals, materialLineTotal, pricePerUnit, QUOTE_STATE_LABEL, quoteState, qtyUsage } from "./costingUtils";
 
 type Rgb = [number, number, number];
-const GROUP_FILL: Rgb = [241, 244, 249];
-const HEAD = { fillColor: NAVY, textColor: 255, fontStyle: "bold" as const, halign: "center" as const };
+/** Same colours as the page: blue header boxes (#5098D5), light group rows. */
+const HEADER_BLUE: Rgb = [80, 152, 213];
+const GROUP_FILL: Rgb = [243, 245, 248];
+const LINE: Rgb = [214, 222, 232];
+const HEAD = { fillColor: HEADER_BLUE, textColor: 255, fontStyle: "bold" as const, halign: "center" as const, lineColor: [255, 255, 255] as Rgb };
 
 export interface CostScenarioPdfData {
   articleId: string;
@@ -70,7 +73,7 @@ export async function buildCostScenarioPdf({ articleId, quote, sections, currenc
     startY: 23,
     margin: { left: 10, right: 10, bottom: 14 },
     theme: "grid",
-    styles: { fontSize: 8, cellPadding: 1.6, textColor: [33, 37, 41], valign: "top" },
+    styles: { fontSize: 8, cellPadding: 1.6, textColor: [33, 37, 41], valign: "top", lineColor: LINE },
     head: [[{ content: "Summary", colSpan: 6, styles: { ...HEAD, halign: "left" } }]],
     body: summary,
     columnStyles: { 0: { fontStyle: "bold", cellWidth: 38 }, 2: { fontStyle: "bold", cellWidth: 38 }, 4: { fontStyle: "bold", cellWidth: 38 } },
@@ -80,7 +83,7 @@ export async function buildCostScenarioPdf({ articleId, quote, sections, currenc
     startY: lastY() + 6,
     margin: { left: 10, right: 10, bottom: 14 },
     theme: "grid",
-    styles: { fontSize: 8, cellPadding: 1.6, textColor: [33, 37, 41], valign: "top" },
+    styles: { fontSize: 8, cellPadding: 1.6, textColor: [33, 37, 41], valign: "top", lineColor: LINE },
     headStyles: HEAD,
     head: [["Miscellaneous", "Description", "Miscellaneous Cost", "Operation Total"]],
     body: [
@@ -114,7 +117,7 @@ export async function buildCostScenarioPdf({ articleId, quote, sections, currenc
     margin: { left: 10, right: 10, bottom: 14 },
     theme: "grid",
     rowPageBreak: "avoid",
-    styles: { fontSize: 7.5, cellPadding: 1.4, textColor: [33, 37, 41], valign: "top" },
+    styles: { fontSize: 7.5, cellPadding: 1.4, textColor: [33, 37, 41], valign: "top", lineColor: LINE },
     headStyles: HEAD,
     head: [[
       "BOM Section", "Key Material Title", "Material Source", "Material Description",

@@ -193,18 +193,27 @@ export const GetTdsColumns = ({
           filterValue: (r) => r.commonSize,
           render: (r) => {
             const m = materialOf(r.materialCode);
-            const sizes = [...(m?.materialSizes ?? [])].sort((a, b) => a.sortOrder - b.sortOrder);
+            // Material → Sizes tab (sort order), then the older "Sizes" text list.
+            const sizes = [
+              ...new Set([
+                ...[...(m?.materialSizes ?? [])].sort((a, b) => a.sortOrder - b.sortOrder).map((z) => z.size),
+                ...(m?.sizes ?? "").split(/[,;]/).map((z) => z.trim()),
+              ]),
+            ].filter(Boolean);
+            const options = sizes.map((z) => ({ value: z, label: z }));
             return (
               <PickTextCell
                 value={r.commonSize}
                 label="Common Size"
                 disabled={locked}
                 maxLength={60}
+                // Type freely, or pick one of the product's sizes while editing (review 29.12.2026).
+                suggestions={{ title: m ? `Sizes of ${m.code}` : "Sizes", options }}
                 pickers={[
                   {
                     title: "Pick from the material's Sizes",
                     icon: Ruler,
-                    options: sizes.map((z) => ({ value: z.size, label: z.size })),
+                    options,
                     empty: m ? `No sizes on ${m.code} yet (material → Sizes tab).` : "Pick a material from the library first.",
                   },
                 ]}

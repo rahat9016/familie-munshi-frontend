@@ -1,6 +1,5 @@
 "use client";
 
-import { SUBTAB_ACTIONS_ID } from "./shared/SubtabActions";
 import { cn } from "@/src/lib/utils";
 import { ReactNode } from "react";
 
@@ -58,8 +57,6 @@ export default function WorkspaceTabs({ tab, onTab, actions }: { tab: string; on
             {t}
           </button>
         ))}
-        {/* Filled by the open page (see SubtabActions). */}
-        <div id={SUBTAB_ACTIONS_ID} className="ml-auto flex shrink-0 items-center gap-2 empty:hidden" />
       </div>
     </div>
   );

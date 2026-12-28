@@ -42,7 +42,12 @@ export default function CostScenarioPdfView({
           </a>
         </Button>
       </div>
-      <iframe title={`${title} PDF`} src={url} className="h-[calc(100vh-14rem)] min-h-[32rem] w-full rounded-lg border border-light-dark bg-white" />
+      {/* Fit the page width so the tables read without zooming. */}
+      <iframe
+        title={`${title} PDF`}
+        src={`${url}#view=FitH&toolbar=1&navpanes=0`}
+        className="h-[calc(100vh-9rem)] min-h-[40rem] w-full rounded-lg border border-light-dark bg-white"
+      />
     </div>
   );
 }

@@ -11,7 +11,6 @@ import { ArrowLeft, FileText, Lock, Plus, Printer } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
-import SubtabActions from "../../../shared/SubtabActions";
 import { CommentGridColumn } from "@/src/components/admin/shared/CommentGrid/CommentGrid";
 import { useWorkspace } from "../../../hooks/useWorkspaceStore";
 import SectionCard from "../../../shared/SectionCard";
@@ -165,14 +164,6 @@ export default function CostScenario({ articleId, quote, readOnly, onChange, onB
 
   return (
     <div className="space-y-4">
-      <SubtabActions>
-        <Button type="button" variant="outline" disabled={busy} onClick={() => void run(false)} className="h-9 gap-1.5" title="Open the cost scenario as a PDF">
-          <FileText className="size-4" /> PDF
-        </Button>
-        <Button type="button" variant="outline" disabled={busy} onClick={() => void run(true)} className="h-9 gap-1.5" title="Print the cost scenario">
-          <Printer className="size-4" /> Print
-        </Button>
-      </SubtabActions>
       <div className="flex items-center gap-3">
         <button
           type="button"
@@ -191,6 +182,15 @@ export default function CostScenario({ articleId, quote, readOnly, onChange, onB
             <Lock className="size-3.5" /> Approved — read-only. Set the quote back to Draft to edit.
           </span>
         )}
+        {/* Far right of the Cost Scenario bar (review 29.12.2026). */}
+        <div className="flex shrink-0 items-center gap-2">
+        <Button type="button" variant="outline" disabled={busy} onClick={() => void run(false)} className="h-10 gap-1.5" title="Open the cost scenario as a PDF">
+          <FileText className="size-4" /> PDF
+        </Button>
+        <Button type="button" variant="outline" disabled={busy} onClick={() => void run(true)} className="h-10 gap-1.5" title="Print the cost scenario">
+          <Printer className="size-4" /> Print
+        </Button>
+        </div>
       </div>
 
       <CostSummary

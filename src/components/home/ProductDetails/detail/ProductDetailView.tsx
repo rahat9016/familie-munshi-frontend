@@ -319,11 +319,12 @@ export default function ProductDetailView({ product }: { product: ProductDetail 
             )}
           </div>
 
-          <p className="mt-4 text-xs text-gray-400">⚐ Report a legal concern</p>
         </div>
       </div>
 
-      <div className="mt-14 flex flex-col gap-12">
+      {/* Tight spacing on the product page (review 28.12.2026): care label → first
+          carousel, header → products and products → next header. */}
+      <div className="mt-4 flex flex-col gap-3">
         {CAROUSELS.map(({ key, title, subtitle, demo }) => {
           const products = product.related ? product.related[key] : makeProducts(`${demo}-${product.id}`, 12);
           return products.length ? (
@@ -336,6 +337,7 @@ export default function ProductDetailView({ product }: { product: ProductDetail 
               products={products}
               tileWidth="auto-cols-[70%] sm:auto-cols-[45%] lg:auto-cols-[calc((100%-2.25rem)/4)]"
               compact
+              tight
             />
           ) : null;
         })}

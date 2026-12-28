@@ -2,7 +2,7 @@
 
 import { X } from "lucide-react";
 import Image from "next/image";
-import { ReactNode, useEffect, useState } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
 import GalleryVideo, { isVideo } from "./GalleryVideo";
 
 interface GalleryProps {
@@ -19,6 +19,33 @@ export default function Gallery({ images, alt, badge }: GalleryProps) {
   const [origin, setOrigin] = useState("50% 50%");
   const [isFullScreen, setIsFullScreen] = useState(false);
   const list = images.length ? images : [""];
+
+  // Display order of the thumbnail rail (indexes into `list`). Turning the
+  // mouse wheel over the rail rotates it: 1,2,3 → 2,3,1 → 3,1,2 (and back).
+  const [order, setOrder] = useState<number[]>(() => list.map((_, i) => i));
+  const railRef = useRef<HTMLDivElement>(null);
+  // A different number of pictures (other colour) starts again from 1,2,3…
+  const shown = order.length === list.length ? order : list.map((_, i) => i);
+
+  useEffect(() => {
+    const rail = railRef.current;
+    if (!rail) return;
+    let last = 0;
+    const onWheel = (e: WheelEvent) => {
+      // Only the vertical rail (md+) rotates; the mobile row keeps its normal scroll.
+      if (list.length < 2 || !window.matchMedia("(min-width: 768px)").matches || e.deltaY === 0) return;
+      e.preventDefault();
+      const now = Date.now();
+      if (now - last < 180) return; // one step per wheel notch (trackpads send many events)
+      last = now;
+      setOrder((prev) => {
+        const o = prev.length === list.length ? prev : list.map((_, i) => i);
+        return e.deltaY > 0 ? [...o.slice(1), o[0]] : [o[o.length - 1], ...o.slice(0, -1)];
+      });
+    };
+    rail.addEventListener("wheel", onWheel, { passive: false });
+    return () => rail.removeEventListener("wheel", onWheel);
+  }, [list.length]);
 
   const showsVideo = isVideo(list[active]);
 
@@ -47,14 +74,19 @@ export default function Gallery({ images, alt, badge }: GalleryProps) {
           thumbnails (no half-cut third one); more scroll into view.
           1.3cm wider than before, taken from the main image (review 27.12.2026). */}
       <div className="relative w-full shrink-0 md:w-[calc(8rem+1.3cm)] lg:w-[calc(10rem+1.3cm)] xl:w-[calc(11rem+1.3cm)]">
-      <div className="flex w-full flex-row gap-1 overflow-x-auto py-1 md:absolute md:inset-0 md:py-0 md:flex-col md:overflow-x-hidden md:overflow-y-auto md:snap-y md:snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {list.map((src, i) => (
+      <div
+        ref={railRef}
+        className="flex w-full flex-row gap-1 overflow-x-auto py-1 md:absolute md:inset-0 md:py-0 md:flex-col md:overflow-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+          {shown.map((i) => {
+            const src = list[i];
+            return (
             <button
               key={i}
               type="button"
               onMouseEnter={() => setActive(i)}
               onClick={() => setActive(i)}
-              className={`flex w-24 aspect-3/4 shrink-0 rounded-lg transition-all md:aspect-auto md:h-[calc((100%-0.5rem)/3)] md:w-full md:snap-start ${
+              className={`flex w-24 aspect-3/4 shrink-0 rounded-lg transition-all md:aspect-auto md:h-[calc((100%-0.5rem)/3)] md:w-full ${
                 active === i ? "border-[1.5px] border-secondary" : "border-[1.5px] border-transparent hover:border-gray-300"
               }`}
             >
@@ -62,29 +94,34 @@ export default function Gallery({ images, alt, badge }: GalleryProps) {
                 {isVideo(src) ? <GalleryVideo src={src} still /> : <Image src={src} alt={`${alt} ${i + 1}`} fill sizes="(max-width: 768px) 80px, 230px" className="object-cover" />}
               </div>
             </button>
-          ))}
+            );
+          })}
       </div>
       </div>
 
-      {/* Main image — the whole picture fits (no crop); zooms toward the cursor on hover */}
+      {/* Main image — starts at the very top and the box takes the picture's own
+          height (no empty band above or below); zooms toward the cursor on hover */}
       <div
-        className={`relative aspect-4/5 md:aspect-3/4 flex-1 overflow-hidden rounded-xl bg-light ${showsVideo ? "" : "cursor-zoom-in"}`}
+        className={`relative flex-1 self-start overflow-hidden rounded-xl bg-light ${
+          showsVideo || !list[active] ? "aspect-4/5 md:aspect-3/4" : "cursor-zoom-in"
+        }`}
         onMouseEnter={() => setZoomed(true)}
         onMouseLeave={() => setZoomed(false)}
         onMouseMove={trackCursor}
         onClick={() => !showsVideo && setIsFullScreen(true)}
       >
-        {showsVideo ? <GalleryVideo src={list[active]} /> : <Image
+        {showsVideo ? <GalleryVideo src={list[active]} /> : list[active] ? <Image
           src={list[active]}
           alt={alt}
-          fill
+          width={0}
+          height={0}
           sizes="(max-width:1024px) 90vw, 60vw"
           style={{ transformOrigin: origin }}
-          className={`object-contain transition-transform duration-200 ease-out ${
+          className={`block h-auto w-full transition-transform duration-200 ease-out ${
             zoomed ? "scale-200" : "scale-100"
           }`}
           priority
-        />}
+        /> : null}
         {badge && <div className="pointer-events-none absolute bottom-3 left-3">{badge}</div>}
       </div>
 

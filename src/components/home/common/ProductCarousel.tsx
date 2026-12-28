@@ -23,6 +23,8 @@ interface ProductCarouselProps {
   productRatio?: string;
   /** stretch tiles to fill the carousel height (image grows to fit) */
   fill?: boolean;
+  /** less space between the header and the products ("View all" sits beside the subtitle) */
+  tight?: boolean;
 }
 
 /** Horizontal, snap-scrolling product slider (1 or 2 rows). */
@@ -37,6 +39,7 @@ export default function ProductCarousel({
   compact = false,
   productRatio,
   fill = false,
+  tight = false,
 }: ProductCarouselProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [imageHeight, setImageHeight] = useState(0);
@@ -60,8 +63,8 @@ export default function ProductCarousel({
 
   return (
     <div className={`min-w-0 ${fill ? "flex h-full flex-col" : ""}`}>
-      {title && <SectionHeader title={title} subtitle={subtitle} />}
-      {ctaLabel && <SectionCta label={ctaLabel} href={ctaHref} />}
+      {title && <SectionHeader title={title} subtitle={subtitle} className={tight ? "mb-2!" : ""} />}
+      {ctaLabel && <SectionCta label={ctaLabel} href={ctaHref} className={tight ? "-mt-5 mb-2!" : ""} />}
 
       <div className={`relative min-w-0 ${fill ? "flex-1 min-h-0" : ""}`}>
         <div

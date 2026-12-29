@@ -1,5 +1,6 @@
 import { ICellComment } from "@/src/types/common/cellComment";
 import { IDataSheetRef, ISample, ISupplierRequest } from "@/src/types/styleWorkspace";
+import { ArticleRouteParams } from "../../../utils/workspaceUtils";
 import { SupplierRequestFormType } from "../Schema";
 
 export interface SupplierRequestFormProps {
@@ -22,6 +23,8 @@ export interface SupplierRequestFormState {
 
 export interface SupplierRequestDetailProps {
   articleId: string;
+  /** Season / department / category of the style's folder (Properties falls back to them). */
+  route: ArticleRouteParams;
   sr: ISupplierRequest;
   samples: ISample[];
   dataSheets: IDataSheetRef[];

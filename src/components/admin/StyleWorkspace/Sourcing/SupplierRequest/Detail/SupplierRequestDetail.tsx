@@ -1,6 +1,9 @@
 "use client";
 
+import { useCareLabelStore } from "@/src/components/admin/CareLabelInfo/hooks/useCareLabelStore";
 import { usePlaybookStore } from "@/src/components/admin/DevelopmentPlaybook/hooks/usePlaybookStore";
+import { useMaterials } from "@/src/components/admin/Materials/hooks/useMaterials";
+import { useSizeChartStore } from "@/src/components/admin/SizeChart/hooks/useSizeChartStore";
 import CommentGrid from "@/src/components/admin/shared/CommentGrid/CommentGrid";
 import { useColumnOrder } from "@/src/components/admin/shared/CommentGrid/useColumnOrder";
 import { useSupplierList } from "@/src/components/admin/Suppliers/hooks/useSupplierList";
@@ -17,6 +20,7 @@ import {
   DropdownMenuTrigger,
 } from "@/src/components/ui/dropdown-menu";
 import { useUrlParam, useUrlTab } from "@/src/hooks/useUrlParam";
+import { useAppSelector } from "@/src/lib/redux/hooks";
 import { cn } from "@/src/lib/utils";
 import { ICellComment } from "@/src/types/common/cellComment";
 import { ISample, SrState } from "@/src/types/styleWorkspace";
@@ -29,6 +33,7 @@ import { toast } from "react-toastify";
 import { useStyleColorways } from "../../../hooks/useStyleColorways";
 import { useStylePictures } from "../../../hooks/useStylePictures";
 import { useStyleProperties } from "../../../hooks/useStyleProperties";
+import { useStyleRouteNames } from "../../../hooks/useStyleRouteNames";
 import { useStyleSizeSetup } from "../../../hooks/useStyleSizeSetup";
 import { updateWorkspace, useWorkspace } from "../../../hooks/useWorkspaceStore";
 import SampleFormModal from "../../../Samples/SampleFormModal";
@@ -43,7 +48,7 @@ import StyleScheduleView from "../../../shared/StyleScheduleView";
 import { dateTime, shortDate } from "../../../utils/workspaceUtils";
 import { GridCommentTarget, SupplierRequestDetailProps } from "../types";
 import { issuedPatch, sheetsOf, srStateOf } from "../utils/supplierRequestFormData";
-import { buildTechPackPdf } from "../utils/techPackPdf";
+import { buildTechPackPdf, techPackColorways } from "../utils/techPackPdf";
 import DataPackage from "./DataPackage";
 import { GetRequestSampleColumns } from "./TableColumns/RequestSampleColumns";
 import { GetTechPackColumns } from "./TableColumns/TechPackColumns";
@@ -71,11 +76,17 @@ const StepChip = ({ label, active }: { label: SrState; active: boolean }) => (
 const DETAIL_TABS = ["Samples", "Setup"] as const;
 
 /** One supplier request: state flow, Samples, Setup (tech pack) and PDF (PDF p.25–28, review 28.12.2026). */
-export default function SupplierRequestDetail({ articleId, sr, samples, dataSheets, onChange, onBack }: SupplierRequestDetailProps) {
-  const { quotes, reviews, specSheets, promoteStatus } = useWorkspace(articleId);
+export default function SupplierRequestDetail({ articleId, route, sr, samples, dataSheets, onChange, onBack }: SupplierRequestDetailProps) {
+  const ws = useWorkspace(articleId);
+  const { promoteStatus } = ws;
   const colorwayOptions = useStyleColorways(articleId);
   const { main, pictures } = useStylePictures(articleId);
-  const { sizes } = useStyleSizeSetup(articleId);
+  const { sizes, range } = useStyleSizeSetup(articleId);
+  const { labels: careLabels } = useCareLabelStore();
+  const { ranges } = useSizeChartStore();
+  const { materials } = useMaterials();
+  const colorItems = useAppSelector((s) => s.colorway.items);
+  const names = useStyleRouteNames(route);
   const { p } = useStyleProperties(articleId);
   const { schedules } = usePlaybookStore();
   const factories = useSupplierList();
@@ -106,15 +117,31 @@ export default function SupplierRequestDetail({ articleId, sr, samples, dataShee
   const generate = async (issue: boolean) => {
     setBusy(true);
     try {
+      const colorLibrary = Object.values(colorItems);
       const pdf = await buildTechPackPdf({
         articleId,
         sr,
         samples: requested,
         sheets,
-        materials: quotes[0]?.materials ?? [],
-        reviews,
-        specSheets,
+        promoteStatus,
+        // Same as the Properties page: unchanged boxes follow the style's folder.
+        p: {
+          ...p,
+          collection: p.collection || names.seasonName,
+          department: p.department || names.deptName,
+          category: p.category || names.categoryName,
+        },
+        schedule,
+        sizeRange: range,
+        sizes,
+        colorways: techPackColorways(colorLibrary, articleId, colorwayOptions),
         pictures,
+        mainPicture: pictures.find((x) => x.src === main),
+        ws,
+        ranges,
+        careLabels,
+        colorLibrary,
+        materials,
       });
       onChange({ pdf, ...issuedPatch(promoteStatus) });
       toast.success(issue ? "Supplier request issued — PDF created" : "Data package PDF generated — request issued");

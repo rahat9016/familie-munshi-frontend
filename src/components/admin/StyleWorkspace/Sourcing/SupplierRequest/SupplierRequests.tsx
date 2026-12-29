@@ -20,6 +20,7 @@ import { seedDataSheets } from "../../data/mockSourcingData";
 import { useStyleProperties } from "../../hooks/useStyleProperties";
 import { updateWorkspace, useWorkspace } from "../../hooks/useWorkspaceStore";
 import SectionCard from "../../shared/SectionCard";
+import { ArticleRouteParams } from "../../utils/workspaceUtils";
 import StoredPdfViewer from "../../shared/StoredPdfViewer";
 import SupplierRequestDetail from "./Detail/SupplierRequestDetail";
 import { SupplierRequestFormType, supplierRequestSchema } from "./Schema";
@@ -35,7 +36,8 @@ import {
 } from "./utils/supplierRequestFormData";
 
 /** Style → Sourcing → Supplier Request: requests grouped by SR type (PDF p.24, review 28.12.2026). */
-export default function SupplierRequestsPage({ articleId }: { articleId: string }) {
+export default function SupplierRequestsPage({ route }: { route: ArticleRouteParams }) {
+  const { articleId } = route;
   const { supplierRequests, samples, reviews, promoteStatus } = useWorkspace(articleId);
   const { p } = useStyleProperties(articleId);
   const factories = useSupplierList();
@@ -128,6 +130,7 @@ export default function SupplierRequestsPage({ articleId }: { articleId: string 
     return (
       <SupplierRequestDetail
         articleId={articleId}
+        route={route}
         sr={open}
         samples={samples}
         dataSheets={dataSheets}

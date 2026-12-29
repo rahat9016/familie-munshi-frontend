@@ -8,11 +8,20 @@ type AutoTable = Awaited<ReturnType<typeof createPdf>>["autoTable"];
 
 const IMG = 22; // mm, picture box in a row
 
+type RGB = [number, number, number];
+
 /**
  * Draws one spec sheet's filled rows/columns as a table starting at `startY`.
- * Shared by the Spec PDF and the tech pack (Supplier Request).
+ * Shared by the Spec PDF and the tech pack (Supplier Request), which passes its
+ * own top margin (header bar) and grey header row.
  */
-export async function drawSpecTable(pdf: jsPDF, autoTable: AutoTable, sheet: ISpecSheet, startY: number) {
+export async function drawSpecTable(
+  pdf: jsPDF,
+  autoTable: AutoTable,
+  sheet: ISpecSheet,
+  startY: number,
+  look: { top?: number; headFill?: RGB; headText?: RGB } = {}
+) {
   const { sections, columns, withImage } = filledSpecTable(sheet);
   if (!sections.length) {
     pdf.setFontSize(9);
@@ -40,11 +49,11 @@ export async function drawSpecTable(pdf: jsPDF, autoTable: AutoTable, sheet: ISp
 
   autoTable(pdf, {
     startY,
-    margin: { top: 12, left: 10, right: 10, bottom: 14 },
+    margin: { top: look.top ?? 12, left: 10, right: 10, bottom: 14 },
     theme: "grid",
     rowPageBreak: "avoid",
     styles: { fontSize: 8, cellPadding: 1.8, textColor: [33, 37, 41], valign: "top" },
-    headStyles: { fillColor: NAVY, textColor: 255, fontStyle: "bold" },
+    headStyles: { fillColor: look.headFill ?? NAVY, textColor: look.headText ?? 255, fontStyle: "bold" },
     columnStyles: withImage ? { 1: { cellWidth: IMG + 4 } } : {},
     head: [head],
     body,

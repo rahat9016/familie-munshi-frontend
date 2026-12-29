@@ -27,9 +27,9 @@ const NOTE_CSS = `
 
 const printable = (notes: ICanvasNote[]) => notes.filter((n) => noteText(n.text));
 
-function NotesColumn({ notes }: { notes: ICanvasNote[] }) {
+function NotesColumn({ notes, width = NOTES_W }: { notes: ICanvasNote[]; width?: number }) {
   return (
-    <div className="n" style={{ width: NOTES_W }}>
+    <div className="n" style={{ width }}>
       {notes.map((n) => (
         <article key={n.id}>
           <header>
@@ -42,7 +42,7 @@ function NotesColumn({ notes }: { notes: ICanvasNote[] }) {
   );
 }
 
-function ExportPage({ page, paper, header, height }: { page: ICanvasPage; paper: { w: number; h: number }; header: CanvasHeader; height: number }) {
+function ExportPage({ page, paper, header, height }: { page: ICanvasPage; paper: { w: number; h: number }; header: CanvasHeader | null; height: number }) {
   const notes = printable(page.notes);
   const w = paper.w + (notes.length ? NOTES_W : 0);
   return (
@@ -50,7 +50,7 @@ function ExportPage({ page, paper, header, height }: { page: ICanvasPage; paper:
       <style>{NOTE_CSS}</style>
       <rect width={w} height={height} fill="#FFFFFF" />
       <svg width={paper.w} height={paper.h} viewBox={`0 0 ${paper.w} ${paper.h}`}>
-        <CanvasPageHeader paper={paper} header={header} />
+        {header && <CanvasPageHeader paper={paper} header={header} />}
         {page.elements.map((el) => (
           <CanvasElementView key={el.id} el={el} />
         ))}
@@ -82,8 +82,15 @@ export interface ExportedPage {
   links: { x: number; y: number; w: number; h: number; url: string }[];
 }
 
-/** Every page as one self-contained SVG (pictures embedded, notes at the side). */
-export const exportPages = async (doc: ICanvasDoc, header: CanvasHeader): Promise<ExportedPage[]> => {
+/**
+ * Every page as one self-contained SVG (pictures embedded, notes at the side).
+ * `header: null` leaves the header band out (the tech pack PDF draws its own).
+ */
+export const exportPages = async (
+  doc: ICanvasDoc,
+  header: CanvasHeader | null,
+  { notes: withNotes = true }: { notes?: boolean } = {}
+): Promise<ExportedPage[]> => {
   const [{ createRoot }, { flushSync }] = await Promise.all([import("react-dom/client"), import("react-dom")]);
   const paper = PAPER_SIZES[doc.paper];
   const host = document.createElement("div");
@@ -93,7 +100,8 @@ export const exportPages = async (doc: ICanvasDoc, header: CanvasHeader): Promis
 
   try {
     const out: ExportedPage[] = [];
-    for (const page of doc.pages) {
+    for (const original of doc.pages) {
+      const page = withNotes ? original : { ...original, notes: [] };
       const notes = printable(page.notes);
       // Long notes make the page taller instead of being cut off.
       flushSync(() =>
@@ -133,7 +141,47 @@ export const exportPages = async (doc: ICanvasDoc, header: CanvasHeader): Promis
   }
 };
 
-const rasterize = async ({ svg, w, h }: ExportedPage) => {
+function NotesSheet({ notes, width, height }: { notes: ICanvasNote[]; width: number; height: number }) {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
+      <style>{NOTE_CSS}</style>
+      <rect width={width} height={height} fill="#FFFFFF" />
+      <foreignObject x={0} y={0} width={width} height={height}>
+        <NotesColumn notes={notes} width={width} />
+      </foreignObject>
+    </svg>
+  );
+}
+
+/** A page's notes alone, `width` units wide (the tech pack PDF sets them beside the page); null = no notes. */
+export const exportNotes = async (notes: ICanvasNote[], width: number): Promise<ExportedPage | null> => {
+  const list = printable(notes);
+  if (!list.length) return null;
+  const [{ createRoot }, { flushSync }] = await Promise.all([import("react-dom/client"), import("react-dom")]);
+  const host = document.createElement("div");
+  host.style.cssText = "position:absolute;left:-99999px;top:0";
+  document.body.append(host);
+  const root = createRoot(host);
+  try {
+    flushSync(() =>
+      root.render(
+        <>
+          <style>{NOTE_CSS}</style>
+          <NotesColumn notes={list} width={width} />
+        </>
+      )
+    );
+    const height = Math.ceil(host.offsetHeight) + 4;
+    flushSync(() => root.render(<NotesSheet notes={list} width={width} height={height} />));
+    return { svg: new XMLSerializer().serializeToString(host.querySelector("svg")!), w: width, h: height, links: [] };
+  } finally {
+    root.unmount();
+    host.remove();
+  }
+};
+
+/** One exported page as a JPEG data URL. */
+export const rasterize = async ({ svg, w, h }: ExportedPage) => {
   const img = new Image();
   img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   await img.decode();

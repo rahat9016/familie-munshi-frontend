@@ -1,171 +1,293 @@
+import { IMaterial } from "@/src/components/admin/Materials/types";
+import { IColorway } from "@/src/lib/redux/features/colorway/colorwayTypes";
+import { ICareLabel } from "@/src/types/careLabel";
+import { ITimeSchedule } from "@/src/types/playbook";
+import { ISizeRange } from "@/src/types/sizeChart";
+import { IStyleProperties } from "@/src/types/styleProperties";
 import {
+  DocState,
   IDataSheetRef,
   IGeneratedPdf,
-  IMaterialCost,
+  ILabeledImage,
   ISample,
-  IStyleReview,
-  ISpecSheet,
   ISupplierRequest,
+  PromoteStatus,
 } from "@/src/types/styleWorkspace";
-import { SELECTED_SIZES } from "../../../data/mockWorkspaceData";
-import { toJpeg } from "../../../utils/pdfImage";
-import { createPdf, decorate, NAVY, ORANGE, storePdf } from "../../../utils/pdfUtils";
-import { shortDate } from "../../../utils/workspaceUtils";
+import { format, isValid, parseISO } from "date-fns";
+import { IStyleWorkspace } from "../../../hooks/useWorkspaceStore";
+import { articleNumber } from "../../../Properties/utils/styleProperties";
+import { translateComposition } from "../../../utils/fiberNames";
+import { createPdf, storePdf } from "../../../utils/pdfUtils";
+import { dateTime, shortDate } from "../../../utils/workspaceUtils";
 import { disclaimerOf } from "./supplierRequestFormData";
-import { noteText } from "../../../Canvas/utils/noteHtml";
-import { drawSpecTable } from "../../../Specification/Spec/utils/specPdf";
+import { createLayout, loadLogo, PageHead, Pair } from "./techPackLayout";
+import {
+  BomLookups,
+  drawBom,
+  drawCareComposition,
+  drawColorwaysAndSamples,
+  drawCover,
+  drawImageSheet,
+  drawReview,
+  drawSizeChart,
+  drawSpecSheet,
+  TechPackColorway,
+} from "./techPackSheets";
 
-interface TechPackInput {
+export interface TechPackInput {
   articleId: string;
   sr: ISupplierRequest;
+  /** Samples set to "Requested" — only these go to the supplier. */
   samples: ISample[];
   sheets: IDataSheetRef[];
-  materials: IMaterialCost[];
-  reviews: IStyleReview[];
-  /** Spec data sheets of the style (Specification → Spec). */
-  specSheets: ISpecSheet[];
-  /** Pictures of the style (Properties). */
-  pictures: { src: string; label: string }[];
+  promoteStatus: PromoteStatus;
+  p: IStyleProperties;
+  /** The style's Time Schedule (Properties): quarter, collection type, delivery date. */
+  schedule?: ITimeSchedule;
+  sizeRange?: ISizeRange;
+  sizes: string[];
+  colorways: TechPackColorway[];
+  /** Pictures of the style (Properties); the main one is the cover's sketch. */
+  pictures: ILabeledImage[];
+  mainPicture?: ILabeledImage;
+  ws: Pick<IStyleWorkspace, "imageSheets" | "specSheets" | "boms" | "sizeCharts" | "reviews">;
+  ranges: ISizeRange[];
+  careLabels: ICareLabel[];
+  colorLibrary: IColorway[];
+  materials: IMaterial[];
 }
 
-/**
- * Data package PDF sent to the supplier: cover sheet, requested samples, then
- * one section per selected data sheet in their order (PDF p.27–28).
- */
-export async function buildTechPackPdf({ articleId, sr, samples, sheets, materials, reviews, specSheets, pictures }: TechPackInput): Promise<IGeneratedPdf> {
-  const { pdf, autoTable } = await createPdf();
-  const finalY = () => (pdf as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY;
-  const heading = (text: string, y = 16) => {
-    pdf.setFontSize(14);
-    pdf.setTextColor(...NAVY);
-    pdf.text(text, 14, y);
-    pdf.setDrawColor(...ORANGE);
-    pdf.line(14, y + 2, 196, y + 2);
-  };
+const STATE: Record<DocState, string> = { DRAFT: "Draft", APPROVED: "Approved", FREEZED: "Freezed" };
 
-  // Cover sheet
-  if (sr.includeCoverSheet) {
-    heading(`${articleId} · ${sr.dataPackageTemplate} - ${articleId}: ${sr.supplier}`, 18);
-    autoTable(pdf, {
-      startY: 26,
-      theme: "grid",
-      styles: { fontSize: 9 },
-      columnStyles: { 0: { fontStyle: "bold", cellWidth: 55 } },
-      body: [
-        ["Supplier Request", sr.name],
-        ["SR Type", sr.srType],
-        ["Supplier Request Template", sr.template],
-        ["Data Package Template", sr.dataPackageTemplate],
-        ["Supplier", sr.supplier],
-        ["SR Due Date", shortDate(sr.dueDate) || "—"],
-        ["Data Sheets", sheets.map((s) => s.name).join(", ") || "—"],
+const row = (label: string, value: unknown): Pair => [label, value == null ? "" : String(value)];
+const yesNo = (value: boolean) => (value ? "Yes" : "No");
+/** "Approved-Production 8/25/2026, 8:07 AM", as in the client's sheet headers. */
+const stateLine = (state: string, phase: string, at: string) => `${state}${phase ? `-${phase}` : ""} ${dateTime(at)}`.trim();
+
+/** The sheet's own record: same name first, then the given fallbacks, then the first one. */
+const resolve = <T,>(list: T[], ...matches: ((item: T) => boolean)[]) =>
+  matches.reduce<T | undefined>((found, match) => found ?? list.find(match), undefined) ?? list[0];
+
+/** "December 29, 2026 at 9:14:29 AM Coordinated Universal Time". */
+export const generatedAt = (date = new Date()) =>
+  `${date.toLocaleString("en-US", { timeZone: "UTC", dateStyle: "long", timeStyle: "medium" })} Coordinated Universal Time`;
+
+/** The style's colorways from the Color Way library; the demo codes until it has its own. */
+export const techPackColorways = (library: IColorway[], articleId: string, activeCodes: string[]): TechPackColorway[] => {
+  const own = library.filter((c) => c.articleIds.includes(articleId));
+  if (!own.length)
+    return activeCodes.map((colorway) => ({
+      colorway,
+      name: "",
+      pantone: "",
+      standard: "",
+      sustLabelOff: false,
+      planSms: false,
+      startDate: "",
+      endDate: "",
+      clearanceDate: "",
+      active: true,
+    }));
+  return own.map((c) => ({
+    colorway: c.colorway,
+    name: c.name,
+    pantone: c.pantone,
+    standard: c.standard,
+    sustLabelOff: c.sustLabelOff,
+    planSms: c.planSms,
+    startDate: shortDate(c.startDate),
+    endDate: shortDate(c.endDate),
+    clearanceDate: shortDate(c.clearanceDate),
+    active: c.active,
+  }));
+};
+
+/**
+ * Data package PDF sent to the supplier, in the layout of the client's Centric8
+ * "Full WS" (review 29.12.2026): cover sheet with disclaimer, properties and main
+ * sketch, colorways and requested samples, then every selected data sheet in its
+ * order. Every page carries the FAMILIE MUNSHI header bar with the logo.
+ */
+export async function buildTechPackPdf(input: TechPackInput): Promise<IGeneratedPdf> {
+  const { articleId, sr, samples, sheets, p, ws } = input;
+  const [{ pdf, autoTable }, logo] = await Promise.all([createPdf(), loadLogo()]);
+  const packageName = `${sr.dataPackageTemplate} - ${articleId}: ${sr.supplier}`;
+  const L = createLayout(pdf, autoTable, { docTitle: packageName, logo });
+  const coverHead: PageHead = { article: articleId, title: packageName, right: generatedAt() };
+  const head = (title: string, right: string): PageHead => ({ article: articleId, title, right });
+
+  // Filled from the rest of the style where the client's sheet has fields we don't keep on Properties.
+  const article = articleNumber(p.classification, articleId);
+  const dates = { ...input.schedule?.dates, ...p.scheduleDates };
+  const delivery = parseISO(dates.deliveryFrom || dates.deliveryTill || "");
+  const deliveryMonth = isValid(delivery) ? format(delivery, "MMMM") : "";
+  const mainBom = resolve(
+    ws.boms,
+    (b) => sheets.some((s) => s.type === "Style BOM" && s.name === b.name),
+    (b) => b.phase === (sr.srType === "Production" ? "Production" : "Sample")
+  );
+  const mainComposition = (mainBom?.compositions ?? [])
+    .map((c) => {
+      const code = mainBom?.placements.find((x) => x.id === c.placementId)?.materialCode;
+      return `${c.keyMaterial}: ${[code, translateComposition(c.compositionText, "code")].filter(Boolean).join(", ")}`;
+    })
+    .join(" / ");
+  const team = resolve(ws.sizeCharts, (c) => sheets.some((s) => s.type === "Size Chart" && s.name === c.number))?.info;
+  const sizes = input.sizes.length > 1 ? `${input.sizes[0]}-${input.sizes[input.sizes.length - 1]}` : input.sizes.join("");
+
+  if (sr.includeCoverSheet)
+    await drawCover(L, {
+      head: coverHead,
+      disclaimer: disclaimerOf(sr),
+      message: sr.coverMessage,
+      mainPicture: input.mainPicture,
+      properties: [
+        [
+          row("Article", article),
+          row("Promote Status", input.promoteStatus),
+          row("Style", articleId),
+          row("Department", p.department),
+          row("Collection", p.collection),
+          row("Collection Type", input.schedule?.collectionType),
+          row("Category", p.category),
+          row("Promotional Month", p.promotionalMonth),
+        ],
+        [
+          row("Quarter", input.schedule?.quarter),
+          row("Delivery Month", deliveryMonth),
+          row("Timeschedule Theme", p.timeSchedule),
+          row("Assigned Branch", p.assignedBranch),
+          row("Designated Supplier", sr.supplier),
+          row("Supplier Request", sr.name),
+          row("SR Type", sr.srType),
+          row("SR Due Date", shortDate(sr.dueDate)),
+        ],
+      ],
+      more: [
+        {
+          title: "Properties",
+          sets: [
+            [
+              row("SMS Qty.", p.smsQuantity),
+              row("Proto Qty.", p.protoQuantity),
+              row("Product Group", mainBom?.placements.find((x) => x.section === "Fabric")?.materialClass),
+              row("Main Materials Composition", mainComposition),
+              row("Fit", p.fit),
+              row("Style Name", team?.styleName),
+              row("Special Comment", p.specialComment),
+              row("General Comment", p.generalComment),
+            ],
+            [
+              row("Sizes", sizes),
+              row("Default Size", input.sizeRange?.defaultSize),
+              row("Size Range", input.sizeRange?.name),
+              row("Size Chart Template", p.sizeChartTemplate),
+              row("Designer", team?.designer),
+              row("Technician", team?.technician),
+              row("Merchandiser", team?.merchandiser),
+              row("Pattern Maker", team?.patternMaker),
+            ],
+          ],
+        },
+        {
+          title: "Additional Information",
+          sets: [
+            [row("Active Colorways", input.colorways.filter((c) => c.active).map((c) => c.colorway).join(", ")), row("Copied From", p.copiedFrom)],
+            [row("Active", yesNo(p.active)), row("Data Locked", yesNo(p.dataLocked)), row("Virtual Trial", yesNo(p.virtualTrial))],
+          ],
+        },
+        {
+          title: "Packing Instructions",
+          sets: [[row("Packing Code", p.packingCode), row("Packing Comment", p.packingComment)], [row("Transport Mode", p.transportMode)]],
+        },
+        { title: "Sustainability", sets: [[row("Sustainable Product", yesNo(p.sustainability))], []] },
+        { title: "Print on Care Label", sets: [[row("Manufacturers Address", p.address)], [row("Designed in", p.designedIn)]] },
       ],
     });
-    let y = finalY() + 10;
-    pdf.setFontSize(11);
-    pdf.setTextColor(...NAVY);
-    pdf.text("Message", 14, y);
-    pdf.setFontSize(9);
-    pdf.setTextColor(60);
-    const msg = pdf.splitTextToSize(sr.coverMessage || "—", 182);
-    pdf.text(msg, 14, y + 6);
-    y += 12 + msg.length * 4;
-    pdf.setFontSize(11);
-    pdf.setTextColor(...NAVY);
-    pdf.text("Disclaimer Text", 14, y);
-    pdf.setFontSize(8.5);
-    pdf.setTextColor(80);
-    pdf.text(pdf.splitTextToSize(disclaimerOf(sr).split("\n").join("\n\n"), 182), 14, y + 6);
-  }
 
-  // Samples
-  if (samples.length) {
-    if (sr.includeCoverSheet) pdf.addPage();
-    heading("Samples");
-    autoTable(pdf, {
-      startY: 22,
-      headStyles: { fillColor: NAVY },
-      styles: { fontSize: 8 },
-      head: [["Sample", "Type", "Color", "Size", "Qty", "Plan Handover", "Special Instructions"]],
-      body: samples.map((s) => [s.name, s.type, s.colorway, s.size, s.quantity, shortDate(s.planHandoverDate), s.specialInstructions]),
-    });
-  }
+  if (sr.includeCoverSheet || samples.length)
+    drawColorwaysAndSamples(
+      L,
+      coverHead,
+      input.colorways,
+      samples.map((s) => ({
+        name: s.name,
+        request: sr.name,
+        colorway: s.colorway,
+        size: s.size,
+        quantity: String(s.quantity ?? ""),
+        instructions: s.specialInstructions,
+        responsibleUsers: s.responsibleUsers,
+        supplierPo: s.supplierPo,
+        requestStatus: s.requestStatus,
+        srStatus: sr.srStatus,
+        planHandover: shortDate(s.planHandoverDate),
+      }))
+    );
+
+  const lookups: BomLookups = {
+    colorInfo: (color) => {
+      if (!color) return undefined;
+      const c = input.colorLibrary.find((x) => x.name === color || x.colorway === color || x.code === color);
+      if (c) return { pantone: c.pantone, hex: c.colorHex };
+      const m = input.materials.flatMap((x) => x.coloredMaterials ?? []).find((x) => x.name === color);
+      return m ? { pantone: m.pantone, hex: "" } : undefined;
+    },
+    materialImage: (code) => input.materials.find((m) => m.code === code)?.image || undefined,
+  };
 
   for (const sheet of sheets) {
-    pdf.addPage();
-    heading(`${sheet.type} · ${sheet.name}`);
-    pdf.setFontSize(8);
-    pdf.setTextColor(110);
-    pdf.text(`Phase: ${sheet.phase || "—"}   State: ${sheet.state}   ${sheet.description}`, 14, 24);
-
-    if (sheet.type === "Image Data Sheet") {
-      for (const [i, img] of pictures.entries()) {
-        const [x, y] = [14 + (i % 3) * 62, 30 + Math.floor((i % 9) / 3) * 74];
-        if (i > 0 && i % 9 === 0) pdf.addPage();
-        const image = await toJpeg(img.src);
-        pdf.rect(x, y, 58, 58);
-        if (image) {
-          const scale = Math.min(58 / image.w, 58 / image.h);
-          const [w, h] = [image.w * scale, image.h * scale];
-          pdf.addImage(image.data, "JPEG", x + (58 - w) / 2, y + (58 - h) / 2, w, h);
-        }
-        pdf.setFontSize(7);
-        pdf.text(pdf.splitTextToSize(img.label, 58), x, y + 63);
+    switch (sheet.type) {
+      case "Image Data Sheet": {
+        const found = resolve(ws.imageSheets, (s) => s.name === sheet.name);
+        await drawImageSheet(
+          L,
+          head(found?.name ?? sheet.name, stateLine(STATE[found?.state ?? sheet.state], found?.phase ?? sheet.phase, found?.modifiedAt ?? sheet.modifiedAt)),
+          found?.images.length ? found.images : input.pictures
+        );
+        break;
       }
-    } else if (sheet.type === "Style BOM") {
-      autoTable(pdf, {
-        startY: 30,
-        headStyles: { fillColor: NAVY },
-        styles: { fontSize: 7.5 },
-        head: [["BOM Section", "Key Material", "Product", "Description", "Color", "Qty", "Wastage"]],
-        body: materials.map((m) => [m.section, m.keyMaterial, m.product, m.description, m.color, m.qty, `${m.wastage}%`]),
-      });
-    } else if (sheet.type === "Size Chart") {
-      autoTable(pdf, {
-        startY: 30,
-        headStyles: { fillColor: NAVY },
-        styles: { fontSize: 8 },
-        head: [["Dim", "Description", ...SELECTED_SIZES]],
-        body: [
-          ["0043", "waist", "38.3", "39.5", "40.8", "42.0", "43.3", "44.5"],
-          ["0044", "waistband height", "4.2", "4.2", "4.2", "4.2", "4.2", "4.2"],
-          ["0063", "hip distance from top edge", "17.0", "17.0", "17.0", "17.0", "17.0", "17.0"],
-          ["0084", "bottom width", "16.0", "16.4", "16.8", "17.2", "17.6", "18.0"],
-        ],
-      });
-    } else if (sheet.type === "Spec Data Sheet") {
-      // Only rows and columns with data entered (review of Spec 10.12.26).
-      let y = 30;
-      if (!specSheets.length) {
-        pdf.setFontSize(9);
-        pdf.setTextColor(110);
-        pdf.text("No spec data sheets on this style yet.", 14, y + 4);
+      case "Spec Data Sheet": {
+        const spec = resolve(ws.specSheets, (s) => s.name === sheet.name, (s) => s.specType === sheet.description);
+        await drawSpecSheet(L, head(spec?.name ?? sheet.name, stateLine(STATE[spec?.state ?? sheet.state], "", spec?.modifiedAt ?? sheet.modifiedAt)), spec, article);
+        break;
       }
-      for (const spec of specSheets) {
-        pdf.setFontSize(10);
-        pdf.setTextColor(...NAVY);
-        pdf.text(`${spec.specType} · ${spec.name}`, 14, y);
-        await drawSpecTable(pdf, autoTable, spec, y + 3);
-        y = finalY() + 10;
-        if (y > 250) {
-          pdf.addPage();
-          y = 20;
-        }
+      case "Style BOM": {
+        const bom = resolve(ws.boms, (b) => b.name === sheet.name, (b) => b.phase === sheet.phase);
+        const bomHead = head("BOM", stateLine(STATE[bom?.state ?? sheet.state], bom?.phase ?? sheet.phase, bom?.modifiedAt ?? sheet.modifiedAt));
+        await drawBom(L, bomHead, bom, lookups);
+        if (bom) await drawCareComposition(L, bomHead, bom, input.careLabels);
+        break;
       }
-    } else {
-      const review = reviews.find((r) => r.id === sheet.id);
-      const lines =
-        review?.canvas?.pages.flatMap((p, i) => [
-          `Page ${i + 1}`,
-          ...p.elements.filter((e) => e.text).map((e) => `• ${e.text}`),
-          ...p.notes.map((n) => noteText(n.text)).filter(Boolean).map((t) => `Note: ${t}`),
-        ]) ?? ["No canvas comments yet."];
-      pdf.setFontSize(9);
-      pdf.setTextColor(40);
-      pdf.text(pdf.splitTextToSize(lines.join("\n"), 182), 14, 32);
+      case "Size Chart": {
+        const chart = resolve(ws.sizeCharts, (c) => c.number === sheet.name, (c) => c.phase === sheet.phase);
+        await drawSizeChart(
+          L,
+          head(chart?.number ?? sheet.name, stateLine(STATE[chart?.state ?? sheet.state], chart?.phase ?? sheet.phase, chart?.modifiedAt ?? sheet.modifiedAt)),
+          chart,
+          input.ranges.find((r) => r.id === chart?.sizeRangeId),
+          {
+            article,
+            collection: p.collection,
+            timeSchedule: p.timeSchedule,
+            deliveryMonth,
+            branch: p.assignedBranch,
+            supplier: sr.supplier,
+            promoteStatus: input.promoteStatus,
+          }
+        );
+        break;
+      }
+      case "Style Review": {
+        const review = ws.reviews.find((r) => r.id === sheet.id);
+        await drawReview(L, head(review?.name ?? sheet.name, stateLine(review?.state ?? "Draft", "", review?.canvas?.updatedAt ?? review?.createdAt ?? "")), review);
+        break;
+      }
     }
   }
 
-  decorate(pdf, sr.dataPackageTemplate, `${articleId} · ${sr.name}`);
+  // Nothing picked at all: still one page with the header.
+  if (L.y === 0) L.page(coverHead);
+  L.finish();
   return storePdf(pdf, `${articleId} ${sr.name} - ${sr.dataPackageTemplate}.pdf`.replace(/[\\/:*?"<>|']/g, ""));
 }

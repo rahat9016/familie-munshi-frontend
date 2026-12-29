@@ -40,7 +40,7 @@ export default function WorkspaceSections({ tab, route }: { tab: string; route: 
     case "Orders":
       return <Orders articleId={route.articleId} />;
     case "Supplier Request":
-      return <SupplierRequests articleId={route.articleId} />;
+      return <SupplierRequests route={route} />;
     case "Sales Contract":
       return <SalesContract articleId={route.articleId} />;
     case "Inspections":

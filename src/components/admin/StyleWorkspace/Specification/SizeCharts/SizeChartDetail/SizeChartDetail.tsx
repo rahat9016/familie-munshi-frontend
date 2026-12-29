@@ -8,6 +8,7 @@ import { ImageSlot } from "@/src/components/admin/SizeChart/Templates/TemplateDe
 import PomRowsTable, {
   blankRow,
 } from "@/src/components/admin/SizeChart/Templates/TemplateDetail/MeasurementChart/PomRowsTable";
+import { ChartSource } from "@/src/components/admin/SizeChart/Templates/TemplateDetail/types";
 import TemplateInfoPanel from "@/src/components/admin/SizeChart/Templates/TemplateDetail/MeasurementChart/TemplateInfoPanel";
 import { buildSizeChartPdf } from "@/src/components/admin/SizeChart/Templates/TemplateDetail/utils/sizeChartPdf";
 import { Button } from "@/src/components/ui/button";
@@ -22,6 +23,7 @@ import { ArrowLeft, Check, ChevronDown, Lock } from "lucide-react";
 import { useState } from "react";
 import { toast } from "react-toastify";
 import { useStyleProperties } from "../../../hooks/useStyleProperties";
+import { useStyleSizeSetup } from "../../../hooks/useStyleSizeSetup";
 import { getWorkspace } from "../../../hooks/useWorkspaceStore";
 import PdfButtons from "../../../shared/PdfButtons";
 import PickerModal from "../../../shared/PickerModal";
@@ -32,6 +34,7 @@ import { useStyleChartOptions } from "../hooks/useStyleChartOptions";
 import { SizeChartDetailProps } from "../types";
 import { asTemplate, copyRows } from "../utils/styleSizeChart";
 import AddFromStyleChart from "./AddFromStyleChart";
+import AddFromStyleTemplate from "./AddFromStyleTemplate";
 import ChartScheduleView from "./ChartScheduleView";
 
 /** One size chart of a style: pictures, details and the graded POM table. */
@@ -47,8 +50,9 @@ export default function SizeChartDetail({
   const options = useStyleChartOptions().filter((o) => o.key !== `${articleId}:${chart.id}`);
   const { schedules } = usePlaybookStore();
   const { p } = useStyleProperties(articleId);
+  const setup = useStyleSizeSetup(articleId);
   const schedule = schedules.find((s) => s.name === p.timeSchedule);
-  const [picker, setPicker] = useState<"pom" | "chart">();
+  const [picker, setPicker] = useState<"pom" | ChartSource>();
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const range = ranges.find((r) => r.id === chart.sizeRangeId);
   // Approved or Freezed: read-only until Re-Open. Every write goes through
@@ -171,7 +175,7 @@ export default function SizeChartDetail({
         styleChart={{ poms, locked }}
         onRowsChange={(rows) => onChange({ rows })}
         onAddFromPom={() => setPicker("pom")}
-        onAddFromChart={() => setPicker("chart")}
+        onAddFromChart={setPicker}
       />
 
       {picker === "pom" && (
@@ -213,6 +217,21 @@ export default function SizeChartDetail({
           onAdd={(source, rows) => {
             onChange({ rows: [...chart.rows, ...copyRows(rows)] });
             toast.success(`${rows.length} row(s) added from ${source.number}`);
+            setPicker(undefined);
+          }}
+          onClose={() => setPicker(undefined)}
+        />
+      )}
+
+      {picker === "template" && (
+        <AddFromStyleTemplate
+          template={setup.template}
+          templateName={setup.templateName}
+          range={range}
+          chartRows={chart.rows}
+          onAdd={(rows) => {
+            onChange({ rows: [...chart.rows, ...copyRows(rows)] });
+            toast.success(`${rows.length} row(s) added from ${setup.templateName}`);
             setPicker(undefined);
           }}
           onClose={() => setPicker(undefined)}

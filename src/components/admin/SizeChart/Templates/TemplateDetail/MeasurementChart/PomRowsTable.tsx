@@ -341,7 +341,6 @@ export default function PomRowsTable({
               >
                 <FileStack className="size-4" /> New from Size Chart
               </DropdownMenuItem>
-              {!styleChart && (
               <DropdownMenuItem
                 onSelect={() => onAddFromChart("template")}
                 className="gap-2"
@@ -349,7 +348,6 @@ export default function PomRowsTable({
                 <LayoutTemplate className="size-4" /> New from Size Chart
                 Template
               </DropdownMenuItem>
-              )}
               <DropdownMenuItem
                 onSelect={() => add("divider")}
                 className="gap-2"

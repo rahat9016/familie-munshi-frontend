@@ -32,7 +32,10 @@ export interface PomRowsTableProps {
   range?: ISizeRange;
   onRowsChange: (rows: IMeasurementRow[]) => void;
   onAddFromPom: () => void;
-  /** "chart" = approved size charts, "template" = every template. */
+  /**
+   * "chart" = approved size charts, "template" = every template. On a style's
+   * size chart, "template" = the template picked on its Properties page.
+   */
   onAddFromChart: (source: ChartSource) => void;
   /**
    * Set on a style's size chart: header filters, POM search in new rows and

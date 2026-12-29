@@ -54,6 +54,19 @@ export interface ChartScheduleViewProps {
   onBack: () => void;
 }
 
+export interface AddFromStyleTemplateProps {
+  /** Template chosen on the style's Properties page (undefined = none, or it was deleted). */
+  template?: ISizeChartTemplate;
+  /** Name saved on the Properties page ("" = none picked). */
+  templateName: string;
+  /** This chart's size range: its sizes are the value columns. */
+  range?: ISizeRange;
+  /** Rows already in this chart, to mark POMs that are in it. */
+  chartRows: IMeasurementRow[];
+  onAdd: (rows: IMeasurementRow[]) => void;
+  onClose: () => void;
+}
+
 export interface AddFromStyleChartProps {
   options: StyleChartOption[];
   range?: ISizeRange;

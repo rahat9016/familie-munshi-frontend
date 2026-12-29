@@ -4,6 +4,7 @@ const TONES: Record<string, string> = {
   APPROVED: "bg-emerald-100 text-emerald-700",
   APPROVE: "bg-emerald-100 text-emerald-700",
   COMPLETED: "bg-emerald-100 text-emerald-700",
+  COMPLETE: "bg-emerald-100 text-emerald-700",
   PASSED: "bg-emerald-100 text-emerald-700",
   ISSUED: "bg-sky-100 text-sky-700",
   REQUESTED: "bg-sky-100 text-sky-700",

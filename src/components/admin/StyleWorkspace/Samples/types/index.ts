@@ -11,7 +11,8 @@ export interface SampleFormProps {
   colorwayOptions: string[];
   /** Sizes of the style (Properties). */
   sizeOptions: string[];
-  sizeRangeOptions: string[];
+  /** Every factory of the Supplier tab, by name. */
+  supplierOptions: string[];
 }
 
 export interface SampleFormModalProps extends SampleFormProps {

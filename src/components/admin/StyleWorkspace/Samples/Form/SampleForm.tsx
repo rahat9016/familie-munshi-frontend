@@ -1,6 +1,7 @@
 "use client";
 
 import ControlledInputField from "@/src/components/shared/FromController/ControlledInputField";
+import ControlledSearchableSelectField from "@/src/components/shared/FromController/ControlledSearchableSelectField";
 import ControlledSelectField from "@/src/components/shared/FromController/ControlledSelectField";
 import InputLabel from "@/src/components/shared/InputLabel";
 import { Button } from "@/src/components/ui/button";
@@ -12,12 +13,7 @@ import ChipMultiField from "../../shared/ChipMultiField";
 import { joinList, toOptions } from "../../utils/workspaceUtils";
 import { SampleFormType } from "../Schema";
 import { SampleFormProps } from "../types";
-import {
-  COLORS_SIZES_OPTIONS,
-  SUPPLIER_OPTIONS,
-  sampleName,
-  sampleOverview,
-} from "../utils/sampleFormData";
+import { COLORS_SIZES_OPTIONS, sampleName, sampleOverview } from "../utils/sampleFormData";
 
 const L = "text-sm";
 
@@ -29,7 +25,7 @@ export default function SampleForm({
   articleId,
   colorwayOptions,
   sizeOptions,
-  sizeRangeOptions,
+  supplierOptions,
 }: SampleFormProps) {
   const methods = useFormContext<SampleFormType>();
   const values = useWatch({ control: methods.control }) as Partial<SampleFormType>;
@@ -48,7 +44,14 @@ export default function SampleForm({
       <div className="space-y-4">
         <div>
           <InputLabel label="Supplier" required className={L} />
-          <ControlledSelectField name="supplier" options={SUPPLIER_OPTIONS} className="bg-light" />
+          <ControlledSearchableSelectField
+            name="supplier"
+            options={supplierOptions}
+            placeholder="Select supplier"
+            searchPlaceholder="Search factory..."
+            emptyMessage="No factory found."
+            className="bg-light"
+          />
         </div>
         <div>
           <InputLabel label="Sample" className={L} />
@@ -57,15 +60,6 @@ export default function SampleForm({
         <div>
           <InputLabel label="Type" required className={L} />
           <ControlledSelectField name="type" options={toOptions(SAMPLE_TYPES)} className="bg-light" />
-        </div>
-        <div>
-          <InputLabel label="Alternate Size Range" className={L} />
-          <ControlledSelectField
-            name="alternateSizeRange"
-            options={toOptions(sizeRangeOptions)}
-            placeholder="Select size range"
-            className="bg-light"
-          />
         </div>
         <div>
           <InputLabel label="Colors / Sizes" className={L} />

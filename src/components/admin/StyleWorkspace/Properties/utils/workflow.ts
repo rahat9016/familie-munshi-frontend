@@ -144,12 +144,12 @@ export const moveStatus = (
         template: auto.template as Parameters<typeof toSupplierRequest>[0]["template"],
         supplier: p.supplier,
         name,
-        requester: "",
         dueDate: "",
-        recipient: "",
         dataPackageTemplate: "Sourcing Worksheet",
       },
-      seedDataSheets(ctx.articleId)
+      seedDataSheets(ctx.articleId),
+      // Status before this promote: the promote itself then brings in the comment sheets.
+      ws.promoteStatus
     ),
     sampleIds: [sample.id],
   };

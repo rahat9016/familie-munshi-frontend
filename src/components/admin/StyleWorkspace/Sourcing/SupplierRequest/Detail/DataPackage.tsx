@@ -1,40 +1,55 @@
 "use client";
 
-import { useUrlTab } from "@/src/hooks/useUrlParam";
+import RearrangeMenu from "@/src/components/admin/Materials/MaterialGrid/RearrangeMenu";
+import CommentGrid from "@/src/components/admin/shared/CommentGrid/CommentGrid";
+import { useColumnOrder } from "@/src/components/admin/shared/CommentGrid/useColumnOrder";
+import { commentText } from "@/src/components/shared/CellComment/commentColors";
+import CommentModal from "@/src/components/shared/CellComment/CommentModal";
 import { Checkbox } from "@/src/components/ui/checkbox";
+import { useUrlTab } from "@/src/hooks/useUrlParam";
 import { cn } from "@/src/lib/utils";
-import { IDataSheetRef, ISupplierRequest } from "@/src/types/styleWorkspace";
-import { ArrowLeft, Plus, X } from "lucide-react";
+import { ICellComment } from "@/src/types/common/cellComment";
+import { ArrowLeft, Plus, RotateCcw } from "lucide-react";
 import { useState } from "react";
 import PickerModal from "../../../shared/PickerModal";
 import SectionCard, { InfoGrid } from "../../../shared/SectionCard";
 import StatusPill from "../../../shared/StatusPill";
 import { dateTime } from "../../../utils/workspaceUtils";
-import { DISCLAIMER } from "../utils/supplierRequestFormData";
-
-const TH = "border-b border-light-dark px-3 py-2 text-left text-xs font-semibold text-secondary";
-const TD = "border-b border-light-dark/60 px-3 py-2 text-xs text-secondary";
+import { DataPackageProps, GridCommentTarget } from "../types";
+import { DISCLAIMER, disclaimerOf, mergeSheetPick, sheetsOf } from "../utils/supplierRequestFormData";
+import { GetDataSheetColumns } from "./TableColumns/DataSheetColumns";
 
 const PACKAGE_TABS = ["Data Package", "Cover Sheet"] as const;
 
 /** Data Package (data sheets to print) + Cover Sheet (message, disclaimer). */
-export default function DataPackage({
-  articleId,
-  sr,
-  dataSheets,
-  onChange,
-  onBack,
-}: {
-  articleId: string;
-  sr: ISupplierRequest;
-  dataSheets: IDataSheetRef[];
-  onChange: (p: Partial<ISupplierRequest>) => void;
-  onBack: () => void;
-}) {
+export default function DataPackage({ articleId, sr, dataSheets, onChange, onBack }: DataPackageProps) {
   const [tab, setTab] = useUrlTab("packageTab", PACKAGE_TABS);
   const [picking, setPicking] = useState(false);
-  const selected = dataSheets.filter((d) => sr.dataSheetIds.includes(d.id));
+  const [commenting, setCommenting] = useState<GridCommentTarget>();
+  const selected = sheetsOf(sr, dataSheets).map((d) => ({ ...d, cellComments: sr.sheetComments?.[d.id] }));
   const packageName = `${sr.dataPackageTemplate} - ${articleId}: ${sr.supplier}`;
+
+  const allColumns = GetDataSheetColumns({
+    articleId,
+    onRemove: (d) => onChange({ dataSheetIds: sr.dataSheetIds.filter((x) => x !== d.id) }),
+  });
+  const movable = allColumns.filter((c) => c.key !== "actions");
+  const layout = useColumnOrder("sr-data-sheets", movable.map((c) => c.key));
+  const columns = [...layout.order, "actions"].flatMap((key) => allColumns.filter((c) => c.key === key));
+
+  const move = (ids: string[], targetId: string, after: boolean) => {
+    const rest = sr.dataSheetIds.filter((id) => !ids.includes(id));
+    const at = rest.indexOf(targetId) + (after ? 1 : 0);
+    onChange({ dataSheetIds: [...rest.slice(0, at), ...sr.dataSheetIds.filter((id) => ids.includes(id)), ...rest.slice(at)] });
+  };
+
+  const setComment = (id: string, key: string, comment: ICellComment | null) => {
+    const row = { ...sr.sheetComments?.[id] };
+    if (comment) row[key] = comment;
+    else delete row[key];
+    onChange({ sheetComments: { ...sr.sheetComments, [id]: row } });
+  };
+  const commented = selected.find((d) => d.id === commenting?.id);
 
   return (
     <div className="space-y-4">
@@ -70,40 +85,29 @@ export default function DataPackage({
           <SectionCard
             title="Data Sheets"
             actions={
-              <button type="button" onClick={() => setPicking(true)} className="inline-flex h-8 items-center gap-1 rounded-md bg-sky-600 px-3 text-xs font-semibold text-white hover:bg-sky-700">
-                <Plus className="size-3.5" /> Select Data Sheets
-              </button>
+              <div className="flex items-center gap-2">
+                <RearrangeMenu
+                  order={layout.order}
+                  labels={Object.fromEntries(movable.map((c) => [c.key, c.header]))}
+                  onChange={layout.setOrder}
+                  onReset={layout.reset}
+                  className="h-8 gap-2 px-2 text-xs"
+                />
+                <button type="button" onClick={() => setPicking(true)} className="inline-flex h-8 items-center gap-1 rounded-md bg-sky-600 px-3 text-xs font-semibold text-white hover:bg-sky-700">
+                  <Plus className="size-3.5" /> Select Data Sheets
+                </button>
+              </div>
             }
           >
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[52rem] border-collapse">
-                <thead className="bg-[#E3E8F2]">
-                  <tr>{["Data Sheet", "Type", "Description", "Phase", "State", "State Modified Date", "State Modified By", "Product", ""].map((h) => <th key={h} className={TH}>{h}</th>)}</tr>
-                </thead>
-                <tbody>
-                  {selected.length === 0 && (
-                    <tr><td colSpan={9} className="p-8 text-center text-sm text-secondary-gary">No data sheets — the PDF will only contain the cover sheet and samples.</td></tr>
-                  )}
-                  {selected.map((d) => (
-                    <tr key={d.id}>
-                      <td className={`${TD} text-primary`}>{d.name}</td>
-                      <td className={TD}>{d.type}</td>
-                      <td className={TD}>{d.description}</td>
-                      <td className={TD}>{d.phase}</td>
-                      <td className={TD}><StatusPill value={d.state} /></td>
-                      <td className={TD}>{dateTime(d.modifiedAt)}</td>
-                      <td className={TD}>{d.modifiedBy}</td>
-                      <td className={TD}>{articleId}</td>
-                      <td className={`${TD} w-8`}>
-                        <button type="button" aria-label={`Remove ${d.name}`} onClick={() => onChange({ dataSheetIds: sr.dataSheetIds.filter((x) => x !== d.id) })} className="text-rose-500 hover:text-rose-700">
-                          <X className="size-4" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <CommentGrid
+              columns={columns}
+              rows={selected}
+              emptyMessage="No data sheets — the PDF will only contain the cover sheet and samples."
+              onMove={move}
+              onColumnMove={layout.move}
+              onEditComment={(row, column) => setCommenting({ id: row.id, key: column.key, header: column.header })}
+              onResetComment={(row, column) => setComment(row.id, column.key, null)}
+            />
           </SectionCard>
         </>
       ) : (
@@ -125,10 +129,41 @@ export default function DataPackage({
             />
           </div>
           <div>
-            <h3 className="mb-1 text-base font-semibold text-secondary">Disclaimer Text</h3>
-            {DISCLAIMER.map((p) => <p key={p} className="text-sm italic text-secondary-gary">{p}</p>)}
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <h3 className="text-base font-semibold text-secondary">Disclaimer Text</h3>
+              {sr.disclaimer !== undefined && sr.disclaimer !== DISCLAIMER.join("\n") && (
+                <button
+                  type="button"
+                  onClick={() => onChange({ disclaimer: undefined })}
+                  className="inline-flex items-center gap-1 text-xs text-secondary-gary hover:text-primary"
+                >
+                  <RotateCcw className="size-3" /> Default text
+                </button>
+              )}
+            </div>
+            <textarea
+              value={disclaimerOf(sr)}
+              onChange={(e) => onChange({ disclaimer: e.target.value })}
+              aria-label="Disclaimer text"
+              maxLength={3000}
+              rows={5}
+              className="w-full resize-y rounded-md border border-light-dark bg-light p-3 text-sm italic text-secondary outline-none focus:border-primary"
+            />
           </div>
         </SectionCard>
+      )}
+
+      {commenting && commented && (
+        <CommentModal
+          key={`${commenting.id}-${commenting.key}`}
+          context={`${commenting.header} · ${commented.name}`}
+          initial={commented.cellComments?.[commenting.key]}
+          onSave={(c) => {
+            setComment(commenting.id, commenting.key, commentText(c.html) || c.color ? c : null);
+            setCommenting(undefined);
+          }}
+          onClose={() => setCommenting(undefined)}
+        />
       )}
 
       {picking && (
@@ -149,7 +184,7 @@ export default function DataPackage({
             { header: "State Modified By", render: (d) => d.modifiedBy },
           ]}
           onSave={(rows) => {
-            onChange({ dataSheetIds: rows.map((r) => r.id) });
+            onChange({ dataSheetIds: mergeSheetPick(sr, rows) });
             setPicking(false);
           }}
           onClose={() => setPicking(false)}

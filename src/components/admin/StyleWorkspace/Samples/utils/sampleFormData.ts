@@ -1,19 +1,17 @@
 import { ISample, SampleType } from "@/src/types/styleWorkspace";
 import { newLocalId, nowIso } from "@/src/utils/createLocalStore";
-import { SUPPLIERS } from "../../data/mockWorkspaceData";
 import { joinList, splitList } from "../../utils/workspaceUtils";
 import { SampleFormType } from "../Schema";
 
-export const SUPPLIER_OPTIONS = SUPPLIERS.map((s) => ({ label: s.name, value: s.name }));
 export const COLORS_SIZES_OPTIONS = [
   { label: "Colors and Sizes", value: "Colors and Sizes" },
   { label: "Colors only", value: "Colors only" },
 ];
 
-export const toFormValues = (item?: ISample): SampleFormType => ({
-  supplier: item?.supplier ?? SUPPLIERS[0].name,
+/** `supplier` = the style's supplier (Properties page), ticked for a new sample. */
+export const toFormValues = (item?: ISample, supplier = ""): SampleFormType => ({
+  supplier: item?.supplier ?? supplier,
   type: item?.type ?? "Development Sample",
-  alternateSizeRange: "",
   colorsSizesMode: item && !item.size ? "Colors only" : "Colors and Sizes",
   colors: splitList(item?.colorway ?? ""),
   sizes: splitList(item?.size ?? ""),
@@ -23,16 +21,15 @@ export const toFormValues = (item?: ISample): SampleFormType => ({
 export const sampleName = (type: string, articleId: string, supplier: string, color: string) =>
   `${type} - ${articleId} - ${supplier} - ${color}`;
 
-/** One sample per color × size (or per color when sizes are not used). */
-export const toNewSamples = (data: SampleFormType, articleId: string): ISample[] => {
-  const supplier = SUPPLIERS.find((s) => s.name === data.supplier);
+/** One sample per color × size (or per color when sizes are not used). `supplierId` = the factory's Supplier ID. */
+export const toNewSamples = (data: SampleFormType, articleId: string, supplierId = ""): ISample[] => {
   const sizes = data.colorsSizesMode === "Colors only" || !data.sizes.length ? [""] : data.sizes;
   return data.colors.flatMap((color) =>
     sizes.map((size) => ({
       id: newLocalId("smp"),
       name: sampleName(data.type, articleId, data.supplier, color),
       supplier: data.supplier,
-      supplierId: supplier?.id ?? "",
+      supplierId,
       type: data.type as SampleType,
       requestStatus: "Requested" as const,
       supplierRequest: "",
@@ -51,12 +48,11 @@ export const toNewSamples = (data: SampleFormType, articleId: string): ISample[]
   );
 };
 
-export const toSamplePatch = (data: SampleFormType, articleId: string, item: ISample): Partial<ISample> => {
-  const supplier = SUPPLIERS.find((s) => s.name === data.supplier);
+export const toSamplePatch = (data: SampleFormType, articleId: string, item: ISample, supplierId?: string): Partial<ISample> => {
   const color = joinList(data.colors) || item.colorway;
   return {
     supplier: data.supplier,
-    supplierId: supplier?.id ?? item.supplierId,
+    supplierId: supplierId ?? item.supplierId,
     type: data.type as SampleType,
     colorway: color,
     size: data.colorsSizesMode === "Colors only" ? "" : (joinList(data.sizes) || item.size),

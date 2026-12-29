@@ -3,7 +3,7 @@
 import RearrangeMenu from "@/src/components/admin/Materials/MaterialGrid/RearrangeMenu";
 import CommentGrid from "@/src/components/admin/shared/CommentGrid/CommentGrid";
 import { useColumnOrder } from "@/src/components/admin/shared/CommentGrid/useColumnOrder";
-import { useSizeChartStore } from "@/src/components/admin/SizeChart/hooks/useSizeChartStore";
+import { useSupplierList } from "@/src/components/admin/Suppliers/hooks/useSupplierList";
 import { commentText } from "@/src/components/shared/CellComment/commentColors";
 import CommentModal from "@/src/components/shared/CellComment/CommentModal";
 import DeleteConfirmDialog from "@/src/components/shared/DeleteConfirmDialog";
@@ -18,6 +18,7 @@ import { useMemo, useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import { toast } from "react-toastify";
 import { useStyleColorways } from "../hooks/useStyleColorways";
+import { useStyleProperties } from "../hooks/useStyleProperties";
 import { useStyleSizeSetup } from "../hooks/useStyleSizeSetup";
 import { updateWorkspace, useWorkspace } from "../hooks/useWorkspaceStore";
 import { ArticleRouteParams, canvasRoute } from "../utils/workspaceUtils";
@@ -38,7 +39,9 @@ export default function SamplesPage({ route }: { route: ArticleRouteParams }) {
   const router = useRouter();
   const { articleId } = route;
   const { samples, reviews } = useWorkspace(articleId);
-  const { ranges } = useSizeChartStore();
+  const factories = useSupplierList();
+  const { p } = useStyleProperties(articleId);
+  const codeOf = (name: string) => factories.find((f) => f.name === name)?.code;
   const colorwayOptions = useStyleColorways(articleId);
   const { sizes } = useStyleSizeSetup(articleId);
   const [formState, setFormState] = useState<SampleFormState>({ open: false });
@@ -61,7 +64,7 @@ export default function SamplesPage({ route }: { route: ArticleRouteParams }) {
   });
 
   const openForm = (item?: ISample) => {
-    methods.reset(toFormValues(item));
+    methods.reset(toFormValues(item, p.supplier));
     setFormState({ open: true, item });
   };
   const closeForm = () => setFormState({ open: false });
@@ -72,15 +75,15 @@ export default function SamplesPage({ route }: { route: ArticleRouteParams }) {
   const onSubmit = (data: SampleFormType, andNew: boolean) => {
     const editing = formState.item;
     if (editing) {
-      patch(editing, toSamplePatch(data, articleId, editing));
+      patch(editing, toSamplePatch(data, articleId, editing, codeOf(data.supplier)));
       toast.success("Sample updated");
       closeForm();
       return;
     }
-    const created = toNewSamples(data, articleId);
+    const created = toNewSamples(data, articleId, codeOf(data.supplier));
     updateWorkspace(articleId, (ws) => ({ samples: [...ws.samples, ...created] }));
     toast.success(`${created.length} sample(s) generated`);
-    if (andNew) methods.reset(toFormValues());
+    if (andNew) methods.reset(toFormValues(undefined, p.supplier));
     else closeForm();
   };
 
@@ -234,7 +237,7 @@ export default function SamplesPage({ route }: { route: ArticleRouteParams }) {
           onCancel={closeForm}
           articleId={articleId}
           colorwayOptions={colorwayOptions}
-          sizeRangeOptions={ranges.map((r) => r.name)}
+          supplierOptions={factories.map((f) => f.name)}
         />
       </FormProvider>
 

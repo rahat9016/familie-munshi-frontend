@@ -6,9 +6,7 @@ export const supplierRequestSchema = Yup.object({
   template: Yup.string().oneOf([...SR_TEMPLATES]).required("Template is required"),
   supplier: Yup.string().required("Supplier is required"),
   name: Yup.string().trim().required("Supplier request is required").max(80, "At most 80 characters"),
-  requester: Yup.string().default(""),
   dueDate: Yup.string().default(""),
-  recipient: Yup.string().default(""),
   dataPackageTemplate: Yup.string().oneOf([...DATA_PACKAGE_TEMPLATES]).required("Data package template is required"),
 });
 

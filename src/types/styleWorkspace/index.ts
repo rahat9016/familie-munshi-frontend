@@ -337,6 +337,9 @@ export const DATA_PACKAGE_TEMPLATES = [
 export const SR_STATES = ["DRAFT", "ISSUED", "COMPLETE"] as const;
 export type SrState = (typeof SR_STATES)[number];
 
+export const SR_STATUSES = ["Requested", "Completed", "Cancelled", "Rejected"] as const;
+export type SrStatus = (typeof SR_STATUSES)[number];
+
 export const DATA_SHEET_TYPES = [
   "Image Data Sheet",
   "Style BOM",
@@ -372,16 +375,30 @@ export interface ISupplierRequest {
   template: string;
   dataPackageTemplate: string;
   supplier: string;
-  requester: string;
-  recipient: string;
   dueDate: string;
+  /** Saved state; COMPLETE also shows once the style is promoted past `issuedAtStatus` (see `srStateOf`). */
   state: SrState;
-  srStatus: "Requested" | "Completed";
+  srStatus: SrStatus;
   sampleIds: string[];
+  /** Data sheets in print order; comment sheets (Style Review) are added last. */
   dataSheetIds: string[];
   includeCoverSheet: boolean;
   coverMessage: string;
+  /** Cover sheet disclaimer; undefined = the default text. */
+  disclaimer?: string;
+  /** Setup → Tech Pack "Special Comment". */
+  specialComment?: string;
   pdf: IGeneratedPdf | null;
+  /** Style's Promote Status when the PDF was generated / issued. */
+  issuedAtStatus?: PromoteStatus;
+  /** Promote Status the style's comment sheets were last added at (undefined = Concept). */
+  commentSyncStatus?: PromoteStatus;
+  /** Supplier Requests grid comments, keyed by column. */
+  cellComments?: Record<string, ICellComment>;
+  /** Setup → Tech Pack grid comments, keyed by column. */
+  techPackComments?: Record<string, ICellComment>;
+  /** Data Package → Data Sheets grid: comments per data sheet id, keyed by column. */
+  sheetComments?: Record<string, Record<string, ICellComment>>;
   stateModifiedAt: string;
   createdAt: string;
 }

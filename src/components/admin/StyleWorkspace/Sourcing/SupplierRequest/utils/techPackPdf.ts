@@ -11,7 +11,7 @@ import { SELECTED_SIZES } from "../../../data/mockWorkspaceData";
 import { toJpeg } from "../../../utils/pdfImage";
 import { createPdf, decorate, NAVY, ORANGE, storePdf } from "../../../utils/pdfUtils";
 import { shortDate } from "../../../utils/workspaceUtils";
-import { DISCLAIMER } from "./supplierRequestFormData";
+import { disclaimerOf } from "./supplierRequestFormData";
 import { noteText } from "../../../Canvas/utils/noteHtml";
 import { drawSpecTable } from "../../../Specification/Spec/utils/specPdf";
 
@@ -29,8 +29,8 @@ interface TechPackInput {
 }
 
 /**
- * Data package PDF sent to the supplier: cover sheet, samples, then one
- * section per selected data sheet (PDF p.27–28).
+ * Data package PDF sent to the supplier: cover sheet, requested samples, then
+ * one section per selected data sheet in their order (PDF p.27–28).
  */
 export async function buildTechPackPdf({ articleId, sr, samples, sheets, materials, reviews, specSheets, pictures }: TechPackInput): Promise<IGeneratedPdf> {
   const { pdf, autoTable } = await createPdf();
@@ -57,8 +57,6 @@ export async function buildTechPackPdf({ articleId, sr, samples, sheets, materia
         ["Supplier Request Template", sr.template],
         ["Data Package Template", sr.dataPackageTemplate],
         ["Supplier", sr.supplier],
-        ["Requester", sr.requester || "—"],
-        ["SR Recipient", sr.recipient || "—"],
         ["SR Due Date", shortDate(sr.dueDate) || "—"],
         ["Data Sheets", sheets.map((s) => s.name).join(", ") || "—"],
       ],
@@ -77,7 +75,7 @@ export async function buildTechPackPdf({ articleId, sr, samples, sheets, materia
     pdf.text("Disclaimer Text", 14, y);
     pdf.setFontSize(8.5);
     pdf.setTextColor(80);
-    pdf.text(pdf.splitTextToSize(DISCLAIMER.join("\n\n"), 182), 14, y + 6);
+    pdf.text(pdf.splitTextToSize(disclaimerOf(sr).split("\n").join("\n\n"), 182), 14, y + 6);
   }
 
   // Samples

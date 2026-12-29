@@ -26,7 +26,6 @@ import { InspectionCommentTarget, InspectionFormState, InspectionRow } from "./t
 import { stateFromChecks, toFormValues, toInspection, toInspectionPatch } from "./utils/inspectionFormData";
 import { buildInspectionPdf } from "./utils/inspectionPdf";
 import { useSupplierList } from "@/src/components/admin/Suppliers/hooks/useSupplierList";
-import { SUPPLIER_OPTIONS } from "../../Samples/utils/sampleFormData";
 import {
   hasFailedCheck,
   isBranchManager,
@@ -93,8 +92,8 @@ export default function InspectionsPage({ articleId }: { articleId?: string }) {
   const colorwayOptions = articleColorways.length ? articleColorways : ACTIVE_COLORWAYS;
 
   /** Passed Colorways (FGI) options: colorways inspected in the same style and batch, then the style's colorways. */
-  // Supplier tab names first, then the sample suppliers; one list for form and grid.
-  const supplierOptions = [...new Set([...supplierList.map((s) => s.name), ...SUPPLIER_OPTIONS.map((o) => o.value)])];
+  // Every factory of the Supplier tab; one list for form and grid.
+  const supplierOptions = supplierList.map((s) => s.name);
   const passedOptionsOf = (row: InspectionRow) => {
     const inBatch = inspections
       .filter((r) => r.articleId === row.articleId && r.batch.trim() === row.batch.trim())

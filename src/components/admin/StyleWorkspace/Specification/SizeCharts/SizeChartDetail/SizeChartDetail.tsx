@@ -27,6 +27,7 @@ import { useStyleSizeSetup } from "../../../hooks/useStyleSizeSetup";
 import { getWorkspace } from "../../../hooks/useWorkspaceStore";
 import PdfButtons from "../../../shared/PdfButtons";
 import PickerModal from "../../../shared/PickerModal";
+import StyleScheduleView from "../../../shared/StyleScheduleView";
 import { StateBanner } from "../../../shared/StatusPill";
 import { dateTime } from "../../../utils/workspaceUtils";
 import { STATE_BANNER } from "../../Bom/utils/bomUtils";
@@ -35,7 +36,6 @@ import { SizeChartDetailProps } from "../types";
 import { asTemplate, copyRows } from "../utils/styleSizeChart";
 import AddFromStyleChart from "./AddFromStyleChart";
 import AddFromStyleTemplate from "./AddFromStyleTemplate";
-import ChartScheduleView from "./ChartScheduleView";
 
 /** One size chart of a style: pictures, details and the graded POM table. */
 export default function SizeChartDetail({
@@ -82,9 +82,9 @@ export default function SizeChartDetail({
 
   if (scheduleOpen && schedule)
     return (
-      <ChartScheduleView
+      <StyleScheduleView
         articleId={articleId}
-        chartNumber={chart.number}
+        backLabel={`size chart ${chart.number}`}
         schedule={schedule}
         overrides={p.scheduleDates ?? {}}
         onBack={() => setScheduleOpen(false)}

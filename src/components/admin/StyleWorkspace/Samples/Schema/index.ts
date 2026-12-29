@@ -6,7 +6,6 @@ export const sampleSchema = Yup.object({
   type: Yup.string()
     .oneOf([...SAMPLE_TYPES], "Select a sample type")
     .required("Type is required"),
-  alternateSizeRange: Yup.string().default(""),
   colorsSizesMode: Yup.string().oneOf(["Colors and Sizes", "Colors only"]).default("Colors and Sizes"),
   colors: Yup.array(Yup.string().required()).min(1, "Pick at least one color").required(),
   sizes: Yup.array(Yup.string().required())

@@ -33,6 +33,8 @@ export const decorate = (pdf: jsPDF, title: string, subtitle: string) => {
 
 /** Store the PDF body in IndexedDB and return its metadata. */
 export const storePdf = async (pdf: jsPDF, name: string): Promise<IGeneratedPdf> => {
+  // Viewers show the title instead of the blob URL's random id.
+  pdf.setProperties({ title: name.replace(/\.pdf$/i, "") });
   const dataUrl = pdf.output("datauristring");
   const meta: IGeneratedPdf = {
     id: newLocalId("pdf"),
@@ -54,6 +56,13 @@ export const downloadPdf = async (meta: IGeneratedPdf) => {
   a.href = dataUrl;
   a.download = meta.name;
   a.click();
+};
+
+/** Blob URL of a stored PDF for an in-page viewer (revoke it when done); null = no longer stored. */
+export const loadPdfUrl = async (meta: IGeneratedPdf): Promise<string | null> => {
+  const dataUrl = await getImage(key(meta.id));
+  if (!dataUrl) return null;
+  return URL.createObjectURL(await (await fetch(dataUrl)).blob());
 };
 
 export const mailtoFor = (subject: string, body: string) =>

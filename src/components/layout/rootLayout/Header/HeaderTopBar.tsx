@@ -1,5 +1,6 @@
 "use client";
 
+import { useIsClient } from "@/src/hooks/useIsClient";
 import { useAppSelector } from "@/src/lib/redux/hooks";
 import BrandLogo from "./BrandLogo";
 import GenderTabs from "./GenderTabs";
@@ -25,7 +26,14 @@ export default function HeaderTopBar({
     (state) => state.auth
   );
 
-  const cartCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
+  // Counts come from localStorage: 0 on the server and during hydration,
+  // real values once mounted (avoids a hydration mismatch on the badges).
+  const mounted = useIsClient();
+  const cartCount = mounted
+    ? cartItems.reduce((sum, item) => sum + item.quantity, 0)
+    : 0;
+  const wishlistCount = mounted ? wishlistIds.length : 0;
+  const trialRoomCount = mounted ? trialRoomIds.length : 0;
 
   return (
     <>
@@ -45,8 +53,8 @@ export default function HeaderTopBar({
           <div className="flex-shrink-0 z-10">
             <HeaderTopBarActions
               cartCount={cartCount}
-              wishlistCount={wishlistIds.length}
-              trialRoomCount={trialRoomIds.length}
+              wishlistCount={wishlistCount}
+              trialRoomCount={trialRoomCount}
               userInformation={userInformation}
               authLoading={authLoading}
             />

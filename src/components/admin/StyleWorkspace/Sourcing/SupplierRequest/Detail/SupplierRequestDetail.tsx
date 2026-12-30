@@ -142,6 +142,7 @@ export default function SupplierRequestDetail({ articleId, route, sr, samples, d
         careLabels,
         colorLibrary,
         materials,
+        madeIn: (factories.find((f) => f.name === p.supplier) ?? factories.find((f) => f.name === sr.supplier))?.country ?? "",
       });
       onChange({ pdf, ...issuedPatch(promoteStatus) });
       toast.success(issue ? "Supplier request issued — PDF created" : "Data package PDF generated — request issued");

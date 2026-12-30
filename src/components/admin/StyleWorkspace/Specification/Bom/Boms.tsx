@@ -58,9 +58,11 @@ export default function BomsPage({ articleId }: { articleId: string }) {
   const [deleting, setDeleting] = useState<IStyleBom>();
   const [commenting, setCommenting] = useState<{ id: string; key: string; header: string }>();
   const colorwayItems = useAppSelector((s) => s.colorway.items);
+  const { firstName, lastName } = useAppSelector((s) => s.auth.userInformation);
+  const userName = [firstName, lastName].filter(Boolean).join(" ");
 
   const patch = (id: string, p: Partial<IStyleBom>) =>
-    updateWorkspace(articleId, (ws) => ({ boms: patchById(ws.boms, id, { ...p, modifiedAt: nowIso() }) }));
+    updateWorkspace(articleId, (ws) => ({ boms: patchById(ws.boms, id, { ...p, modifiedAt: nowIso(), ...(userName ? { modifiedBy: userName } : {}) }) }));
   const add = (bom: IStyleBom) => {
     updateWorkspace(articleId, (ws) => ({ boms: [...ws.boms, bom] }));
     setOpenId(bom.id);

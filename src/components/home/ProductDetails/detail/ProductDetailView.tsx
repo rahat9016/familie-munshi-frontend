@@ -1,6 +1,5 @@
 "use client";
 
-import TeamwearBulkOrder, { BulkEntry } from "./TeamwearBulkOrder";
 import { addToCart } from "@/src/lib/redux/features/cart/cartSlice";
 import { toggleTrialRoom } from "@/src/lib/redux/features/trialRoom/trialRoomSlice";
 import { toggleWishlist } from "@/src/lib/redux/features/wishlist/wishlistSlice";
@@ -12,11 +11,23 @@ import { useState } from "react";
 import { toast } from "react-toastify";
 import ProductCarousel from "../../common/ProductCarousel";
 import { makeProducts } from "../../data/homeData";
+import ChangeProductModal from "../Designer/ChangeProductModal";
+import DesignActions from "../Designer/DesignActions";
+import DesignStage from "../Designer/DesignStage";
+import DesignToolbar from "../Designer/DesignToolbar";
+import { useProductDesigner } from "../Designer/hooks/useProductDesigner";
+import ArtworkPanel from "../Designer/Panels/ArtworkPanel";
+import EditTextPanel from "../Designer/Panels/EditTextPanel";
+import EditUploadPanel from "../Designer/Panels/EditUploadPanel";
+import NamesNumbersPanel from "../Designer/Panels/NamesNumbersPanel";
+import { requestDesignPrice } from "../Designer/utils/customDesignDocument";
+import { renderDesign } from "../Designer/utils/designImage";
 import Accordion, { SpecList } from "./Accordion";
 import ColorSwatches from "./ColorSwatches";
 import DeliveryInfo from "./DeliveryInfo";
 import Gallery from "./Gallery";
 import SizeSelect from "./SizeSelect";
+import TeamwearBulkOrder, { BulkEntry } from "./TeamwearBulkOrder";
 import { ProductDetail } from "./detailTypes";
 
 const CAROUSELS = [
@@ -48,6 +59,55 @@ export default function ProductDetailView({ product }: { product: ProductDetail 
   const { price, lastLowest, discountLabel } = selected?.price !== undefined ? { ...selected, price: selected.price } : product;
   const discounted = !!lastLowest && lastLowest > price;
   const hasTrial = product.virtualTrial !== false;
+
+  // "Start Designing" on Custom-Teamwear products (review 30.12.2026).
+  const designer = useProductDesigner(product.slug, activeColor, galleryImages.length);
+  const [changingProduct, setChangingProduct] = useState(false);
+  const showsDesign = designer.designing || designer.hasSaved;
+  const { panel, selected: picked } = designer;
+  const editPanel = !designer.designing
+    ? null
+    : panel === "artwork"
+      ? <ArtworkPanel designer={designer} />
+      : panel === "upload" && picked?.kind === "image"
+        ? <EditUploadPanel el={picked} designer={designer} onChangeProduct={() => setChangingProduct(true)} />
+        : panel === "text" && picked?.kind === "text"
+          ? <EditTextPanel el={picked} designer={designer} onChangeProduct={() => setChangingProduct(true)} />
+          : null;
+
+  /** The picture the design is on (the shown one, else the first with elements). */
+  const designPicture = async () => {
+    const views = [designer.view, ...galleryImages.map((_, i) => i)];
+    const view = views.find((v) => designer.elements.some((e) => e.view === v)) ?? designer.view;
+    return renderDesign(galleryImages[view] ?? galleryImages[0], designer.elements, view);
+  };
+  const colorwayCode = selected?.colorway || selected?.id || "";
+
+  const downloadDesign = async () => {
+    try {
+      const a = document.createElement("a");
+      a.href = await designPicture();
+      a.download = `${product.articleNumber ?? product.slug}-${colorwayCode}-design.png`;
+      a.click();
+    } catch {
+      toast.error("The picture could not be saved");
+    }
+  };
+
+  const getPrice = async () => {
+    try {
+      const name = await requestDesignPrice({
+        article: product.articleNumber ?? product.slug,
+        colorway: colorwayCode,
+        productTitle: product.title,
+        colorLabel: selected?.label || product.colourName,
+        picture: await designPicture(),
+      });
+      toast.success(`Design ${name} sent — we will confirm the price in the chat`);
+    } catch {
+      toast.error("The design could not be sent");
+    }
+  };
 
   const handleAddToBag = () => {
     if (product.sizes.length && !size) {
@@ -111,6 +171,17 @@ export default function ProductDetailView({ product }: { product: ProductDetail 
             key={activeColor}
             images={galleryImages}
             alt={product.title}
+            still={showsDesign}
+            view={showsDesign ? designer.view : undefined}
+            onActiveChange={designer.setView}
+            overlay={showsDesign ? (active) => <DesignStage designer={designer} view={active} editable={designer.designing} /> : undefined}
+            top={designer.designing ? <DesignToolbar designer={designer} /> : undefined}
+            rail={designer.designing && panel === "names" ? <NamesNumbersPanel designer={designer} /> : undefined}
+            below={
+              !designer.designing && designer.hasSaved ? (
+                <DesignActions onChangeProduct={() => setChangingProduct(true)} onRedesign={designer.start} onDownload={downloadDesign} onGetPrice={getPrice} />
+              ) : undefined
+            }
             badge={
               product.sustainable && (
                 <span className="flex items-center gap-1 rounded-md bg-green-100 px-2 py-1 text-xs font-bold uppercase text-green-700">
@@ -123,14 +194,24 @@ export default function ProductDetailView({ product }: { product: ProductDetail 
 
         {/* Info — fills the remaining ~35% after the gallery */}
         <div className="w-full lg:flex-1">
-          {/* Brand */}
-          <div className="mb-2">
+          {/* Brand — Custom-Teamwear products can be designed (button styled like the Shopping Consultant) */}
+          <div className="mb-2 flex items-start justify-between gap-3">
             <Link
               href={product.brandHref ?? "#"}
               className="text-base font-bold text-secondary underline underline-offset-2"
             >
               {product.brand}
             </Link>
+            {product.teamwear && (
+              <button
+                type="button"
+                data-start-designing
+                onClick={designer.start}
+                className="shrink-0 rounded-2xl bg-primary/20 px-2.5 py-1 text-center text-sm font-semibold leading-tight text-primary transition-transform hover:scale-105 hover:bg-primary/30"
+              >
+                Start <br /> Designing
+              </button>
+            )}
           </div>
 
           <h1 className="text-xl lg:text-3xl font-bold leading-snug text-secondary">{product.title}</h1>
@@ -159,8 +240,36 @@ export default function ProductDetailView({ product }: { product: ProductDetail 
             <p className="mb-2 text-sm text-gray-600">
               Colour: <span className="font-semibold text-secondary">{selected?.label || product.colourName}</span>
             </p>
-            <ColorSwatches colors={product.colors} activeId={activeColor} onSelect={setActiveColor} />
+            <ColorSwatches
+              colors={product.colors}
+              activeId={activeColor}
+              onSelect={(id) => {
+                setActiveColor(id);
+                designer.setView(0);
+              }}
+            />
           </div>
+
+          {editPanel}
+          {designer.designing && !editPanel && (
+            <div className="mt-4 rounded-xl border border-dashed border-primary/50 bg-primary/5 p-4 text-sm text-secondary">
+              <p className="font-semibold">Design your product</p>
+              <p className="mt-1 text-xs text-gray-600">
+                Use the buttons on the picture, paste a picture (Ctrl+V) or drop one on it. Drag to move; click it for more options.
+              </p>
+              <div className="mt-3 flex items-center gap-2">
+                <button type="button" onClick={() => void designer.save()} className="h-9 rounded-full border-2 border-secondary px-5 text-xs font-semibold hover:bg-secondary hover:text-white">
+                  Save Design
+                </button>
+                <button type="button" onClick={() => setChangingProduct(true)} className="h-9 border-2 border-secondary px-3 text-xs font-semibold hover:bg-light">
+                  Change Product
+                </button>
+              </div>
+            </div>
+          )}
+          <ChangeProductModal open={changingProduct} slug={product.slug} elements={designer.elements} onClose={() => setChangingProduct(false)} />
+
+          {!designer.designing && <>
 
           {/* Out of stock note */}
           {!product.inStock && (
@@ -319,6 +428,7 @@ export default function ProductDetailView({ product }: { product: ProductDetail 
             )}
           </div>
 
+          </>}
         </div>
       </div>
 

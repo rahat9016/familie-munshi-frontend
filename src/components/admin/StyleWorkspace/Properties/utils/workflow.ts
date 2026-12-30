@@ -1,7 +1,7 @@
 import { IStyleProperties } from "@/src/types/styleProperties";
 import { ISample, ISupplierRequest, PROMOTE_STATUSES, PromoteStatus } from "@/src/types/styleWorkspace";
 import { newLocalId, nowIso } from "@/src/utils/createLocalStore";
-import { seedDataSheets } from "../../data/mockSourcingData";
+import { workspaceDataSheets } from "../../Sourcing/SupplierRequest/utils/supplierRequestFormData";
 import { IStyleWorkspace } from "../../hooks/useWorkspaceStore";
 import { sampleName } from "../../Samples/utils/sampleFormData";
 import { toSupplierRequest } from "../../Sourcing/SupplierRequest/utils/supplierRequestFormData";
@@ -145,9 +145,9 @@ export const moveStatus = (
         supplier: p.supplier,
         name,
         dueDate: "",
-        dataPackageTemplate: "Sourcing Worksheet",
+        dataPackageTemplate: "Engineering Blueprint",
       },
-      seedDataSheets(ctx.articleId),
+      workspaceDataSheets(ws),
       // Status before this promote: the promote itself then brings in the comment sheets.
       ws.promoteStatus
     ),

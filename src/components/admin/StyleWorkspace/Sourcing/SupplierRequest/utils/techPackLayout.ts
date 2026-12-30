@@ -16,6 +16,8 @@ export const GRID: RGB = [200, 203, 208];
 /** Base size column of the POM table. */
 export const BASE_FILL: RGB = [208, 211, 216];
 const BAR: RGB = [217, 219, 223];
+/** Peach chip beside a heading, as in the client's mark-ups. */
+const TAG: RGB = [253, 224, 204];
 export const MARGIN = 10;
 /** Room kept free at the bottom for the page line and number. */
 const FOOTER = 16;
@@ -49,6 +51,39 @@ export const loadLogo = () =>
     };
     img.src = "/logo.png";
   });
+
+// Characters the PDF's built-in Helvetica can write (WinAnsi); others (Polish, Czech, Bangla …) need the browser's fonts.
+const WIN_ANSI = /^[\x00-\xFF\u0152\u0153\u0160\u0161\u0178\u017D\u017E\u0192\u02C6\u02DC\u2013\u2014\u2018-\u201A\u201C-\u201E\u2020-\u2022\u2026\u2030\u2039\u203A\u20AC\u2122]*$/;
+const PT_TO_MM = 25.4 / 72;
+
+/**
+ * Text lines starting at baseline `y`, `lineH` mm apart, in the PDF's current
+ * font, size and colour. Lines Helvetica can't encode are drawn by the browser
+ * (canvas) and placed as a picture at the same spot.
+ */
+export const drawLines = (pdf: jsPDF, lines: string[], x: number, y: number, lineH: number) => {
+  const size = pdf.getFontSize();
+  const bold = pdf.getFont().fontStyle.includes("bold");
+  lines.forEach((line, i) => {
+    const base = y + i * lineH;
+    if (WIN_ANSI.test(line)) return void pdf.text(line, x, base);
+    const px = 8; // canvas px per mm
+    const font = `${bold ? "bold " : ""}${size * PT_TO_MM * px}px Helvetica, Arial, "Noto Sans", sans-serif`;
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.font = font;
+    const w = Math.ceil(ctx.measureText(line).width) + 2;
+    const h = Math.ceil(size * PT_TO_MM * px * 1.4);
+    canvas.width = w;
+    canvas.height = h;
+    ctx.font = font;
+    ctx.fillStyle = pdf.getTextColor();
+    ctx.textBaseline = "alphabetic";
+    ctx.fillText(line, 0, h * 0.75);
+    pdf.addImage(canvas.toDataURL("image/png"), "PNG", x, base - (h * 0.75) / px, w / px, h / px);
+  });
+};
 
 /** Draw a picture centred inside a box, keeping its proportions. */
 export const fitImage = (pdf: jsPDF, img: PdfJpeg, x: number, y: number, boxW: number, boxH: number) => {
@@ -116,12 +151,22 @@ export function createLayout(pdf: jsPDF, autoTable: AutoTable, { docTitle, logo 
     y = top;
   };
 
-  const heading = (text: string) => {
+  /** Section title over a black rule; `tag` = a peach chip beside it (e.g. the image's colorway). */
+  const heading = (text: string, tag?: string) => {
     room(20);
     pdf.setFont("helvetica", "bold");
     pdf.setFontSize(11);
     pdf.setTextColor(...INK);
     pdf.text(text, MARGIN, y + 4);
+    if (tag) {
+      const x = MARGIN + pdf.getTextWidth(text) + 8;
+      pdf.setFontSize(9.5);
+      const w = Math.max(40, pdf.getTextWidth(tag) + 14);
+      pdf.setFillColor(...TAG);
+      pdf.roundedRect(x, y - 0.6, w, 6, 1, 1, "F");
+      pdf.text(tag, x + w / 2, y + 3.8, { align: "center" });
+      pdf.setFontSize(11);
+    }
     pdf.setDrawColor(...INK);
     pdf.setLineWidth(0.6);
     pdf.line(MARGIN, y + 6, W() - MARGIN, y + 6);

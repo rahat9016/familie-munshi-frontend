@@ -1,6 +1,6 @@
 import CareSymbol from "@/src/components/admin/CareLabelInfo/shared/CareSymbol";
 import { rangeColumns } from "@/src/components/admin/SizeChart/utils/sizeChartUtils";
-import { ICareLabel } from "@/src/types/careLabel";
+import { CARE_LANGUAGES, careTextIn, ICareLabel } from "@/src/types/careLabel";
 import { ISizeRange } from "@/src/types/sizeChart";
 import {
   BOM_SECTIONS,
@@ -13,13 +13,14 @@ import {
 } from "@/src/types/styleWorkspace";
 import type { CellDef, RowInput } from "jspdf-autotable";
 import { createElement } from "react";
-import { exportNotes, exportPages, rasterize } from "../../../Canvas/utils/canvasExport";
+import { exportPages, rasterize } from "../../../Canvas/utils/canvasExport";
+import { languageName } from "../../../Properties/utils/careInstructions";
 import { productColorsOf } from "../../../Specification/Bom/utils/bomUtils";
 import { drawSpecTable } from "../../../Specification/Spec/utils/specPdf";
 import { translateComposition } from "../../../utils/fiberNames";
 import { toJpeg } from "../../../utils/pdfImage";
 import { dateTime } from "../../../utils/workspaceUtils";
-import { BASE_FILL, fitImage, GRID, HEAD, INK, MARGIN, MUTED, PageHead, Pair, PdfJpeg, RGB, TechPackLayout, ZEBRA } from "./techPackLayout";
+import { BASE_FILL, drawLines, fitImage, GRID, HEAD, INK, MARGIN, MUTED, PageHead, Pair, PdfJpeg, RGB, TechPackLayout, ZEBRA } from "./techPackLayout";
 
 const note = (L: TechPackLayout, text: string) => {
   L.pdf.setFont("helvetica", "normal");
@@ -144,8 +145,6 @@ export interface SampleRow {
   size: string;
   quantity: string;
   instructions: string;
-  responsibleUsers: string;
-  supplierPo: string;
   requestStatus: string;
   srStatus: string;
   planHandover: string;
@@ -169,7 +168,7 @@ export function drawColorwaysAndSamples(L: TechPackLayout, head: PageHead, color
   });
 
   L.heading("Samples");
-  const columns = ["Sample", "Supplier Request", "Colorway", "Size", "Requested Qty", "Special Instructions", "Responsible Users", "Supplier PO", "Sample Request Status", "SR Status", "Plan Handover Date"];
+  const columns = ["Sample", "Supplier Request", "Colorway", "Size", "Requested Qty", "Special Instructions", "Sample Request Status", "SR Status", "Plan Handover Date"];
   const span = columns.length + 2;
   L.grid({
     // Data sheets belong to the request, not to one sample: their cells stay shaded (as on the client's sheet).
@@ -178,39 +177,40 @@ export function drawColorwaysAndSamples(L: TechPackLayout, head: PageHead, color
       ["Data Sheet", "Type"],
     ],
     body: samples.length
-      ? samples.map((s) => [s.name, s.request, s.colorway, s.size, s.quantity, s.instructions, s.responsibleUsers, s.supplierPo, s.requestStatus, s.srStatus, s.planHandover, "", ""])
+      ? samples.map((s) => [s.name, s.request, s.colorway, s.size, s.quantity, s.instructions, s.requestStatus, s.srStatus, s.planHandover, "", ""])
       : [[{ content: "No requested samples.", colSpan: span, styles: { textColor: MUTED } }]],
     foot: [displaying(samples.length, span)],
     showFoot: "lastPage",
-    styles: { fontSize: 6.2, cellPadding: 1.2 },
-    headStyles: { fontSize: 6.2, valign: "middle" },
+    styles: { fontSize: 7, cellPadding: 1.4 },
+    headStyles: { fontSize: 6.8, valign: "middle" },
     columnStyles: {
-      0: { cellWidth: 28, fontStyle: "bold" },
-      1: { cellWidth: 15 },
-      2: { cellWidth: 12 },
-      3: { cellWidth: 8 },
+      0: { cellWidth: 30, fontStyle: "bold" },
+      1: { cellWidth: 18 },
+      2: { cellWidth: 15 },
+      3: { cellWidth: 9 },
       4: { cellWidth: 15, halign: "right" },
-      5: { cellWidth: 21 },
-      6: { cellWidth: 15 },
-      7: { cellWidth: 15 },
-      8: { cellWidth: 14 },
-      9: { cellWidth: 13 },
-      10: { cellWidth: 14, halign: "right" },
-      11: { cellWidth: 10, fillColor: ZEBRA },
-      12: { cellWidth: 10, fillColor: ZEBRA },
+      5: { cellWidth: 36 },
+      6: { cellWidth: 16 },
+      7: { cellWidth: 16 },
+      8: { cellWidth: 15, halign: "right" },
+      9: { cellWidth: 10, fillColor: ZEBRA },
+      10: { cellWidth: 10, fillColor: ZEBRA },
     },
   });
 }
 
 // ── Image data sheet ──────────────────────────────────────────────────
 
-/** One labelled picture per page (client p.4–5). */
-export async function drawImageSheet(L: TechPackLayout, head: PageHead, images: ILabeledImage[]) {
+/** A labelled picture and the colorway of the image box it is in (Properties). */
+export type SheetImage = ILabeledImage & { colorway?: string };
+
+/** One labelled picture per page, its colorway beside the heading (client p.4–5, review 30.12.2026). */
+export async function drawImageSheet(L: TechPackLayout, head: PageHead, images: SheetImage[]) {
   const { pdf } = L;
-  const loaded = await Promise.all(images.map(async (i) => ({ label: i.label, img: await toJpeg(i.src) })));
-  for (const { label, img } of loaded.length ? loaded : [{ label: "", img: null }]) {
+  const loaded = await Promise.all(images.map(async (i) => ({ label: i.label, colorway: i.colorway, img: await toJpeg(i.src) })));
+  for (const { label, colorway, img } of loaded.length ? loaded : [{ label: "", colorway: undefined, img: null }]) {
     L.page(head);
-    L.heading("Labeled Images");
+    L.heading("Labeled Images", colorway ? `CW- ${colorway}` : undefined);
     const [x, y, w] = [MARGIN, L.y, L.width()];
     const h = L.bottom() - y - 2;
     const caption = 10;
@@ -292,7 +292,8 @@ const IMG_H = 12;
 
 /**
  * Placements grouped by BOM section with each colorway's colour (client p.7–10).
- * Two colorways fit beside the details; the rest follow on extra pages.
+ * Two colorways fit beside the details, so the full BOM repeats for every
+ * further two (review 30.12.2026).
  */
 export async function drawBom(L: TechPackLayout, head: PageHead, bom: IStyleBom | undefined, lookups: BomLookups) {
   const { pdf } = L;
@@ -309,11 +310,11 @@ export async function drawBom(L: TechPackLayout, head: PageHead, bom: IStyleBom 
     if (img) images.set(p.materialCode, img);
   }
 
-  const parts = [bom.colorways.slice(0, 2), ...chunk(bom.colorways.slice(2), 6)];
+  const parts = bom.colorways.length ? chunk(bom.colorways, 2) : [[]];
+  const cols = [...BOM_BASE, ...BOM_DETAIL];
   for (const [part, colorways] of parts.entries()) {
     if (part > 0) L.page(head, "landscape");
     L.heading("Placements");
-    const cols = [...BOM_BASE, ...(part === 0 ? BOM_DETAIL : [])];
     const span = cols.length + colorways.length * 2;
     const rows: (IBomPlacement | null)[] = [];
     const body: RowInput[] = [];
@@ -342,7 +343,7 @@ export async function drawBom(L: TechPackLayout, head: PageHead, bom: IStyleBom 
       head: [
         [
           ...cols.map((c): CellDef => ({ content: c.header, rowSpan: colorways.length ? 2 : 1 })),
-          ...colorways.map((cw): CellDef => ({ content: cw, colSpan: 2, styles: { halign: "center" } })),
+          ...colorways.map((cw): CellDef => ({ content: cw, colSpan: 2, styles: { halign: "center", fontSize: 9.5, fontStyle: "bold" } })),
         ],
         ...(colorways.length ? [colorways.flatMap(() => ["Color", "Color Specification Pantone"])] : []),
       ],
@@ -417,45 +418,60 @@ const careIcons = async (labels: ICareLabel[]) => {
   return out;
 };
 
-/** Composition and care labels of a BOM (client p.11). */
+/** Languages of the BOM's Care & Composition → Translations; German + English when none is picked. */
+export const bomLanguages = (bom: IStyleBom) => {
+  const picked = [...new Set(bom.translations.map((l) => languageName(l, CARE_LANGUAGES)))];
+  return picked.length ? picked : ["German", "English"];
+};
+
+/**
+ * Composition and care labels of a BOM (client p.11): one composition box in
+ * short codes, then one per translation language; every text care label in
+ * each of those languages (review 30.12.2026).
+ */
 export async function drawCareComposition(L: TechPackLayout, head: PageHead, bom: IStyleBom, careLabels: ICareLabel[]) {
   const { pdf } = L;
   const labels = bom.careLabelIds.flatMap((id) => careLabels.filter((l) => l.id === id));
   if (!bom.compositions.length && !labels.length) return;
+  const languages = bomLanguages(bom);
   L.page(head, "landscape");
 
   L.heading("Composition");
   if (!bom.compositions.length) note(L, "No composition selected.");
   else {
-    // One box per language, like the client's sheet: short codes, German, English.
-    const boxW = (L.width() - 12) / 3 > 80 ? 80 : (L.width() - 12) / 3;
+    const perRow = 3;
+    const gap = 6;
+    const boxW = Math.min(80, (L.width() - gap * (perRow - 1)) / perRow);
     pdf.setFontSize(8);
-    const boxes = (["code", "de", "en"] as const).map((lang) =>
+    const boxes = ["code", ...languages].map((lang) =>
       bom.compositions.map((c) => ({
         title: c.keyMaterial || "—",
         lines: pdf.splitTextToSize(translateComposition(c.compositionText, lang) || "—", boxW - 4) as string[],
       }))
     );
     const heightOf = (entries: (typeof boxes)[number]) => entries.reduce((h, e) => h + 4 + e.lines.length * 3.6 + 3, 3);
-    const boxH = Math.max(...boxes.map(heightOf));
-    L.room(boxH + 4);
-    boxes.forEach((entries, i) => {
-      const x = MARGIN + i * (boxW + 6);
-      pdf.setDrawColor(...GRID);
-      pdf.setLineDashPattern([1, 1], 0);
-      pdf.rect(x, L.y, boxW, boxH);
-      pdf.setLineDashPattern([], 0);
-      let y = L.y + 5;
-      for (const e of entries) {
-        pdf.setFont("helvetica", "bold");
-        pdf.setTextColor(...INK);
-        pdf.text(e.title, x + 2, y);
-        pdf.setFont("helvetica", "normal");
-        pdf.text(e.lines, x + 2, y + 3.8);
-        y += 4 + e.lines.length * 3.6 + 3;
-      }
-    });
-    L.y += boxH + 6;
+    for (const row of chunk(boxes, perRow)) {
+      const boxH = Math.max(...row.map(heightOf));
+      L.room(boxH + 4);
+      row.forEach((entries, i) => {
+        const x = MARGIN + i * (boxW + gap);
+        pdf.setDrawColor(...GRID);
+        pdf.setLineDashPattern([1, 1], 0);
+        pdf.rect(x, L.y, boxW, boxH);
+        pdf.setLineDashPattern([], 0);
+        let y = L.y + 5;
+        for (const e of entries) {
+          pdf.setFont("helvetica", "bold");
+          pdf.setTextColor(...INK);
+          pdf.text(e.title, x + 2, y);
+          pdf.setFont("helvetica", "normal");
+          drawLines(pdf, e.lines, x + 2, y + 3.8, 3.6);
+          y += 4 + e.lines.length * 3.6 + 3;
+        }
+      });
+      L.y += boxH + 4;
+    }
+    L.y += 2;
   }
 
   L.heading("Care Labels");
@@ -475,11 +491,15 @@ export async function drawCareComposition(L: TechPackLayout, head: PageHead, bom
   }
   if (icons.size) L.y += size + 6;
 
-  // Text labels in three columns: name underlined, then German and English.
+  // Text labels in three columns: name underlined, then its text in every language.
   const colW = (L.width() - 12) / 3;
   const texts = labels.filter((l) => l.purpose === "Text");
   for (const row of chunk(texts, 3)) {
-    const blocks = row.map((l) => [l.german, l.english, ...Object.values(l.translations ?? {})].filter(Boolean).flatMap((t) => pdf.setFontSize(8).splitTextToSize(t, colW) as string[]));
+    pdf.setFont("helvetica", "normal");
+    pdf.setFontSize(8);
+    const blocks = row.map((l) =>
+      [...new Set(languages.map((lang) => careTextIn(l, lang).trim()).filter(Boolean))].flatMap((t) => pdf.splitTextToSize(t, colW) as string[])
+    );
     const h = 5 + Math.max(...blocks.map((b) => b.length)) * 3.6 + 3;
     L.room(h);
     row.forEach((l, i) => {
@@ -491,7 +511,7 @@ export async function drawCareComposition(L: TechPackLayout, head: PageHead, bom
       pdf.setDrawColor(...INK);
       pdf.line(bx, L.y + 3.7, bx + pdf.getTextWidth(l.name), L.y + 3.7);
       pdf.setFont("helvetica", "normal");
-      pdf.text(blocks[i], bx, L.y + 7.4);
+      drawLines(pdf, blocks[i], bx, L.y + 7.4, 3.6);
     });
     L.y += h;
   }
@@ -563,7 +583,7 @@ export async function drawSizeChart(L: TechPackLayout, head: PageHead, chart: IS
       ],
       [
         ["Designer", info.designer],
-        ["Technician", info.technician],
+        ["Engineer", info.technician],
         ["Pattern Maker", info.patternMaker],
         ["Merchandiser", info.merchandiser],
         ["Revision Comment", info.revisionComment],
@@ -611,37 +631,38 @@ export async function drawSizeChart(L: TechPackLayout, head: PageHead, chart: IS
 
 // ── Comment sheet (style review) ──────────────────────────────────────
 
-/** Px of the notes column per mm on the PDF page: 11 px text ≈ 9 pt. */
-const NOTE_PX_PER_MM = 1 / 0.3;
+/** Soft light green of an approved comment once the style is free for production. */
+const APPROVED_NOTE_FILL = "#E7F6EC";
+
+export interface ReviewPrint {
+  /** Approved comment + style "Free For Production": note boxes turn light green. */
+  green: boolean;
+}
 
 /**
- * One landscape page per canvas page, as on the client's comment sheets (p.14–18):
- * the canvas on the left, its notes as a text column on the right.
+ * Each canvas page as the canvas's own PDF prints it (page, notes beside it —
+ * review 30.12.2026), fitted under the tech pack header, which carries the
+ * canvas header's article / comment / state.
  */
-export async function drawReview(L: TechPackLayout, head: PageHead, review: IStyleReview | undefined) {
+export async function drawReview(L: TechPackLayout, head: PageHead, review: IStyleReview | undefined, { green }: ReviewPrint) {
   if (!review?.canvas?.pages.length) {
-    L.page(head, "landscape");
+    L.page(head);
     return note(L, review ? "No canvas comments yet." : "This comment sheet is no longer on the style.");
   }
   const { pdf } = L;
-  const pages = await exportPages(review.canvas, null, { notes: false });
-  for (const [i, page] of pages.entries()) {
-    L.page(head, "landscape");
-    const [top, height] = [L.y, L.bottom() - L.y - 2];
-    // The canvas takes at most 60 % of the width; the notes get the rest.
-    const scale = Math.min(height / page.h, (L.width() * 0.6) / page.w);
+  // The page header already shows article, comment name and state, so the
+  // canvas comes without its own grey band; the rest is the Canvas PDF page.
+  const pages = await exportPages(review.canvas, null, { noteFill: green ? APPROVED_NOTE_FILL : undefined });
+  for (const page of pages) {
+    // Portrait or landscape, whichever shows the page bigger (≈ room under the header bar).
+    const fit = (w: number, h: number) => Math.min(w / page.w, h / page.h);
+    L.page(head, fit(277, 165) > fit(190, 250) ? "landscape" : "portrait");
+    const scale = fit(L.width(), L.bottom() - L.y - 2);
     const [w, h] = [page.w * scale, page.h * scale];
-    pdf.addImage(await rasterize(page), "JPEG", MARGIN, top, w, h);
-
-    const notesX = MARGIN + w + 3;
-    const notesW = MARGIN + L.width() - notesX - 2;
-    const notes = await exportNotes(review.canvas.pages[i]?.notes ?? [], Math.round(notesW * NOTE_PX_PER_MM));
-    if (notes) {
-      const s = Math.min(notesW / notes.w, (height - 4) / notes.h);
-      pdf.addImage(await rasterize(notes), "JPEG", notesX, top + 2, notes.w * s, notes.h * s);
-    }
+    const x = MARGIN + (L.width() - w) / 2;
+    pdf.addImage(await rasterize(page), "JPEG", x, L.y, w, h);
     pdf.setDrawColor(...GRID);
-    pdf.rect(MARGIN, top, L.width(), height);
-    pdf.line(notesX - 1.5, top, notesX - 1.5, top + height);
+    pdf.rect(x, L.y, w, h);
+    L.y += h + 4;
   }
 }

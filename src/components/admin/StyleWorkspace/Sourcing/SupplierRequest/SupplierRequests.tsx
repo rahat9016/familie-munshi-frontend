@@ -16,7 +16,6 @@ import { Plus } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import { toast } from "react-toastify";
-import { seedDataSheets } from "../../data/mockSourcingData";
 import { useStyleProperties } from "../../hooks/useStyleProperties";
 import { updateWorkspace, useWorkspace } from "../../hooks/useWorkspaceStore";
 import SectionCard from "../../shared/SectionCard";
@@ -28,17 +27,18 @@ import SupplierRequestFormModal from "./SupplierRequestFormModal";
 import { GetSupplierRequestColumns } from "./TableColumns/SupplierRequestColumns";
 import { GridCommentTarget, SupplierRequestFormState } from "./types";
 import {
-  allDataSheets,
   commentSyncPatch,
   toFormValues,
   toSupplierRequest,
   toSupplierRequestPatch,
+  workspaceDataSheets,
 } from "./utils/supplierRequestFormData";
 
 /** Style → Sourcing → Supplier Request: requests grouped by SR type (PDF p.24, review 28.12.2026). */
 export default function SupplierRequestsPage({ route }: { route: ArticleRouteParams }) {
   const { articleId } = route;
-  const { supplierRequests, samples, reviews, promoteStatus } = useWorkspace(articleId);
+  const ws = useWorkspace(articleId);
+  const { supplierRequests, samples, reviews, promoteStatus } = ws;
   const { p } = useStyleProperties(articleId);
   const factories = useSupplierList();
   const [openId, setOpenId] = useUrlParam("request", ["view", "package", "packageTab"]);
@@ -48,7 +48,11 @@ export default function SupplierRequestsPage({ route }: { route: ArticleRoutePar
   const [commenting, setCommenting] = useState<GridCommentTarget>();
   const methods = useForm<SupplierRequestFormType>({ resolver: yupResolver(supplierRequestSchema), defaultValues: toFormValues() });
 
-  const dataSheets = useMemo(() => allDataSheets(seedDataSheets(articleId), reviews), [articleId, reviews]);
+  const { imageSheets, specSheets, boms, sizeCharts } = ws;
+  const dataSheets = useMemo(
+    () => workspaceDataSheets({ imageSheets, specSheets, boms, sizeCharts, reviews }),
+    [imageSheets, specSheets, boms, sizeCharts, reviews]
+  );
   const patch = (id: string, change: Partial<ISupplierRequest>) =>
     updateWorkspace(articleId, (ws) => ({ supplierRequests: patchById(ws.supplierRequests, id, change) }));
 

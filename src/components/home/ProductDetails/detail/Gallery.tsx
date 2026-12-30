@@ -10,11 +10,34 @@ interface GalleryProps {
   alt: string;
   /** shown in the bottom left corner of the main image */
   badge?: ReactNode;
+  /** "Start Designing": layer drawn over the main picture (gets the shown picture's index). */
+  overlay?: (active: number) => ReactNode;
+  /** Tools along the top of the main picture. */
+  top?: ReactNode;
+  /** Under the main picture (e.g. the saved design's actions). */
+  below?: ReactNode;
+  /** Covers the thumbnail rail (Names and Numbers panel). */
+  rail?: ReactNode;
+  /** No hover zoom / full screen (while a design is on the picture). */
+  still?: boolean;
+  /** Picture to show when the parent moves it (e.g. Names & Numbers on the back). */
+  view?: number;
+  onActiveChange?: (active: number) => void;
 }
 
 /** Vertical thumbnail rail + large main image. */
-export default function Gallery({ images, alt, badge }: GalleryProps) {
-  const [active, setActive] = useState(0);
+export default function Gallery({ images, alt, badge, overlay, top, below, rail, still = false, view, onActiveChange }: GalleryProps) {
+  const [active, setShown] = useState(0);
+  // Follow `view` when the parent changes it (render-time sync, no effect pass).
+  const [followed, setFollowed] = useState(view);
+  if (view !== followed) {
+    setFollowed(view);
+    if (view !== undefined && view < images.length) setShown(view);
+  }
+  const setActive = (i: number) => {
+    setShown(i);
+    onActiveChange?.(i);
+  };
   const [zoomed, setZoomed] = useState(false);
   const [origin, setOrigin] = useState("50% 50%");
   const [isFullScreen, setIsFullScreen] = useState(false);
@@ -74,6 +97,7 @@ export default function Gallery({ images, alt, badge }: GalleryProps) {
           thumbnails (no half-cut third one); more scroll into view.
           1.3cm wider than before, taken from the main image (review 27.12.2026). */}
       <div className="relative w-full shrink-0 md:w-[calc(8rem+1.3cm)] lg:w-[calc(10rem+1.3cm)] xl:w-[calc(11rem+1.3cm)]">
+      {rail}
       <div
         ref={railRef}
         className="flex w-full flex-row gap-1 overflow-x-auto py-1 md:absolute md:inset-0 md:py-0 md:flex-col md:overflow-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
@@ -101,14 +125,15 @@ export default function Gallery({ images, alt, badge }: GalleryProps) {
 
       {/* Main image — starts at the very top and the box takes the picture's own
           height (no empty band above or below); zooms toward the cursor on hover */}
+      <div className="flex-1 self-start">
       <div
-        className={`relative flex-1 self-start overflow-hidden rounded-xl bg-light ${
-          showsVideo || !list[active] ? "aspect-4/5 md:aspect-3/4" : "cursor-zoom-in"
+        className={`relative overflow-hidden rounded-xl bg-light ${
+          showsVideo || !list[active] ? "aspect-4/5 md:aspect-3/4" : still ? "" : "cursor-zoom-in"
         }`}
-        onMouseEnter={() => setZoomed(true)}
+        onMouseEnter={() => !still && setZoomed(true)}
         onMouseLeave={() => setZoomed(false)}
         onMouseMove={trackCursor}
-        onClick={() => !showsVideo && setIsFullScreen(true)}
+        onClick={() => !showsVideo && !still && setIsFullScreen(true)}
       >
         {showsVideo ? <GalleryVideo src={list[active]} /> : list[active] ? <Image
           src={list[active]}
@@ -118,11 +143,15 @@ export default function Gallery({ images, alt, badge }: GalleryProps) {
           sizes="(max-width:1024px) 90vw, 60vw"
           style={{ transformOrigin: origin }}
           className={`block h-auto w-full transition-transform duration-200 ease-out ${
-            zoomed ? "scale-200" : "scale-100"
+            zoomed && !still ? "scale-200" : "scale-100"
           }`}
           priority
         /> : null}
+        {!showsVideo && overlay?.(active)}
+        {top}
         {badge && <div className="pointer-events-none absolute bottom-3 left-3">{badge}</div>}
+      </div>
+      {below}
       </div>
 
       {/* Full-screen Modal */}

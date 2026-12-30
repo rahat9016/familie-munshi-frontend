@@ -1,5 +1,4 @@
 import {
-  IDataSheetRef,
   IInspection,
   IMaterialCost,
   IOperationCost,
@@ -139,15 +138,6 @@ export const seedPos = (): ISupplierPo[] => [
   po("5010062581", 17),
 ];
 
-export const seedDataSheets = (articleId: string): IDataSheetRef[] => [
-  { id: "ds-img", name: "Image Data Sheet", description: "", type: "Image Data Sheet", phase: "Sample", state: "DRAFT", modifiedAt: "2026-04-21T15:10:00.000Z", modifiedBy: "Alexander Weise" },
-  { id: "ds-stitch", name: `${articleId} Stitching`, description: "Stitching Item", type: "Spec Data Sheet", phase: "", state: "APPROVED", modifiedAt: "2026-04-21T14:42:00.000Z", modifiedBy: "Alexander Weise" },
-  { id: "ds-bom-s", name: "BOM", description: "", type: "Style BOM", phase: "Sample", state: "APPROVED", modifiedAt: "2026-04-21T15:11:00.000Z", modifiedBy: "Alexander Weise" },
-  { id: "ds-bom-p", name: "2061396 - Imported BOM", description: "", type: "Style BOM", phase: "Production", state: "APPROVED", modifiedAt: "2026-07-05T00:36:00.000Z", modifiedBy: "Md Shah Miran Munshi" },
-  { id: "ds-sc-1", name: `${articleId}-01`, description: "Big Size - Sweat Jacket", type: "Size Chart", phase: "Sample", state: "APPROVED", modifiedAt: "2026-04-21T15:10:00.000Z", modifiedBy: "Alexander Weise" },
-  { id: "ds-sc-2", name: `${articleId}-02`, description: "Big Size - Sweatshirt", type: "Size Chart", phase: "Production", state: "DRAFT", modifiedAt: "", modifiedBy: "" },
-];
-
 const sr = (id: string, data: Partial<ISupplierRequest>): ISupplierRequest => ({
   id,
   name: "",
@@ -169,14 +159,14 @@ const sr = (id: string, data: Partial<ISupplierRequest>): ISupplierRequest => ({
 });
 
 export const seedSupplierRequests = (): ISupplierRequest[] => [
-  sr("sr-1", { name: "Master WS with Proto Sample", sampleIds: ["smp-4"], dataSheetIds: ["ds-img", "ds-bom-s"] }),
+  sr("sr-1", { name: "Master WS with Proto Sample", sampleIds: ["smp-4"], dataSheetIds: ["img-1", "bom-1"] }),
   sr("sr-2", {
     name: "Proto cmt WS with SMS",
     srType: "SMS",
     template: "Proto Comment W.S. with SMS",
     state: "ISSUED",
     sampleIds: ["smp-1", "smp-2"],
-    dataSheetIds: ["ds-img", "ds-bom-s", "ds-sc-1"],
+    dataSheetIds: ["img-1", "bom-1", "sc-1"],
   }),
   sr("sr-3", {
     name: "Production Techpack(TP)",
@@ -185,7 +175,7 @@ export const seedSupplierRequests = (): ISupplierRequest[] => [
     dataPackageTemplate: "Full Worksheet - Production Pantone",
     state: "ISSUED",
     srStatus: "Requested",
-    dataSheetIds: ["ds-img", "ds-stitch", "ds-bom-p", "ds-sc-1"],
+    dataSheetIds: ["img-1", "spec-1", "bom-1", "sc-1"],
   }),
 ];
 

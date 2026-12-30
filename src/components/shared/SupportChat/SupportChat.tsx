@@ -3,12 +3,14 @@
 import SoundToggle from "@/src/components/shared/SoundToggle/SoundToggle";
 import { yupResolver } from "@hookform/resolvers/yup";
 import { Bot, X } from "lucide-react";
+import { useEffect, useRef } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import ChatMessages from "./ChatMessages";
 import ChatMessageForm from "./Form/ChatMessageForm";
 import { useVisitorChat } from "./hooks/useVisitorChat";
 import { ChatMessageFormType, chatMessageSchema } from "./Schema";
 import { SupportChatProps } from "./types";
+import { CHAT_SEND_EVENT } from "./utils/chatEvents";
 
 /** Storefront chat: the visitor writes here, staff answer in /admin/chat. */
 export default function SupportChat({ isOpen, onOpenChange }: SupportChatProps) {
@@ -18,6 +20,22 @@ export default function SupportChat({ isOpen, onOpenChange }: SupportChatProps) 
     resolver: yupResolver(chatMessageSchema),
     defaultValues: { message: "" },
   });
+
+  // Messages sent from elsewhere in the shop (e.g. a custom design's "Get Price").
+  const sendRef = useRef(chat.send);
+  useEffect(() => {
+    sendRef.current = chat.send;
+  });
+  useEffect(() => {
+    const onRequest = (e: Event) => {
+      onOpenChange(true);
+      sendRef.current((e as CustomEvent<string>).detail).catch(() => {
+        // error surfaced via `error` prop
+      });
+    };
+    window.addEventListener(CHAT_SEND_EVENT, onRequest);
+    return () => window.removeEventListener(CHAT_SEND_EVENT, onRequest);
+  }, [onOpenChange]);
 
   const onSend = ({ message }: ChatMessageFormType) => {
     chat

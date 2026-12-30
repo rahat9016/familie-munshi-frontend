@@ -121,6 +121,7 @@ export const seedBoms = (): IStyleBom[] => [
     ],
     translations: ["GERMAN", "ENGLISH"],
     modifiedAt: SEED,
+    modifiedBy: "Md Shah Miran Munshi",
   },
 ];
 

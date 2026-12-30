@@ -8,6 +8,7 @@ import {
   SrType,
 } from "@/src/types/styleWorkspace";
 import { newLocalId, nowIso } from "@/src/utils/createLocalStore";
+import { IStyleWorkspace } from "../../../hooks/useWorkspaceStore";
 import { SupplierRequestFormType } from "../Schema";
 
 export const DISCLAIMER = [
@@ -35,7 +36,7 @@ export const toFormValues = (item?: ISupplierRequest, supplier = ""): SupplierRe
   supplier: item?.supplier ?? supplier,
   name: item?.name ?? "Sourcing Request",
   dueDate: item?.dueDate ?? "",
-  dataPackageTemplate: (item?.dataPackageTemplate ?? "Sourcing Worksheet") as SupplierRequestFormType["dataPackageTemplate"],
+  dataPackageTemplate: (item?.dataPackageTemplate ?? "Engineering Blueprint") as SupplierRequestFormType["dataPackageTemplate"],
 });
 
 /** Data sheets every package starts with, by template. */
@@ -132,10 +133,62 @@ export const mergeSheetPick = (sr: ISupplierRequest, picked: IDataSheetRef[]) =>
 export const sheetPrintLabel = (d: IDataSheetRef) =>
   d.type === "Style Review" ? "Default-Review (Print on TP)" : "Default-Print on Techpack";
 
-/** Static data sheets + every sample comment (Style Review). */
-export const allDataSheets = (base: IDataSheetRef[], reviews: IStyleReview[]): IDataSheetRef[] => [
-  ...base,
-  ...reviews.map((r) => ({
+/** Parts of the style a supplier request's data sheets come from. */
+export type DataSheetSource = Pick<IStyleWorkspace, "imageSheets" | "specSheets" | "boms" | "sizeCharts" | "reviews">;
+
+const lastNoteAuthor = (r: IStyleReview) =>
+  (r.canvas?.pages ?? [])
+    .flatMap((p) => p.notes)
+    .filter((n) => n.author)
+    .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""))[0]?.author ?? "";
+
+/**
+ * Everything "Select Data Sheets" offers: the style's own image data sheets,
+ * spec data sheets (stitching items, wash tests), BOMs and size charts, then
+ * every sample comment. Deleted ones are simply no longer there.
+ */
+export const workspaceDataSheets = (ws: DataSheetSource): IDataSheetRef[] => [
+  ...ws.imageSheets.map((s) => ({
+    id: s.id,
+    name: s.name,
+    description: s.description,
+    type: "Image Data Sheet" as const,
+    phase: s.phase,
+    state: s.state,
+    modifiedAt: s.modifiedAt,
+    modifiedBy: s.modifiedBy,
+  })),
+  ...ws.specSheets.map((s) => ({
+    id: s.id,
+    name: s.name,
+    description: s.description || s.specType,
+    type: "Spec Data Sheet" as const,
+    phase: "" as const,
+    state: s.state,
+    modifiedAt: s.modifiedAt,
+    modifiedBy: s.modifiedBy,
+  })),
+  ...ws.boms.map((b) => ({
+    id: b.id,
+    name: b.name,
+    description: b.description,
+    type: "Style BOM" as const,
+    phase: b.phase,
+    state: b.state,
+    modifiedAt: b.modifiedAt,
+    modifiedBy: b.modifiedBy ?? "",
+  })),
+  ...ws.sizeCharts.map((c) => ({
+    id: c.id,
+    name: c.number,
+    description: c.info.description,
+    type: "Size Chart" as const,
+    phase: c.phase,
+    state: c.state,
+    modifiedAt: c.stateModifiedAt || c.modifiedAt,
+    modifiedBy: c.modifiedBy,
+  })),
+  ...ws.reviews.map((r) => ({
     id: r.id,
     name: r.name,
     description: "",
@@ -143,6 +196,6 @@ export const allDataSheets = (base: IDataSheetRef[], reviews: IStyleReview[]): I
     phase: "" as const,
     state: r.state === "Approved" ? ("APPROVED" as const) : ("DRAFT" as const),
     modifiedAt: r.canvas?.updatedAt ?? r.createdAt,
-    modifiedBy: "Md Shah Miran Munshi",
+    modifiedBy: lastNoteAuthor(r),
   })),
 ];

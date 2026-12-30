@@ -110,11 +110,49 @@ const renameSr = (ws: IStyleWorkspace): IStyleWorkspace =>
       }
     : ws;
 
+// Data package template renamed in the Supplier Request review (29.12.2026).
+const LEGACY_TEMPLATE = "Sourcing Worksheet";
+const RENAMED_TEMPLATE = "Engineering Blueprint";
+
+/**
+ * Supplier requests used to point at mock data sheets ("ds-…"); they now point
+ * at the style's own image sheets, specs, BOMs and size charts.
+ */
+const LEGACY_SHEETS: Record<string, (ws: IStyleWorkspace) => string | undefined> = {
+  "ds-img": (ws) => ws.imageSheets[0]?.id,
+  "ds-stitch": (ws) => (ws.specSheets.find((s) => s.specType === "Stitching Item") ?? ws.specSheets[0])?.id,
+  "ds-bom-s": (ws) => (ws.boms.find((b) => b.phase === "Sample") ?? ws.boms[0])?.id,
+  "ds-bom-p": (ws) => (ws.boms.find((b) => b.phase === "Production") ?? ws.boms[0])?.id,
+  "ds-sc-1": (ws) => ws.sizeCharts[0]?.id,
+  "ds-sc-2": (ws) => ws.sizeCharts[1]?.id,
+};
+
+const migrateRequests = (ws: IStyleWorkspace): IStyleWorkspace => {
+  const stale = (r: ISupplierRequest) => r.dataPackageTemplate === LEGACY_TEMPLATE || r.dataSheetIds.some((id) => id in LEGACY_SHEETS);
+  if (!ws.supplierRequests.some(stale)) return ws;
+  return {
+    ...ws,
+    supplierRequests: ws.supplierRequests.map((r) =>
+      stale(r)
+        ? {
+            ...r,
+            dataPackageTemplate: r.dataPackageTemplate === LEGACY_TEMPLATE ? RENAMED_TEMPLATE : r.dataPackageTemplate,
+            dataSheetIds: [
+              ...new Set(r.dataSheetIds.flatMap((id) => (id in LEGACY_SHEETS ? (LEGACY_SHEETS[id](ws) ?? []) : [id]))),
+            ],
+          }
+        : r
+    ),
+  };
+};
+
 const resolve = (state: WorkspaceState, articleId: string): IStyleWorkspace =>
-  renameSr({
-    ...seedFor(articleId),
-    ...state.byArticle[articleId],
-  });
+  migrateRequests(
+    renameSr({
+      ...seedFor(articleId),
+      ...state.byArticle[articleId],
+    })
+  );
 
 export function useWorkspace(articleId: string): IStyleWorkspace {
   const state = store.useStore();

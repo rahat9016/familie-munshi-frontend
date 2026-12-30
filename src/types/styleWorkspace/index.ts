@@ -327,7 +327,7 @@ export const SR_TEMPLATES = [
 
 export const DATA_PACKAGE_TEMPLATES = [
   "Full Tech Pack",
-  "Sourcing Worksheet",
+  "Engineering Blueprint",
   "Full Worksheet - Production",
   "Full Worksheet - Production Pantone",
   "Full Worksheet - Sample",
@@ -684,6 +684,8 @@ export interface IStyleBom {
   compositions: IBomComposition[];
   translations: string[];
   modifiedAt: string;
+  /** Who last changed the BOM (shown in the supplier request's data sheet picker). */
+  modifiedBy?: string;
   /** Review comments on the BOM list row, per column key. */
   cellComments?: Record<string, ICellComment>;
   /** Review comments on the Care Labels table: care label id → column key. */
@@ -803,7 +805,8 @@ export interface IStyleSku {
 
 // ── Style documents ────────────────────────────────────────────────────
 
-export const STYLE_DOCUMENT_TYPES = ["Document", "Product Certificate", "Test Report", "Artwork", "Pattern"] as const;
+/** "Custom Design" = a customer's design from the website's "Start Designing" → Get Price. */
+export const STYLE_DOCUMENT_TYPES = ["Document", "Product Certificate", "Test Report", "Artwork", "Pattern", "Custom Design"] as const;
 
 export interface IStyleDocument {
   id: string;

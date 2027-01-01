@@ -405,14 +405,63 @@ export interface ISupplierRequest {
 
 // ── Sourcing: Sales contract + inspections ─────────────────────────────
 
+/** PO-Type printed on a Sales Contract (asked when an approved contract is issued again). */
+export const PO_TYPES = [
+  "Standard",
+  "Purchase Order Release",
+  "Purchase Order Hold",
+  "Purchase Order Cancel",
+  "Amended PO",
+  "Purchase Order Closed",
+] as const;
+export type PoType = (typeof PO_TYPES)[number];
+
+/** A generated Sales Contract PDF once it is Issued or Approved (History box). */
+export interface IContractPdf {
+  id: string;
+  pdf: IGeneratedPdf;
+  status: "ISSUED" | "APPROVED";
+  poType: PoType;
+  /** PO numbers printed in it. */
+  poNumbers: string[];
+  cellComments?: Record<string, ICellComment>;
+}
+
+/** Generated contract that is not Issued / Approved yet. */
+export type IContractDraft = Omit<IContractPdf, "status" | "cellComments">;
+
+/**
+ * Sourcing → Sales Contract. Fields marked optional were added in the review
+ * of 31.12.2026; contracts stored before still load (undefined = derived).
+ */
 export interface ISalesContract {
+  /** Legacy single PO number (before `poNumbers`). */
   poNumber: string;
   poDate: string;
   specialTerms: string;
   unitPrice: number;
   handoverDate: string;
   shipmentMode: string;
+  /** Legacy: last generated PDF before the History box. */
   pdf: IGeneratedPdf | null;
+  /** Supplier address edited on this page only; undefined = the factory's address. */
+  supplierAddress?: string;
+  /** Own Tax text; undefined = the saved default (or the standard text). */
+  tax?: string;
+  /** Own Legal/Guarantee text; undefined = the saved default (or the standard text). */
+  legal?: string;
+  /** Edited Terms of payment; undefined = the factory's Payment Term. */
+  paymentTerms?: string;
+  /** Supplier PO numbers (Sourcing → Orders) shown after "Style-ID /". */
+  poNumbers?: string[];
+  shippingPort?: string;
+  /** Saved quantity edits per `${colorway}|${size}`; missing = Total Order Qty − Total Store Qty. */
+  quantities?: Record<string, number>;
+  /** ISO 4217 code of the prices; undefined = USD. */
+  currency?: string;
+  /** Generated, not yet Issued / Approved. */
+  draftPdf?: IContractDraft | null;
+  history?: IContractPdf[];
 }
 
 export const INSPECTION_CHECKS = [

@@ -1,5 +1,5 @@
 import { IGeneratedPdf } from "@/src/types/styleWorkspace";
-import { getImage, putImage } from "@/src/utils/imageStore";
+import { deleteImage, getImage, putImage } from "@/src/utils/imageStore";
 import { newLocalId, nowIso } from "@/src/utils/createLocalStore";
 import type { jsPDF } from "jspdf";
 import { toast } from "react-toastify";
@@ -64,6 +64,9 @@ export const loadPdfUrl = async (meta: IGeneratedPdf): Promise<string | null> =>
   if (!dataUrl) return null;
   return URL.createObjectURL(await (await fetch(dataUrl)).blob());
 };
+
+/** Remove a stored PDF body (its metadata is the caller's). */
+export const deletePdf = (meta: IGeneratedPdf) => deleteImage(key(meta.id));
 
 export const mailtoFor = (subject: string, body: string) =>
   `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;

@@ -1,117 +1,98 @@
 "use client";
 
-import InlineTextCell from "@/src/components/admin/SizeChart/shared/InlineTextCell";
-import { Button } from "@/src/components/ui/button";
-import { ISalesContract } from "@/src/types/styleWorkspace";
-import { FileText, Loader2, Mail } from "lucide-react";
+import { useStoreQtyOf } from "@/src/components/admin/BranchBoxes/hooks/useBoxStore";
+import { useSupplierList } from "@/src/components/admin/Suppliers/hooks/useSupplierList";
+import { commentText } from "@/src/components/shared/CellComment/commentColors";
+import CommentModal from "@/src/components/shared/CellComment/CommentModal";
+import DeleteConfirmDialog from "@/src/components/shared/DeleteConfirmDialog";
+import { skuStockKey } from "@/src/types/branchBox";
+import { IContractDraft, IContractPdf, ISalesContract, IStyleSku, PoType } from "@/src/types/styleWorkspace";
+import { newLocalId } from "@/src/utils/createLocalStore";
 import { useState } from "react";
 import { toast } from "react-toastify";
-import { ACTIVE_COLORWAYS, SELECTED_SIZES } from "../../data/mockWorkspaceData";
+import { ACTIVE_COLORWAYS } from "../../data/mockWorkspaceData";
+import { useStyleProperties } from "../../hooks/useStyleProperties";
 import { updateWorkspace, useWorkspace } from "../../hooks/useWorkspaceStore";
 import SectionCard from "../../shared/SectionCard";
-import { createPdf, decorate, downloadPdf, mailtoFor, NAVY, storePdf } from "../../utils/pdfUtils";
-import { dateTime, shortDate } from "../../utils/workspaceUtils";
+import StoredPdfViewer from "../../shared/StoredPdfViewer";
+import { moveIds, withComment } from "../../Specification/Bom/utils/bomUtils";
+import { useActiveColorways } from "../../Specification/Bom/hooks/useActiveColorways";
+import { deletePdf } from "../../utils/pdfUtils";
+import { lineKey, poQtyBySku } from "../Orders/utils/poUtils";
+import ArticleVariants from "./ArticleVariants";
+import ContractDetails from "./ContractDetails";
+import ContractPdfPanel from "./ContractPdfPanel";
+import { setContractDefault, useContractDefaults } from "./hooks/useContractDefaults";
+import PoTypeModal from "./PoTypeModal";
+import { ContractPdfAction } from "./types";
+import {
+  contractParties,
+  contractPdfName,
+  DEFAULT_CURRENCY,
+  findFactory,
+  variantBlocks,
+} from "./utils/salesContractData";
+import { buildContractPdf } from "./utils/salesContractPdf";
 
-const PARTY = {
-  branch: "Dhaka, BD 01",
-  supplier: ["Square", "Valuka", "1402 Mymensing", "Bangladesh"],
-  principal: ["FAMILIE MUNSHI UG", "Robert Doßmann Straße 10", "65936 Frankfurt", "Germany"],
-  tax:
-    "If any domestic company, permanent establishment or subcontractor of the vendor issues an invoice, the taxation regulations of German VAT law (contained in sections 14 paragraph 4 and 14c UStG) or any other mandatory applicable local VAT regulation of a particular country shall apply.",
-  bank: [
-    ["Account holder", "Singbd Pte Ltd."],
-    ["Account number", "01-0-387885-811"],
-    ["Bank number", "SCBLSG22XXX"],
-    ["Name of bank", "STANDARD CHARTERED BANK (SINGAPORE) LIMITED"],
-    ["IBAN", ""],
-    ["SWIFT", "SCBLSG22XXX"],
-  ],
-  payment: "LC 90 days after date of invoice",
-  legal:
-    "The provisions set forth in the Production & License Agreement shall apply. The specific requirements for the goods to be manufactured shall be given not only in the Product & License Agreement, but also on the production worksheet in its latest version. The vendor guarantees the compliance with all provisions of the Production & License Agreement and its Annexes. In particular, the Vendor guarantees that the production of the goods excludes forced labor or child labor as defined in the agreement of the ILO (International Labor Organisation) No. 29, 105, 138 as well as 182, and that the manufactured goods will comply with the Restricted Substances List, REACH, the German BedarfsgegenständeVO and the ChemikalienVO. Please pay attention to our GDPI/QGC. The use of buyer's PLM, in particular the final inspection module with its traffic light system as a basis for shipment decisions, does not acquit the supplier of his legal liability and warranty obligation.",
-};
-
-/** Deterministic demo quantities per color × size. */
-const qtyFor = (ci: number, si: number) => [108, 474, 729, 639, 336, 48][si] + ci * 37 - si * 5;
-
-/** Sourcing → Sales Contract: contract preview + Generate PDF to email (PDF p.29–30). */
+/** Sourcing → Sales Contract (PDF p.29–30; review 31.12.2026). */
 export default function SalesContractPage({ articleId }: { articleId: string }) {
-  const { salesContract: c } = useWorkspace(articleId);
-  const [busy, setBusy] = useState(false);
-  const set = (p: Partial<ISalesContract>) =>
-    updateWorkspace(articleId, (ws) => ({ salesContract: { ...ws.salesContract, ...p } }));
+  const { salesContract: c, styleSkus, pos } = useWorkspace(articleId);
+  const { p } = useStyleProperties(articleId);
+  const suppliers = useSupplierList();
+  const defaults = useContractDefaults();
+  const colorways = useActiveColorways(articleId, ACTIVE_COLORWAYS);
+  const stored = useStoreQtyOf(articleId);
 
-  const colors = ACTIVE_COLORWAYS.slice(0, 3);
-  const blocks = colors.map((color, ci) => {
-    const rows = SELECTED_SIZES.map((size, si) => ({
-      variant: `${articleId}${String(ci * SELECTED_SIZES.length + si + 1).padStart(3, "0")}`,
-      color,
-      size,
-      qty: qtyFor(ci, si),
-    }));
-    const qty = rows.reduce((s, r) => s + r.qty, 0);
-    return { color, rows, qty, value: qty * c.unitPrice };
-  });
-  const totalQty = blocks.reduce((s, b) => s + b.qty, 0);
-  const totalValue = blocks.reduce((s, b) => s + b.value, 0);
+  const [busy, setBusy] = useState(false);
+  const [edits, setEdits] = useState<Record<string, number>>({});
+  const [viewing, setViewing] = useState<IContractDraft>();
+  const [reissuing, setReissuing] = useState<IContractPdf>();
+  const [deleting, setDeleting] = useState<IContractPdf>();
+  const [commenting, setCommenting] = useState<{ id: string; key: string; header: string }>();
+
+  const set = (patch: Partial<ISalesContract>) =>
+    updateWorkspace(articleId, (ws) => ({ salesContract: { ...ws.salesContract, ...patch } }));
+
+  const factory = findFactory(suppliers, p.supplier);
+  const parties = contractParties(c, p, factory, defaults);
+  const currency = c.currency ?? DEFAULT_CURRENCY;
+  const poOptions = [...new Set(pos.map((po) => po.po).filter(Boolean))];
+  const poNumbers = (c.poNumbers ?? []).filter((n) => poOptions.includes(n));
+  const history = c.history ?? [];
+  const draft = c.draftPdf ?? null;
+
+  const poQty = poQtyBySku(pos);
+  const blocks = variantBlocks(
+    styleSkus,
+    colorways,
+    (s: IStyleSku) => s.totalOrderQty + (poQty[lineKey(s.colorway, s.size)] ?? 0),
+    (s: IStyleSku) => stored[skuStockKey({ articleId, colorway: s.colorway, size: s.size })] ?? 0,
+    c.quantities ?? {},
+    c.unitPrice
+  );
+  /** Blocks as the PDF prints them: unsaved edits are not part of the contract. */
+  const makePdf = (poType: PoType) =>
+    buildContractPdf({
+      articleId,
+      contract: c,
+      parties,
+      blocks,
+      currency,
+      poNumbers,
+      poType,
+      category: p.category,
+      department: p.department,
+      fileName: contractPdfName(articleId, parties.accountHolder, parties.factoryName),
+    });
 
   const generate = async () => {
+    if (Object.keys(edits).length) toast.info("Unsaved quantity changes are not in the PDF — Save them first.");
     setBusy(true);
     try {
-      const { pdf, autoTable } = await createPdf();
-      pdf.setFontSize(16);
-      pdf.setTextColor(...NAVY);
-      pdf.text("Sales Contract", 105, 18, { align: "center" });
-      autoTable(pdf, {
-        startY: 26,
-        theme: "plain",
-        styles: { fontSize: 8.5, cellPadding: 1.2 },
-        columnStyles: { 0: { fontStyle: "bold", cellWidth: 38 } },
-        body: [
-          ["Branch", PARTY.branch],
-          ["Supplier Address", PARTY.supplier.join("\n")],
-          ["Principal", PARTY.principal.join("\n")],
-          ["Tax", PARTY.tax],
-          ...PARTY.bank,
-          ["Terms of payment", PARTY.payment],
-          ["Special terms", c.specialTerms || "—"],
-          ["Style-ID / PO-No.", `${articleId} / ${c.poNumber}`],
-          ["Legal/Guarantee", PARTY.legal],
-        ],
-      });
-      pdf.addPage();
-      autoTable(pdf, {
-        startY: 14,
-        theme: "plain",
-        styles: { fontSize: 9, cellPadding: 1 },
-        body: [
-          ["PO-No.", c.poNumber, "Category", "T Shirt"],
-          ["PO-Type", "Purchase Order Hold", "Department", "Men"],
-          ["PO-Date", shortDate(c.poDate), "Collection", "Main Collection"],
-          ["Branch", "BD 01", "Overall Quantity", `${totalQty.toLocaleString()} · USD ${totalValue.toFixed(2)}`],
-        ],
-      });
-      blocks.forEach((b) => {
-        autoTable(pdf, {
-          headStyles: { fillColor: NAVY },
-          styles: { fontSize: 8.5 },
-          head: [["Article Variant", "Color", "Size", "Quantity", "Unit price"]],
-          body: [
-            ...b.rows.map((r) => [r.variant, r.color, r.size, r.qty, c.unitPrice.toFixed(2)]),
-            [{ content: `Terms of delivery: FOB Chittagong · Handover ${shortDate(c.handoverDate)} · Shipment ${c.shipmentMode}`, colSpan: 3 }, b.qty, b.value.toFixed(2)],
-          ],
-        });
-      });
-      const y = (pdf as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 30;
-      pdf.setFontSize(8);
-      pdf.line(14, y, 196, y);
-      pdf.text("Date/stamp/signature vendor & Supplier", 14, y + 5);
-      pdf.text("Date/stamp/signature principal", 196, y + 5, { align: "right" });
-      decorate(pdf, "Sales Contract", `${articleId} · PO ${c.poNumber}`);
-      const meta = await storePdf(pdf, `Sales Contract ${articleId} PO ${c.poNumber}.pdf`);
-      set({ pdf: meta });
-      void downloadPdf(meta);
-      toast.success("Sales contract PDF generated");
+      const pdf = await makePdf("Standard");
+      if (draft) void deletePdf(draft.pdf);
+      set({ draftPdf: { id: newLocalId("sc"), pdf, poType: "Standard", poNumbers } });
+      toast.success(`${pdf.name} generated`);
     } catch {
       toast.error("Could not generate the PDF");
     } finally {
@@ -119,101 +100,160 @@ export default function SalesContractPage({ articleId }: { articleId: string }) 
     }
   };
 
-  const Row = ({ label, children }: { label: string; children: React.ReactNode }) => (
-    <div className="grid grid-cols-[10rem_minmax(0,1fr)] gap-3 py-1.5 text-sm">
-      <span className="font-medium text-secondary">{label}</span>
-      <div className="text-secondary-gary">{children}</div>
-    </div>
-  );
+  const setHistory = (next: (list: IContractPdf[]) => IContractPdf[]) =>
+    updateWorkspace(articleId, (ws) => ({
+      salesContract: { ...ws.salesContract, history: next(ws.salesContract.history ?? []) },
+    }));
+
+  const onDraftAction = (action: ContractPdfAction) => {
+    if (!draft) return;
+    if (action === "DELETE") {
+      void deletePdf(draft.pdf);
+      set({ draftPdf: null });
+      toast.success("PDF deleted");
+      return;
+    }
+    updateWorkspace(articleId, (ws) => ({
+      salesContract: {
+        ...ws.salesContract,
+        draftPdf: null,
+        history: [{ ...draft, status: action }, ...(ws.salesContract.history ?? [])],
+      },
+    }));
+    toast.success(action === "APPROVED" ? "Approved · added to History" : "Issued · added to History");
+  };
+
+  const onHistoryAction = (item: IContractPdf, action: ContractPdfAction) => {
+    if (action === "DELETE") return setDeleting(item);
+    // An approved contract issued again asks for the PO-Type first.
+    if (action === "ISSUED" && item.status === "APPROVED") return setReissuing(item);
+    setHistory((list) => list.map((h) => (h.id === item.id ? { ...h, status: action } : h)));
+  };
+
+  const reissue = async (poType: PoType) => {
+    if (!reissuing) return;
+    setBusy(true);
+    try {
+      const pdf = await makePdf(poType);
+      void deletePdf(reissuing.pdf);
+      setHistory((list) =>
+        list.map((h) => (h.id === reissuing.id ? { ...h, pdf, poType, poNumbers, status: "ISSUED" } : h))
+      );
+      toast.success(`Issued as ${poType}`);
+      setReissuing(undefined);
+    } catch {
+      toast.error("Could not generate the PDF");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const confirmDelete = () => {
+    if (!deleting) return;
+    void deletePdf(deleting.pdf);
+    setHistory((list) => list.filter((h) => h.id !== deleting.id));
+    toast.success("Removed from History");
+    setDeleting(undefined);
+  };
+
+  const saveQuantities = () => {
+    const next = { ...(c.quantities ?? {}) };
+    blocks.forEach((b) =>
+      b.rows.forEach((r) => {
+        if (!(r.key in edits)) return;
+        if (edits[r.key] === r.calculated) delete next[r.key];
+        else next[r.key] = edits[r.key];
+      })
+    );
+    set({ quantities: next });
+    setEdits({});
+    toast.success("Quantities saved");
+  };
+
+  const resetQuantities = () => {
+    set({ quantities: {} });
+    setEdits({});
+  };
+
+  const commented = history.find((h) => h.id === commenting?.id);
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_18rem]">
+    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
       <SectionCard title="Sales Contract" bodyClassName="space-y-1 p-5">
-        <Row label="Branch">{PARTY.branch}</Row>
-        <Row label="Supplier Address">{PARTY.supplier.map((l) => <p key={l}>{l}</p>)}</Row>
-        <Row label="Principal">{PARTY.principal.map((l) => <p key={l}>{l}</p>)}</Row>
-        <Row label="Tax"><p className="text-xs">{PARTY.tax}</p></Row>
-        {PARTY.bank.map(([k, v]) => <Row key={k} label={k}>{v || "—"}</Row>)}
-        <Row label="Terms of payment">{PARTY.payment}</Row>
-        <Row label="Special terms">
-          <InlineTextCell value={c.specialTerms} placeholder="Add special terms" maxLength={300} onCommit={(specialTerms) => set({ specialTerms })} />
-        </Row>
-        <Row label="Style-ID / PO-No.">
-          <div className="flex items-center gap-2">
-            {articleId} /
-            <InlineTextCell value={c.poNumber} className="w-32" onCommit={(poNumber) => set({ poNumber })} />
-          </div>
-        </Row>
-        <Row label="PO-Date">
-          <input type="date" value={c.poDate} onChange={(e) => set({ poDate: e.target.value })} className="h-8 rounded border border-light-dark px-2 text-xs" />
-        </Row>
-        <Row label="Unit price (USD)">
-          <InlineTextCell numeric value={String(c.unitPrice)} className="w-24" onCommit={(v) => set({ unitPrice: Number(v) || 0 })} />
-        </Row>
-        <Row label="Handover / Shipment">
-          <div className="flex gap-2">
-            <input type="date" value={c.handoverDate} onChange={(e) => set({ handoverDate: e.target.value })} className="h-8 rounded border border-light-dark px-2 text-xs" />
-            <select value={c.shipmentMode} onChange={(e) => set({ shipmentMode: e.target.value })} className="h-8 rounded border border-light-dark px-2 text-xs">
-              {["SEA", "AIR", "SEA-AIR", "ROAD"].map((m) => <option key={m}>{m}</option>)}
-            </select>
-          </div>
-        </Row>
-        <Row label="Legal/Guarantee"><p className="text-xs leading-relaxed">{PARTY.legal}</p></Row>
-
-        <div className="pt-3">
-          <p className="mb-2 text-sm font-semibold text-secondary">
-            Article variants · {totalQty.toLocaleString()} pcs · USD {totalValue.toFixed(2)}
-          </p>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[34rem] border-collapse text-xs">
-              <thead className="bg-[#E3E8F2] text-left">
-                <tr>{["Article Variant", "Color", "Size", "Quantity", "Unit price"].map((h) => <th key={h} className="px-2 py-1.5">{h}</th>)}</tr>
-              </thead>
-              <tbody>
-                {blocks.map((b) => [
-                  ...b.rows.map((r) => (
-                    <tr key={r.variant} className="border-b border-light-dark/60">
-                      <td className="px-2 py-1">{r.variant}</td>
-                      <td className="px-2 py-1">{r.color}</td>
-                      <td className="px-2 py-1">{r.size}</td>
-                      <td className="px-2 py-1">{r.qty}</td>
-                      <td className="px-2 py-1">{c.unitPrice.toFixed(2)}</td>
-                    </tr>
-                  )),
-                  <tr key={`${b.color}-total`} className="bg-light font-semibold">
-                    <td className="px-2 py-1" colSpan={3}>Total clr. {b.color}</td>
-                    <td className="px-2 py-1">{b.qty}</td>
-                    <td className="px-2 py-1">{b.value.toFixed(2)}</td>
-                  </tr>,
-                ])}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <ContractDetails
+          articleId={articleId}
+          contract={{ ...c, poNumbers }}
+          parties={parties}
+          noFactory={!factory}
+          defaults={defaults}
+          poOptions={poOptions}
+          currency={currency}
+          onPatch={set}
+          onDefault={(key, text) => {
+            setContractDefault(key, text);
+            toast.success(text === null ? "Default cancelled · new contracts show the standard text" : "Saved as default for new contracts");
+          }}
+        />
+        <ArticleVariants
+          blocks={blocks}
+          currency={currency}
+          unitPrice={c.unitPrice}
+          edits={edits}
+          onEdit={(key, qty) => setEdits((e) => ({ ...e, [key]: qty }))}
+          onCurrency={(code) => set({ currency: code })}
+          onSave={saveQuantities}
+          onReset={resetQuantities}
+          hasSaved={Object.keys(c.quantities ?? {}).length > 0}
+        />
       </SectionCard>
 
-      <SectionCard title="PDF" className="h-fit" bodyClassName="space-y-3 p-4">
-        <Button type="button" disabled={busy} onClick={() => void generate()} className="h-11 w-full bg-primary text-white hover:bg-primary/90">
-          {busy ? <Loader2 className="size-4 animate-spin" /> : <FileText className="size-4" />}
-          Generate
-        </Button>
-        {c.pdf ? (
-          <div className="space-y-2 rounded-md border border-light-dark p-3 text-xs">
-            <button type="button" onClick={() => void downloadPdf(c.pdf!)} className="flex items-center gap-2 text-left text-primary hover:underline">
-              <FileText className="size-4 shrink-0" /> {c.pdf.name}
-            </button>
-            <p className="text-secondary-gary">{dateTime(c.pdf.createdAt)}</p>
-            <a
-              href={mailtoFor(`Sales Contract ${articleId} PO ${c.poNumber}`, "Dear Supplier,\n\nplease find the sales contract attached.\n\nBest regards\nFamilie Munshi")}
-              className="inline-flex items-center gap-1 font-medium text-secondary hover:text-primary"
-            >
-              <Mail className="size-3.5" /> pls share it by official Email
-            </a>
-          </div>
-        ) : (
-          <p className="text-xs text-secondary-gary">No PDF yet. Generate it, then attach it to an official email.</p>
-        )}
-      </SectionCard>
+      <ContractPdfPanel
+        draft={draft}
+        history={history}
+        busy={busy}
+        mailSubject={`Sales Contract ${articleId}${poNumbers.length ? ` PO ${poNumbers.join(", ")}` : ""}`}
+        onGenerate={() => void generate()}
+        onView={setViewing}
+        onDraftAction={onDraftAction}
+        onHistoryAction={onHistoryAction}
+        onMove={(ids, targetId, after) => setHistory((list) => moveIds(list, ids, targetId, after))}
+        onEditComment={(item, key, header) => setCommenting({ id: item.id, key, header })}
+        onResetComment={(item, key) =>
+          setHistory((list) => list.map((h) => (h.id === item.id ? { ...h, cellComments: withComment(h.cellComments, key, null) } : h)))
+        }
+      />
+
+      {viewing && <StoredPdfViewer pdf={viewing.pdf} backLabel="Sales Contract" onBack={() => setViewing(undefined)} />}
+
+      <PoTypeModal key={reissuing?.id} item={reissuing} busy={busy} onConfirm={(t) => void reissue(t)} onClose={() => setReissuing(undefined)} />
+
+      <DeleteConfirmDialog
+        isOpen={!!deleting}
+        onClose={() => setDeleting(undefined)}
+        onConfirm={confirmDelete}
+        title="Delete contract PDF?"
+        description={`${deleting?.pdf.name ?? ""} will be removed from the History.`}
+        confirmLabel="Delete"
+      />
+
+      {commenting && commented && (
+        <CommentModal
+          key={`${commenting.id}-${commenting.key}`}
+          context={`${commenting.header} · ${commented.pdf.name}`}
+          initial={commented.cellComments?.[commenting.key]}
+          onSave={(comment) => {
+            setHistory((list) =>
+              list.map((h) =>
+                h.id === commenting.id
+                  ? { ...h, cellComments: withComment(h.cellComments, commenting.key, commentText(comment.html) || comment.color ? comment : null) }
+                  : h
+              )
+            );
+            setCommenting(undefined);
+          }}
+          onClose={() => setCommenting(undefined)}
+        />
+      )}
     </div>
   );
 }

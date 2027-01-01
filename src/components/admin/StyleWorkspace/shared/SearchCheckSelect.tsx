@@ -15,6 +15,8 @@ interface SearchCheckSelectProps {
   /** "cell": plain text in a grid cell; "field": an input-like box in a form. */
   variant?: "cell" | "field";
   invalid?: boolean;
+  /** Show this entry (e.g. "All") above the options: ticks / unticks every option. */
+  allLabel?: string;
 }
 
 /**
@@ -29,6 +31,7 @@ export default function SearchCheckSelect({
   onChange,
   variant = "cell",
   invalid = false,
+  allLabel,
 }: SearchCheckSelectProps) {
   const [q, setQ] = useState("");
   // Keep ticked values selectable even if they left the list.
@@ -66,6 +69,17 @@ export default function SearchCheckSelect({
           />
         </div>
         <div className="max-h-60 overflow-y-auto">
+          {allLabel && options.length > 0 && !term && (
+            <label className="flex cursor-pointer items-center gap-2 rounded border-b border-light-dark px-1 py-1 text-sm font-semibold hover:bg-light">
+              <input
+                type="checkbox"
+                checked={options.every((o) => value.includes(o))}
+                onChange={(e) => onChange(e.target.checked ? [...options] : [])}
+                className="size-3.5 accent-primary"
+              />
+              {allLabel}
+            </label>
+          )}
           {shown.map((o) => (
             <label key={o} className="flex cursor-pointer items-center gap-2 rounded px-1 py-1 text-sm hover:bg-light">
               <input

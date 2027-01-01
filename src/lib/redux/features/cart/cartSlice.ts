@@ -8,6 +8,8 @@ interface CartState {
   items: ICartItem[];
   couponCode: string | null;
   couponDiscount: number;
+  /** Percent coupons (Golden Draw): the discount follows the subtotal. */
+  couponPercent?: number | null;
   initialized: boolean;
 }
 
@@ -15,6 +17,7 @@ const initialState: CartState = {
   items: [],
   couponCode: null,
   couponDiscount: 0,
+  couponPercent: null,
   initialized: false,
 };
 
@@ -24,6 +27,12 @@ export const initCart = createAsyncThunk("cart/init", async () => {
   return data ?? null;
 });
 
+/** Discount in money for `subtotal`: percent coupons follow the cart, fixed ones don't. */
+export const couponAmount = (
+  cart: { couponDiscount: number; couponPercent?: number | null },
+  subtotal: number
+) => (cart.couponPercent ? Math.round(subtotal * cart.couponPercent) / 100 : cart.couponDiscount);
+
 const persistCart = (state: CartState) => {
   if (typeof window !== "undefined") {
     saveCartData("cartState", {
@@ -31,6 +40,7 @@ const persistCart = (state: CartState) => {
       items: isDraft(state.items) ? current(state.items) : state.items,
       couponCode: state.couponCode,
       couponDiscount: state.couponDiscount,
+      couponPercent: state.couponPercent ?? null,
     });
   }
 };
@@ -90,16 +100,18 @@ const cartSlice = createSlice({
 
     applyCoupon(
       state,
-      action: PayloadAction<{ code: string; discount: number }>
+      action: PayloadAction<{ code: string; discount: number; percent?: number }>
     ) {
       state.couponCode = action.payload.code;
       state.couponDiscount = action.payload.discount;
+      state.couponPercent = action.payload.percent ?? null;
       persistCart(state);
     },
 
     removeCoupon(state) {
       state.couponCode = null;
       state.couponDiscount = 0;
+      state.couponPercent = null;
       persistCart(state);
     },
 
@@ -107,6 +119,7 @@ const cartSlice = createSlice({
       state.items = [];
       state.couponCode = null;
       state.couponDiscount = 0;
+      state.couponPercent = null;
       persistCart(state);
     },
   },
@@ -116,6 +129,7 @@ const cartSlice = createSlice({
         state.items = action.payload.items ?? [];
         state.couponCode = action.payload.couponCode ?? null;
         state.couponDiscount = action.payload.couponDiscount ?? 0;
+        state.couponPercent = action.payload.couponPercent ?? null;
       }
       state.initialized = true;
     });

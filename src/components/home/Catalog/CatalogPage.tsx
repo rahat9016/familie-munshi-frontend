@@ -1,6 +1,7 @@
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { makeProducts } from "../data/homeData";
+import GoldenDraw from "../GoldenDraw/GoldenDraw";
 import CatalogResults from "./CatalogResults";
 import CatalogSubCategories from "./CatalogSubCategories";
 
@@ -38,12 +39,18 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
+/** "Golden-Draw" / "golden draw" → "golden-draw". */
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
 export default function CatalogPage({
   gender,
   category = "Clothing",
   categoryName,
   subCategoryId,
 }: CatalogPageProps) {
+  // Golden-Draw (a parent category of every group) is the discount wheel, not a product list.
+  if (slug(categoryName || category) === "golden-draw") return <GoldenDraw />;
+
   const categoryId = UUID.test(category) ? category : undefined;
   const cat = categoryName || (categoryId ? "Products" : cap(category));
   const title = gender ? `${cap(gender)}'s ${cat}` : cat;

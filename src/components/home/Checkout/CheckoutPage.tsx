@@ -3,7 +3,9 @@
 import { newTeamwearOrderNumber, placeTeamwearOrder } from "@/src/components/home/TeamwearOrders/hooks/useTeamwearOrders";
 import { LAST_TEAMWEAR_ORDER_KEY, teamwearLines } from "@/src/components/home/TeamwearOrders/utils/teamwearFromCart";
 import { usePublishedStyles } from "@/src/hooks/usePublishedStyles";
-import { clearCart } from "@/src/lib/redux/features/cart/cartSlice";
+import { clearCart, couponAmount, removeCoupon } from "@/src/lib/redux/features/cart/cartSlice";
+import { goldenDrawActions } from "@/src/components/home/GoldenDraw/hooks/useGoldenDrawStore";
+import { checkCode } from "@/src/components/home/GoldenDraw/utils/goldenDraw";
 import { useAppDispatch, useAppSelector } from "@/src/lib/redux/hooks";
 import { PaymentMethod } from "@/src/types/ecommerce/order";
 import { yupResolver } from "@hookform/resolvers/yup";
@@ -37,7 +39,8 @@ const paymentMethods: PaymentOption[] = [
 export default function CheckoutPage() {
   const dispatch = useAppDispatch();
   const router = useRouter();
-  const { items, couponDiscount } = useAppSelector((state) => state.cart);
+  const cart = useAppSelector((state) => state.cart);
+  const { items, couponCode, couponPercent } = cart;
   const user = useAppSelector((state) => state.auth.userInformation);
   const colorways = useAppSelector((state) => state.colorway.items);
   const { styles } = usePublishedStyles();
@@ -87,11 +90,20 @@ export default function CheckoutPage() {
 
   const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const shippingCost = 0;
+  const couponDiscount = couponAmount(cart, subtotal);
   const total = Math.max(0, subtotal - couponDiscount + shippingCost);
 
   const { isSubmitting } = methods.formState;
 
   const onSubmit = async (values: CheckoutFormValues) => {
+    // A Golden Draw code must still be valid when the order is paid.
+    const golden = couponPercent && couponCode ? checkCode(goldenDrawActions.getCodes(), couponCode) : null;
+    if (golden && !golden.ok) {
+      dispatch(removeCoupon());
+      toast.error(golden.reason === "used" ? "Your Golden Draw code was already used." : "Your Golden Draw code has expired.");
+      return;
+    }
+
     // Simulate order processing
     await new Promise((resolve) => setTimeout(resolve, 1500));
 
@@ -118,6 +130,8 @@ export default function CheckoutPage() {
         sessionStorage.setItem(LAST_TEAMWEAR_ORDER_KEY, number);
       }
       placed.current = true;
+      // One payment per Golden Draw code.
+      if (golden?.ok && couponCode) goldenDrawActions.redeem(couponCode);
       dispatch(clearCart());
       router.push("/checkout/success");
     } else {

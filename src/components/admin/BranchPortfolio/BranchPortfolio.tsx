@@ -6,13 +6,13 @@ import { moveStock, useAllBoxes, useBranchBoxes } from "@/src/components/admin/B
 import { StockMoveFormType, stockMoveSchema } from "@/src/components/admin/BranchBoxes/Schema";
 import StockMoveFormModal from "@/src/components/admin/BranchBoxes/StockMoveFormModal";
 import { toStockMoveValues } from "@/src/components/admin/BranchBoxes/utils/boxFormData";
-import { moveReturn, moveToStage, patchReturn, saveTracking, updateShopOrder, useShopOrders } from "@/src/components/home/MyOrders/hooks/useShopOrders";
+import { moveReturn, moveToStage, patchReturn, returnsOf, saveTracking, updateShopOrder, useShopOrders } from "@/src/components/home/MyOrders/hooks/useShopOrders";
 import DeleteConfirmDialog from "@/src/components/shared/DeleteConfirmDialog";
 import { useGet } from "@/src/hooks/useGet";
 import { useAppSelector } from "@/src/lib/redux/hooks";
 import { IBranch } from "@/src/types/branch";
 import { IBranchBox, LineSide } from "@/src/types/branchBox";
-import { IBranchLine, IReceivedPo } from "@/src/types/branchPortfolio";
+import { IBranchLine, IReceivedPo, IStowRow } from "@/src/types/branchPortfolio";
 import { IShopOrder } from "@/src/types/shopOrder";
 import { nowIso } from "@/src/utils/createLocalStore";
 import { yupResolver } from "@hookform/resolvers/yup";
@@ -21,6 +21,7 @@ import { useEffect, useMemo, useState } from "react";
 import { FormProvider, Resolver, useForm } from "react-hook-form";
 import { toast } from "react-toastify";
 import BoxSearchModal from "./BoxSearchModal";
+import OrderItemsModal from "./OrderItemsModal";
 import {
   addColumn,
   addLine,
@@ -58,7 +59,7 @@ import {
 import StoreOrdersModal from "./StoreOrdersModal";
 import TrackingFormModal from "./TrackingFormModal";
 import { BoxAction } from "./types";
-import { NEXT_STAGE, ordersOfBranch, storeChart, stowRows } from "./utils/portfolioData";
+import { NEXT_STAGE, ordersOfBranch, ReturnRef, storeChart, stowRows } from "./utils/portfolioData";
 
 type Confirm = { title: string; description: string; label: string; run: () => string | undefined | void };
 
@@ -97,7 +98,8 @@ export default function BranchPortfolioPage({ branchId }: { branchId: string }) 
   const [editing, setEditing] = useState<IReceivedPo>();
   const [printing, setPrinting] = useState<IShopOrder>();
   const [tracking, setTracking] = useState<IShopOrder>();
-  const [reasons, setReasons] = useState<IShopOrder>();
+  const [reasons, setReasons] = useState<ReturnRef>();
+  const [itemsOf, setItemsOf] = useState<IShopOrder>();
   const [confirm, setConfirm] = useState<Confirm>();
 
   const moveMethods = useForm<StockMoveFormType>({ resolver: yupResolver(stockMoveSchema), defaultValues: toStockMoveValues() });
@@ -173,7 +175,14 @@ export default function BranchPortfolioPage({ branchId }: { branchId: string }) 
     if (next) moveToStage(o.id, next);
   };
 
-  const onReturnDone = (o: IShopOrder) => moveReturn(o.id, o.ret?.stage === "RETURN" ? "COST" : "STOW");
+  const onReturnDone = ({ order, ret }: ReturnRef) => moveReturn(order.id, ret.id, ret.stage === "RETURN" ? "COST" : "STOW");
+
+  // Stow row of a returned order → its Reasons.
+  const stowReturn = (row: IStowRow): ReturnRef | undefined => {
+    const order = orders.find((o) => o.id === row.refId);
+    const ret = order && returnsOf(order).find((r) => r.id === row.retId);
+    return order && ret ? { order, ret } : undefined;
+  };
 
   return (
     <div className="space-y-4 pb-6">
@@ -208,8 +217,9 @@ export default function BranchPortfolioPage({ branchId }: { branchId: string }) 
             />
             <StowTab
               rows={stowRows(stow, orders)}
-              onWorking={(row, working) => (row.kind === "PO" ? setStowWorking(row.refId, working) : patchReturn(row.refId, { working }))}
-              onDone={(row) => (row.kind === "PO" ? finishStowPo(row.refId) : moveReturn(row.refId, "PAYBACK", { working: false }))}
+              onWorking={(row, working) => (row.kind === "PO" ? setStowWorking(row.refId, working) : patchReturn(row.refId, row.retId ?? "", { working }))}
+              onDone={(row) => (row.kind === "PO" ? finishStowPo(row.refId) : moveReturn(row.refId, row.retId ?? "", "PAYBACK", { working: false }))}
+              onOpen={(row) => setReasons(stowReturn(row))}
             />
           </div>
         </section>
@@ -224,10 +234,11 @@ export default function BranchPortfolioPage({ branchId }: { branchId: string }) 
               trackingMethods.reset({ trackingNumber: o.trackingNumber ?? "" });
               setTracking(o);
             }}
+            onItems={setItemsOf}
             onReasons={setReasons}
             onReturnDone={onReturnDone}
-            onPayBackDone={(o) => patchReturn(o.id, { paidBack: true })}
-            onPayBackRemove={(o) => moveReturn(o.id, "CLOSED")}
+            onPayBackDone={({ order, ret }) => patchReturn(order.id, ret.id, { paidBack: true })}
+            onPayBackRemove={({ order, ret }) => moveReturn(order.id, ret.id, "CLOSED")}
           />
         </section>
       </div>
@@ -270,7 +281,8 @@ export default function BranchPortfolioPage({ branchId }: { branchId: string }) 
           onCancel={() => setTracking(undefined)}
         />
       </FormProvider>
-      <ReturnReasonModal order={reasons} onClose={() => setReasons(undefined)} />
+      <ReturnReasonModal target={reasons} onClose={() => setReasons(undefined)} />
+      <OrderItemsModal order={itemsOf} onClose={() => setItemsOf(undefined)} />
 
       <DeleteConfirmDialog
         isOpen={!!confirm}

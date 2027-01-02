@@ -97,7 +97,7 @@ export const moveToStage = (id: string, stage: OutboundStage) =>
   updateShopOrder(id, (o) => ({
     stage,
     stageAt: nowIso(),
-    ...(STATUS_AT[stage] && !o.ret && withStatus(o, STATUS_AT[stage])),
+    ...(STATUS_AT[stage] && !returnsOf(o).length && withStatus(o, STATUS_AT[stage])),
     // Money collected (Cash on Delivery) → paid.
     ...(stage === "COMPLETE" && { paymentStatus: PaymentStatus.PAID }),
   }));
@@ -105,19 +105,45 @@ export const moveToStage = (id: string, stage: OutboundStage) =>
 export const saveTracking = (id: string, trackingNumber: string) =>
   updateShopOrder(id, () => ({ trackingNumber: trackingNumber.trim() || undefined }));
 
-/** Customer's Return (delivered orders): goes to the branch's RETURN tab. */
-export const requestReturn = (id: string, ret: Pick<IShopOrderReturn, "reasons" | "rentADressBack" | "qty">) =>
+/** The order's returns, oldest first (orders saved before returns had items keep their one return). */
+export const returnsOf = (o: IShopOrder): IShopOrderReturn[] => {
+  if (o.returns) return o.returns;
+  const legacy = (o as { ret?: Omit<IShopOrderReturn, "id" | "items"> }).ret;
+  return legacy ? [{ ...legacy, id: "ret-1", items: [] }] : [];
+};
+
+/** Pieces of each line already returned. */
+export const returnedOf = (o: IShopOrder) =>
+  o.lines.map((_, index) =>
+    returnsOf(o).reduce((sum, r) => sum + r.items.filter((i) => i.lineIndex === index).reduce((n, i) => n + i.qty, 0), 0)
+  );
+
+/** Pieces of each line the customer can still return (an old return without items took them all). */
+export const returnableOf = (o: IShopOrder) => {
+  if (returnsOf(o).some((r) => !r.items.length)) return o.lines.map(() => 0);
+  const returned = returnedOf(o);
+  return o.lines.map((l, i) => Math.max(0, l.qty - returned[i]));
+};
+
+export type NewShopReturn = Pick<IShopOrderReturn, "items" | "reasons" | "rentADressBack" | "qty">;
+
+/** Customer's Return (delivered orders): goes to the branch's RETURN tab. Can repeat while pieces are left. */
+export const requestReturn = (id: string, ret: NewShopReturn) =>
   updateShopOrder(id, (o) => ({
-    ret: { ...ret, at: nowIso(), stage: "RETURN", stageAt: nowIso() },
+    returns: [...returnsOf(o), { ...ret, id: newLocalId("ret"), at: nowIso(), stage: "RETURN", stageAt: nowIso() }],
     returnReason: ret.reasons,
     ...withStatus(o, OrderStatus.RETURNED),
   }));
 
-export const moveReturn = (id: string, stage: ReturnStage, patch: Partial<IShopOrderReturn> = {}) =>
-  updateShopOrder(id, (o) => (o.ret ? { ret: { ...o.ret, ...patch, stage, stageAt: nowIso() } } : {}));
+const withReturn = (o: IShopOrder, retId: string, patch: Partial<IShopOrderReturn>): Partial<IShopOrder> => ({
+  returns: returnsOf(o).map((r) => (r.id === retId ? { ...r, ...patch } : r)),
+});
 
-export const patchReturn = (id: string, patch: Partial<IShopOrderReturn>) =>
-  updateShopOrder(id, (o) => (o.ret ? { ret: { ...o.ret, ...patch } } : {}));
+export const moveReturn = (id: string, retId: string, stage: ReturnStage, patch: Partial<IShopOrderReturn> = {}) =>
+  updateShopOrder(id, (o) => withReturn(o, retId, { ...patch, stage, stageAt: nowIso() }));
+
+export const patchReturn = (id: string, retId: string, patch: Partial<IShopOrderReturn>) =>
+  updateShopOrder(id, (o) => withReturn(o, retId, patch));
 
 export const piecesOf = (o: IShopOrder) => o.lines.reduce((s, l) => s + l.qty, 0);
 export const pickedOf = (o: IShopOrder) => o.lines.reduce((s, l) => s + l.picked, 0);

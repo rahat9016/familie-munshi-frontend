@@ -1,3 +1,4 @@
+import { returnsOf } from "@/src/components/home/MyOrders/hooks/useShopOrders";
 import { IShopOrder, OUTBOUND_STAGES, RETURN_STAGES } from "@/src/types/shopOrder";
 import { OrderPipelineRow, PipelineStage, PipelineState } from "@/src/types/dashboard/townHall";
 
@@ -9,7 +10,9 @@ const stateAt = (i: number, current: number): PipelineState => (i < current ? "d
 /** A shop order as a Daily Order Pipeline row (review 31.12.2026: new orders show up here). */
 export const shopOrderRow = (o: IShopOrder, branch: string): OrderPipelineRow => {
   const forward = OUTBOUND_STAGES.indexOf(o.stage);
-  const back = o.ret ? RETURN_STAGES.indexOf(o.ret.stage) + (o.ret.stage === "PAYBACK" && o.ret.paidBack ? 1 : 0) : -1;
+  // The latest return is the one in progress.
+  const ret = returnsOf(o).at(-1);
+  const back = ret ? RETURN_STAGES.indexOf(ret.stage) + (ret.stage === "PAYBACK" && ret.paidBack ? 1 : 0) : -1;
   const picked = o.lines.some((l) => l.picked > 0);
   const created = new Date(o.createdAt);
   return {

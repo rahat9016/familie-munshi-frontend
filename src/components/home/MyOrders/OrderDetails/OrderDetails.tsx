@@ -1,6 +1,6 @@
 "use client";
 
-import { isShopOrder, requestReturn, useCustomerOrders } from "../hooks/useShopOrders";
+import { isShopOrder, requestReturn, returnsOf, useCustomerOrders } from "../hooks/useShopOrders";
 import { OrderStatus } from "@/src/types/ecommerce/order";
 import { ArrowLeft, Package } from "lucide-react";
 import Image from "next/image";
@@ -10,7 +10,11 @@ import { yupResolver } from "@hookform/resolvers/yup";
 import { FormProvider, useForm } from "react-hook-form";
 import { toast } from "react-toastify";
 import ReturnFormModal from "./ReturnFormModal";
+import ReturnedItems from "./ReturnedItems";
+import ReturnedItemsModal from "./ReturnedItemsModal";
 import { returnSchema, ReturnFormType } from "./Schema";
+import { ReturnStep } from "./types";
+import { emptyReturn, piecesLeft, returnChoices, toReturnItems } from "./utils/returnFormData";
 import { CancelOrderModal } from "@/src/components/shared/CancelOrderModal";
 
 const statusColors: Record<OrderStatus, string> = {
@@ -35,11 +39,12 @@ const STATUS_FLOW: OrderStatus[] = [
 /** My Orders → View Details. Delivered shop orders can be returned (review 31.12.2026). */
 export default function OrderDetailsPage({ id }: { id: string }) {
   const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
-  const [returning, setReturning] = useState(false);
+  const [returnStep, setReturnStep] = useState<ReturnStep>();
+  const [viewingReturns, setViewingReturns] = useState(false);
   const order = useCustomerOrders().find((o) => o.id === id);
   const returnMethods = useForm<ReturnFormType>({
     resolver: yupResolver(returnSchema),
-    defaultValues: { reasons: "", rentADressBack: false, qty: 1 },
+    defaultValues: emptyReturn(),
   });
 
   if (!order) {
@@ -65,20 +70,39 @@ export default function OrderDetailsPage({ id }: { id: string }) {
   }
 
   const currentStatusIdx = STATUS_FLOW.indexOf(order.orderStatus);
-  const pieces = order.items.reduce((sum, i) => sum + i.quantity, 0);
   // Only orders of this shop reach a branch; the sample orders can't be returned.
-  const canReturn = isShopOrder(order) && order.orderStatus === OrderStatus.DELIVERED && !order.ret;
+  const shopOrder = isShopOrder(order) ? order : undefined;
+  const returns = shopOrder ? returnsOf(shopOrder) : [];
+  const choices = shopOrder ? returnChoices(shopOrder) : [];
+  const canReturn = !!shopOrder && (order.orderStatus === OrderStatus.DELIVERED || returns.length > 0);
 
+  // Pieces left → pick items; all returned → what was returned.
   const openReturn = () => {
-    returnMethods.reset({ reasons: "", rentADressBack: false, qty: pieces });
-    setReturning(true);
+    if (piecesLeft(choices) === 0) return setViewingReturns(true);
+    returnMethods.reset(emptyReturn());
+    setReturnStep("items");
+  };
+
+  const onPickedItems = async () => {
+    if (!(await returnMethods.trigger("items"))) return;
+    const picked = returnMethods.getValues("items");
+    const left = picked.reduce((s, i) => s + (choices.find((c) => c.lineIndex === i.lineIndex)?.left ?? 0), 0);
+    returnMethods.setValue("qty", left);
+    setReturnStep("reasons");
   };
 
   const onReturn = (values: ReturnFormType) => {
-    if (values.qty > pieces) return returnMethods.setError("qty", { message: `At most ${pieces}` });
-    requestReturn(order.id, { reasons: values.reasons.trim(), rentADressBack: values.rentADressBack, qty: values.qty });
+    if (!shopOrder) return;
+    const result = toReturnItems(values, choices);
+    if ("error" in result) return returnMethods.setError(result.error.field, { message: result.error.message });
+    requestReturn(shopOrder.id, {
+      items: result.items,
+      reasons: values.reasons.trim(),
+      rentADressBack: values.rentADressBack,
+      qty: values.qty,
+    });
     toast.success("Return sent — we will get back to you.");
-    setReturning(false);
+    setReturnStep(undefined);
   };
 
   return (
@@ -232,7 +256,11 @@ export default function OrderDetailsPage({ id }: { id: string }) {
                   <h2 className="text-sm font-bold text-orange-800">Order Returned</h2>
                 </div>
                 <div className="px-4 sm:px-5 py-4 space-y-2">
-                  <p className="text-sm text-orange-700 leading-relaxed">{order.returnReason}</p>
+                  {returns.length ? (
+                    <ReturnedItems returns={returns} choices={choices} />
+                  ) : (
+                    <p className="text-sm text-orange-700 leading-relaxed">{order.returnReason}</p>
+                  )}
                   <p className="text-[11px] text-orange-400">
                     Returned on{" "}
                     {new Date(order.updatedAt).toLocaleDateString("en-US", {
@@ -458,8 +486,16 @@ export default function OrderDetailsPage({ id }: { id: string }) {
         />
       )}
       <FormProvider {...returnMethods}>
-        <ReturnFormModal isOpen={returning} maxQty={pieces} onSubmit={onReturn} onCancel={() => setReturning(false)} />
+        <ReturnFormModal
+          step={returnStep}
+          choices={choices}
+          onNext={onPickedItems}
+          onBack={() => setReturnStep("items")}
+          onSubmit={onReturn}
+          onCancel={() => setReturnStep(undefined)}
+        />
       </FormProvider>
+      <ReturnedItemsModal isOpen={viewingReturns} returns={returns} choices={choices} onClose={() => setViewingReturns(false)} />
     </div>
   );
 }

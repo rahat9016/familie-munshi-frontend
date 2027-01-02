@@ -2,17 +2,25 @@
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/src/components/ui/dialog";
 import ReturnForm from "./Form/ReturnForm";
+import ReturnItemsForm from "./Form/ReturnItemsForm";
 import { ReturnFormModalProps } from "./types";
 
-/** REASONS*: Rent-a-Dress Back, free text and the quantity. Must render inside the page's FormProvider. */
-export default function ReturnFormModal({ isOpen, onCancel, ...formProps }: ReturnFormModalProps) {
+/**
+ * RETURN: first the order's items to pick, then REASONS* for the picked ones.
+ * Must render inside the page's FormProvider.
+ */
+export default function ReturnFormModal({ step, onNext, onCancel, onBack, ...rest }: ReturnFormModalProps) {
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onCancel()}>
-      <DialogContent className="border-2 border-amber-400 bg-white sm:max-w-2xl">
+    <Dialog open={!!step} onOpenChange={(open) => !open && onCancel()}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto border-2 border-amber-400 bg-white sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle className="text-xl font-bold">REASONS *</DialogTitle>
+          <DialogTitle className="text-xl font-bold">{step === "items" ? "RETURN · Items" : "REASONS *"}</DialogTitle>
         </DialogHeader>
-        <ReturnForm {...formProps} onCancel={onCancel} />
+        {step === "items" ? (
+          <ReturnItemsForm choices={rest.choices} onNext={onNext} onCancel={onCancel} />
+        ) : (
+          <ReturnForm {...rest} onBack={onBack} onCancel={onCancel} />
+        )}
       </DialogContent>
     </Dialog>
   );

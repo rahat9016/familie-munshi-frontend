@@ -9,7 +9,7 @@ import { StowTabProps } from "../types";
  * Stow: received POs and returned orders to put away, first come on top.
  * ⋮ Working marks a row light red; Done takes it off (a returned order goes on to Pay Back).
  */
-export default function StowTab({ rows, onWorking, onDone }: StowTabProps) {
+export default function StowTab({ rows, onWorking, onDone, onOpen }: StowTabProps) {
   const total = rows.reduce((s, r) => s + r.qty, 0);
   return (
     <PortfolioCard title="Stow" rounded testId="stow">
@@ -27,9 +27,20 @@ export default function StowTab({ rows, onWorking, onDone }: StowTabProps) {
               data-working={r.working || undefined}
               className={cn("flex items-stretch text-sm", r.working && "bg-red-100")}
             >
-              <span className="flex-1 px-3 py-1.5 font-semibold text-secondary-dark">
-                {i + 1}. {r.label}
-              </span>
+              {r.kind === "RETURN" ? (
+                <button
+                  type="button"
+                  onClick={() => onOpen(r)}
+                  title="Show the reasons"
+                  className="flex-1 cursor-pointer px-3 py-1.5 text-left font-semibold text-secondary-dark hover:underline"
+                >
+                  {i + 1}. {r.label}
+                </button>
+              ) : (
+                <span className="flex-1 px-3 py-1.5 font-semibold text-secondary-dark">
+                  {i + 1}. {r.label}
+                </span>
+              )}
               <span className="w-14 px-2 py-1.5 text-right text-xs text-secondary-gary">{r.qty} pcs</span>
               <CellMenu
                 label={`${r.label} actions`}

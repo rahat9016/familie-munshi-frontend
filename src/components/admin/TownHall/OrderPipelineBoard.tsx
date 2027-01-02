@@ -2,7 +2,7 @@
 
 import { DataTable, type ColumnDef } from "@/src/components/ui/data-table";
 import { useBranchNames } from "@/src/components/admin/BranchPortfolio/hooks/usePortfolioStore";
-import { useShopOrders } from "@/src/components/home/MyOrders/hooks/useShopOrders";
+import { returnsOf, useShopOrders } from "@/src/components/home/MyOrders/hooks/useShopOrders";
 import { orderPipelineRows } from "@/src/data/dashboard/townHallData";
 import { useMemo } from "react";
 import { shopOrderRow } from "./utils/shopOrderPipeline";
@@ -121,7 +121,7 @@ export default function OrderPipelineBoard() {
   const branches = useBranchNames();
   // The shop's orders (newest first) above the sample rows.
   const rows = useMemo(
-    () => [...[...orders].reverse().filter((o) => o.stage !== "COMPLETE" || o.ret).map((o) => shopOrderRow(o, (o.branchId && branches[o.branchId]) || "—")), ...orderPipelineRows],
+    () => [...[...orders].reverse().filter((o) => o.stage !== "COMPLETE" || returnsOf(o).length).map((o) => shopOrderRow(o, (o.branchId && branches[o.branchId]) || "—")), ...orderPipelineRows],
     [orders, branches]
   );
   return (

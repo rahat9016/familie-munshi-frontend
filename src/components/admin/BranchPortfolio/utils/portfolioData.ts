@@ -1,6 +1,7 @@
 import { IBranchBox } from "@/src/types/branchBox";
 import { IBranchLine, IStowPo, IStowRow } from "@/src/types/branchPortfolio";
-import { IShopOrder, OutboundStage } from "@/src/types/shopOrder";
+import { returnsOf } from "@/src/components/home/MyOrders/hooks/useShopOrders";
+import { IShopOrder, IShopOrderReturn, OutboundStage } from "@/src/types/shopOrder";
 import { locate } from "../hooks/usePortfolioStore";
 
 /** Outbound tabs that move an order one step on with Done. */
@@ -42,28 +43,53 @@ export const packageRows = (orders: IShopOrder[]) => {
   return [...done, ...open];
 };
 
-export const inReturn = (orders: IShopOrder[], stage: "RETURN" | "COST" | "PAYBACK") => {
-  const list = orders.filter((o) => o.ret?.stage === stage);
-  // Pay Back keeps every order: the newest on top.
-  return list.sort((a, b) => (stage === "PAYBACK" ? -1 : 1) * oldestFirst(a.ret!.stageAt, b.ret!.stageAt));
+/** One return of an order, as a Return / Cost / Stow / Pay Back row. */
+export interface ReturnRef {
+  order: IShopOrder;
+  ret: IShopOrderReturn;
+}
+
+/** Order number of a return; a second return of the same order shows as ORD-…/2. */
+export const returnLabel = ({ order, ret }: ReturnRef) => {
+  const all = returnsOf(order);
+  return all.length > 1 ? `${order.orderNumber}/${all.indexOf(ret) + 1}` : order.orderNumber;
 };
+
+export const returnKey = ({ order, ret }: ReturnRef) => `${order.id}:${ret.id}`;
+
+const returnsIn = (orders: IShopOrder[], stage: IShopOrderReturn["stage"]): ReturnRef[] =>
+  orders.flatMap((order) => returnsOf(order).filter((r) => r.stage === stage).map((ret) => ({ order, ret })));
+
+export const inReturn = (orders: IShopOrder[], stage: "RETURN" | "COST" | "PAYBACK") =>
+  // Pay Back keeps every order: the newest on top.
+  returnsIn(orders, stage).sort((a, b) => (stage === "PAYBACK" ? -1 : 1) * oldestFirst(a.ret.stageAt, b.ret.stageAt));
 
 /** Stow: received POs and returned orders (after COST), first come on top. */
 export const stowRows = (pos: IStowPo[], orders: IShopOrder[]): IStowRow[] =>
   [
     ...pos.map((p) => ({ key: p.id, kind: "PO" as const, label: p.label, qty: p.qty, working: p.working, at: p.at, refId: p.id })),
-    ...orders
-      .filter((o) => o.ret?.stage === "STOW")
-      .map((o) => ({
-        key: o.id,
-        kind: "RETURN" as const,
-        label: o.orderNumber,
-        qty: o.ret!.qty,
-        working: !!o.ret!.working,
-        at: o.ret!.stageAt,
-        refId: o.id,
-      })),
+    ...returnsIn(orders, "STOW").map((ref) => ({
+      key: returnKey(ref),
+      kind: "RETURN" as const,
+      label: returnLabel(ref),
+      qty: ref.ret.qty,
+      working: !!ref.ret.working,
+      at: ref.ret.stageAt,
+      refId: ref.order.id,
+      retId: ref.ret.id,
+    })),
   ].sort((a, b) => oldestFirst(a.at, b.at));
+
+/** Location & Product details: one card per Box an item came out of (uncollected pieces have no Box yet). */
+export const orderPicks = (order: IShopOrder) =>
+  order.lines.flatMap((line, index) => {
+    const from = line.from ?? [];
+    const rest = line.qty - from.reduce((s, f) => s + f.qty, 0);
+    return [
+      ...from.map((f, n) => ({ key: `${index}-${n}`, line, box: f.box, qty: f.qty })),
+      ...(rest > 0 ? [{ key: `${index}-rest`, line, box: "", qty: rest }] : []),
+    ];
+  });
 
 /** An order item waiting in a line's Box. */
 export interface StoredItem {

@@ -165,7 +165,9 @@ export const collectItem = (orderId: string, lineIndex: number, box: IBranchBox,
   });
   if (error) return error;
   updateShopOrder(orderId, (o) => {
-    const lines = o.lines.map((l, i) => (i === lineIndex ? { ...l, picked: l.picked + take } : l));
+    const lines = o.lines.map((l, i) =>
+      i === lineIndex ? { ...l, picked: l.picked + take, from: [...(l.from ?? []), { box: box.code, qty: take }] } : l
+    );
     const complete = lines.every((l) => l.picked >= l.qty);
     return {
       lines,

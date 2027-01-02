@@ -1,9 +1,9 @@
 import { IBranchBox, LineSide, StockMoveReason } from "@/src/types/branchBox";
 import { IBranchLine, IReceivedPo, IStowRow } from "@/src/types/branchPortfolio";
-import { IShopOrder } from "@/src/types/shopOrder";
+import { IShopOrder, IShopOrderLine } from "@/src/types/shopOrder";
 import { ReactNode } from "react";
 import { ReceivedPoFormType, ReceivedQtyFormType, TrackingFormType } from "../Schema";
-import { LineOrder } from "../utils/portfolioData";
+import { LineOrder, ReturnRef } from "../utils/portfolioData";
 
 export interface PortfolioCardProps {
   title: string;
@@ -81,6 +81,8 @@ export interface StowTabProps {
   rows: IStowRow[];
   onWorking: (row: IStowRow, working: boolean) => void;
   onDone: (row: IStowRow) => void;
+  /** A returned order's number: its Reasons. */
+  onOpen: (row: IStowRow) => void;
 }
 
 export interface StageRow {
@@ -151,6 +153,21 @@ export interface PackageAddressModalProps {
 }
 
 export interface ReturnReasonModalProps {
+  target?: ReturnRef;
+  onClose: () => void;
+}
+
+export interface OrderItemCardProps {
+  orderNumber: string;
+  /** Box code; empty = not collected yet. */
+  box: string;
+  line: IShopOrderLine;
+  pieces: number;
+  /** E.g. the Store's Done. */
+  action?: ReactNode;
+}
+
+export interface OrderItemsModalProps {
   order?: IShopOrder;
   onClose: () => void;
 }
@@ -160,8 +177,10 @@ export interface OutboundProps {
   onDone: (order: IShopOrder) => void;
   onPrint: (order: IShopOrder) => void;
   onTracking: (order: IShopOrder) => void;
-  onReasons: (order: IShopOrder) => void;
-  onReturnDone: (order: IShopOrder) => void;
-  onPayBackDone: (order: IShopOrder) => void;
-  onPayBackRemove: (order: IShopOrder) => void;
+  /** An order number in Package … Money: Location & Product details. */
+  onItems: (order: IShopOrder) => void;
+  onReasons: (target: ReturnRef) => void;
+  onReturnDone: (target: ReturnRef) => void;
+  onPayBackDone: (target: ReturnRef) => void;
+  onPayBackRemove: (target: ReturnRef) => void;
 }

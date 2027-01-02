@@ -7,14 +7,14 @@ import { X } from "lucide-react";
 import CellMenu from "../CellMenu";
 import PortfolioCard from "../PortfolioCard";
 import { OutboundProps, StageRow } from "../types";
-import { inReturn, inStage, packageRows, STAGE_TITLE, twoDigits } from "../utils/portfolioData";
+import { inReturn, inStage, packageRows, returnKey, returnLabel, STAGE_TITLE, twoDigits } from "../utils/portfolioData";
 import StageList from "./StageList";
 
 /**
  * OUTBOUND: an order moves tab to tab with Done — Package → Shipped → Central →
  * Transport → AWB → Customer → Money; returns go Return → Cost → Stow → Pay Back.
  */
-export default function Outbound({ orders, onDone, onPrint, onTracking, onReasons, onReturnDone, onPayBackDone, onPayBackRemove }: OutboundProps) {
+export default function Outbound({ orders, onDone, onPrint, onTracking, onItems, onReasons, onReturnDone, onPayBackDone, onPayBackRemove }: OutboundProps) {
   const plain = (stage: OutboundStage) => {
     const list = inStage(orders, stage);
     return (
@@ -30,6 +30,7 @@ export default function Outbound({ orders, onDone, onPrint, onTracking, onReason
               extra: awb ? (
                 <CellMenu label={`${o.orderNumber} actions`} items={[{ label: "Tracking Number", onSelect: () => onTracking(o) }]} />
               ) : undefined,
+              onOpen: () => onItems(o),
               onDone: () => onDone(o),
             };
           })}
@@ -71,6 +72,7 @@ export default function Outbound({ orders, onDone, onPrint, onTracking, onReason
                 </button>
               </>
             ),
+            onOpen: () => onItems(o),
             onDone: () => onDone(o),
             doneDisabled: !complete,
             doneHint: complete ? undefined : "Collect every piece first",
@@ -88,35 +90,35 @@ export default function Outbound({ orders, onDone, onPrint, onTracking, onReason
     <PortfolioCard key="RETURN" title="RETURN" count={twoDigits(returns.length)} countTone="red" testId="tab-RETURN">
       <StageList
         testId="list-RETURN"
-        rows={returns.map((o) => ({ key: o.id, label: o.orderNumber, onOpen: () => onReasons(o), onDone: () => onReturnDone(o) }))}
+        rows={returns.map((t) => ({ key: returnKey(t), label: returnLabel(t), onOpen: () => onReasons(t), onDone: () => onReturnDone(t) }))}
       />
     </PortfolioCard>
   );
   const costCard = (
     <PortfolioCard key="COST" title="COST" count={twoDigits(costs.length)} testId="tab-COST">
-      <StageList testId="list-COST" rows={costs.map((o) => ({ key: o.id, label: o.orderNumber, onDone: () => onReturnDone(o) }))} />
+      <StageList testId="list-COST" rows={costs.map((t) => ({ key: returnKey(t), label: returnLabel(t), onOpen: () => onReasons(t), onDone: () => onReturnDone(t) }))} />
     </PortfolioCard>
   );
   const payBackCard = (
     <PortfolioCard key="PAYBACK" title="PAY BACK" count={twoDigits(payBacks.length)} testId="tab-PAYBACK">
       <StageList
         testId="list-PAYBACK"
-        rows={payBacks.map((o) => ({
-          key: o.id,
-          label: o.orderNumber,
-          tone: o.ret?.paidBack ? "green" : "red",
-          onOpen: () => onReasons(o),
-          extra: o.ret?.paidBack ? (
+        rows={payBacks.map((t) => ({
+          key: returnKey(t),
+          label: returnLabel(t),
+          tone: t.ret.paidBack ? "green" : "red",
+          onOpen: () => onReasons(t),
+          extra: t.ret.paidBack ? (
             <button
               type="button"
-              aria-label={`Remove ${o.orderNumber}`}
-              onClick={() => onPayBackRemove(o)}
+              aria-label={`Remove ${returnLabel(t)}`}
+              onClick={() => onPayBackRemove(t)}
               className="cursor-pointer border-l border-amber-300 px-2 text-red-600 hover:bg-red-100"
             >
               <X className="size-4" />
             </button>
           ) : undefined,
-          onDone: o.ret?.paidBack ? undefined : () => onPayBackDone(o),
+          onDone: t.ret.paidBack ? undefined : () => onPayBackDone(t),
         }))}
       />
     </PortfolioCard>

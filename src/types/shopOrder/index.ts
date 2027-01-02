@@ -20,11 +20,30 @@ export interface IShopOrderLine {
   qty: number;
   /** Pieces already collected from the Boxes. */
   picked: number;
+  /** Boxes the collected pieces came out of. */
+  from?: IShopOrderPick[];
+}
+
+export interface IShopOrderPick {
+  /** Box code, e.g. BD01ARa001. */
+  box: string;
+  qty: number;
+}
+
+/** One order item the customer sends back. */
+export interface IShopReturnItem {
+  /** Index into the order's `lines` / `items`. */
+  lineIndex: number;
+  qty: number;
 }
 
 export interface IShopOrderReturn {
+  id: string;
+  /** Items picked in the return; each item's pieces. */
+  items: IShopReturnItem[];
   reasons: string;
   rentADressBack: boolean;
+  /** Total pieces the customer sends back. */
   qty: number;
   at: string;
   stage: ReturnStage;
@@ -46,5 +65,6 @@ export interface IShopOrder extends IOrder {
   /** When every piece was collected (Package: green, first come first). */
   collectedAt?: string;
   printedAt?: string;
-  ret?: IShopOrderReturn;
+  /** Returns, oldest first: an order can be returned in parts. */
+  returns?: IShopOrderReturn[];
 }

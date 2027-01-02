@@ -41,4 +41,6 @@ export interface IStowRow {
   at: string;
   /** Stow PO id or order id. */
   refId: string;
+  /** The order's return (kind RETURN). */
+  retId?: string;
 }

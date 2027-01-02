@@ -3,6 +3,7 @@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/src/components/ui/dialog";
 import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
+import OrderItemCard from "./OrderItemCard";
 import { StoreOrdersModalProps } from "./types";
 
 /**
@@ -53,20 +54,13 @@ export default function StoreOrdersModal({ line, orders, onCollect, onClose }: S
             {open.items.map(({ index, box }) => {
               const item = open.order.lines[index];
               return (
-                <div key={index} data-testid="store-item" className="overflow-hidden rounded-md border-2 border-amber-400">
-                  <p className="bg-[#FBE3D6] py-1.5 text-center font-bold text-secondary-dark">{open.order.orderNumber}</p>
-                  <p data-testid="store-item-box" className="border-y-2 border-amber-400 py-3 text-center text-lg font-bold">{box.code}</p>
-                  <div className="flex items-center justify-between gap-3 p-3 text-sm font-semibold text-secondary-dark">
-                    <dl className="grid grid-cols-[6rem_1fr] gap-y-0.5">
-                      <dt>Style:</dt>
-                      <dd>{item.articleId}</dd>
-                      <dt>Colorway:</dt>
-                      <dd>{item.colorway}</dd>
-                      <dt>Size:</dt>
-                      <dd>{item.size}</dd>
-                      <dt>Pieces:</dt>
-                      <dd>{String(item.qty - item.picked).padStart(2, "0")}</dd>
-                    </dl>
+                <OrderItemCard
+                  key={index}
+                  orderNumber={open.order.orderNumber}
+                  box={box.code}
+                  line={item}
+                  pieces={item.qty - item.picked}
+                  action={
                     <button
                       type="button"
                       onClick={() => {
@@ -77,8 +71,8 @@ export default function StoreOrdersModal({ line, orders, onCollect, onClose }: S
                     >
                       Done
                     </button>
-                  </div>
-                </div>
+                  }
+                />
               );
             })}
           </div>

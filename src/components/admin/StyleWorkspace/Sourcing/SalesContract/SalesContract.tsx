@@ -4,6 +4,7 @@ import { useStoreQtyOf } from "@/src/components/admin/BranchBoxes/hooks/useBoxSt
 import { useSupplierList } from "@/src/components/admin/Suppliers/hooks/useSupplierList";
 import { commentText } from "@/src/components/shared/CellComment/commentColors";
 import CommentModal from "@/src/components/shared/CellComment/CommentModal";
+import { ICellComment } from "@/src/types/common/cellComment";
 import DeleteConfirmDialog from "@/src/components/shared/DeleteConfirmDialog";
 import { skuStockKey } from "@/src/types/branchBox";
 import { IContractDraft, IContractPdf, ISalesContract, IStyleSku, PoType } from "@/src/types/styleWorkspace";
@@ -30,6 +31,7 @@ import {
   contractPdfName,
   DEFAULT_CURRENCY,
   findFactory,
+  orderRows,
   variantBlocks,
 } from "./utils/salesContractData";
 import { buildContractPdf } from "./utils/salesContractPdf";
@@ -49,6 +51,16 @@ export default function SalesContractPage({ articleId }: { articleId: string }) 
   const [reissuing, setReissuing] = useState<IContractPdf>();
   const [deleting, setDeleting] = useState<IContractPdf>();
   const [commenting, setCommenting] = useState<{ id: string; key: string; header: string }>();
+  const [variantCommenting, setVariantCommenting] = useState<{ row: string; key: string; header: string }>();
+
+  const setVariantComment = (row: string, key: string, comment: ICellComment | null) =>
+    updateWorkspace(articleId, (ws) => {
+      const all = { ...ws.salesContract.variantComments };
+      const cells = withComment(all[row], key, comment);
+      if (Object.keys(cells).length) all[row] = cells;
+      else delete all[row];
+      return { salesContract: { ...ws.salesContract, variantComments: all } };
+    });
 
   const set = (patch: Partial<ISalesContract>) =>
     updateWorkspace(articleId, (ws) => ({ salesContract: { ...ws.salesContract, ...patch } }));
@@ -62,14 +74,14 @@ export default function SalesContractPage({ articleId }: { articleId: string }) 
   const draft = c.draftPdf ?? null;
 
   const poQty = poQtyBySku(pos);
-  const blocks = variantBlocks(
+  const blocks = orderRows(variantBlocks(
     styleSkus,
     colorways,
     (s: IStyleSku) => s.totalOrderQty + (poQty[lineKey(s.colorway, s.size)] ?? 0),
     (s: IStyleSku) => stored[skuStockKey({ articleId, colorway: s.colorway, size: s.size })] ?? 0,
     c.quantities ?? {},
     c.unitPrice
-  );
+  ), c.variantOrder);
   /** Blocks as the PDF prints them: unsaved edits are not part of the contract. */
   const makePdf = (poType: PoType) =>
     buildContractPdf({
@@ -204,6 +216,12 @@ export default function SalesContractPage({ articleId }: { articleId: string }) 
           onSave={saveQuantities}
           onReset={resetQuantities}
           hasSaved={Object.keys(c.quantities ?? {}).length > 0}
+          comments={c.variantComments ?? {}}
+          onMoveRows={(all, ids, target, after) =>
+            set({ variantOrder: moveIds(all.map((id) => ({ id })), ids, target, after).map((r) => r.id) })
+          }
+          onEditComment={(row, key, header) => setVariantCommenting({ row, key, header })}
+          onResetComment={(row, key) => setVariantComment(row, key, null)}
         />
       </SectionCard>
 
@@ -235,6 +253,19 @@ export default function SalesContractPage({ articleId }: { articleId: string }) 
         description={`${deleting?.pdf.name ?? ""} will be removed from the History.`}
         confirmLabel="Delete"
       />
+
+      {variantCommenting && (
+        <CommentModal
+          key={`${variantCommenting.row}-${variantCommenting.key}`}
+          context={`${variantCommenting.header} · ${variantCommenting.row.replace("|", " / ")}`}
+          initial={c.variantComments?.[variantCommenting.row]?.[variantCommenting.key]}
+          onSave={(comment) => {
+            setVariantComment(variantCommenting.row, variantCommenting.key, commentText(comment.html) || comment.color ? comment : null);
+            setVariantCommenting(undefined);
+          }}
+          onClose={() => setVariantCommenting(undefined)}
+        />
+      )}
 
       {commenting && commented && (
         <CommentModal

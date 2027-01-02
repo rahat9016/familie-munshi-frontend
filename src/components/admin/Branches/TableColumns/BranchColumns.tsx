@@ -12,12 +12,15 @@ export interface BranchRowActions {
   onEdit?: (item: IBranch) => void;
   /** Opens the branch's storage Boxes. */
   onBoxes?: (item: IBranch) => void;
+  /** Name click: the Branch Portfolio (Inbound / Outbound). */
+  onOpen?: (item: IBranch) => void;
 }
 
 export const GetBranchColumns = ({
   onView,
   onEdit,
   onBoxes,
+  onOpen,
 }: BranchRowActions = {}): ColumnDef<IBranch>[] => [
   {
     header: "Logo",
@@ -38,9 +41,19 @@ export const GetBranchColumns = ({
   {
     header: "Name",
     accessorKey: "name",
-    cell: (value) => (
-      <span className="text-sm font-medium">{(value as string) || "—"}</span>
-    ),
+    cell: (value, row) =>
+      onOpen ? (
+        <button
+          type="button"
+          onClick={() => onOpen(row)}
+          title="Open the Branch Portfolio"
+          className="cursor-pointer text-sm font-medium text-primary hover:underline"
+        >
+          {(value as string) || "—"}
+        </button>
+      ) : (
+        <span className="text-sm font-medium">{(value as string) || "—"}</span>
+      ),
   },
   {
     header: "Phone",

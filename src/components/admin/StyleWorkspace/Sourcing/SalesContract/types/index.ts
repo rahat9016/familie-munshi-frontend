@@ -1,5 +1,6 @@
+import { ICellComment } from "@/src/types/common/cellComment";
 import { IContractDraft, IContractPdf, ISalesContract, PoType } from "@/src/types/styleWorkspace";
-import { ContractParties, DefaultTextKey, VariantBlock } from "../utils/salesContractData";
+import { ContractParties, DefaultTextKey, VariantBlock, VariantRow } from "../utils/salesContractData";
 
 export interface EditableDefaultTextProps {
   label: string;
@@ -28,6 +29,18 @@ export interface ArticleVariantsProps {
   onReset: () => void;
   /** Saved quantities differ from the calculated ones. */
   hasSaved: boolean;
+  /** Cell comments per row key. */
+  comments: Record<string, Record<string, ICellComment>>;
+  /** Drag: `all` is the current row order; move `ids` next to `target`. */
+  onMoveRows: (all: string[], ids: string[], target: string, after: boolean) => void;
+  onEditComment: (rowKey: string, columnKey: string, header: string) => void;
+  onResetComment: (rowKey: string, columnKey: string) => void;
+}
+
+/** A row of the Article variants grid. */
+export interface VariantGridRow extends VariantRow {
+  id: string;
+  cellComments?: Record<string, ICellComment>;
 }
 
 export type ContractPdfAction = "ISSUED" | "APPROVED" | "DELETE";

@@ -131,3 +131,50 @@ export const deliverFromBoxes = (sku: Omit<IBoxItem, "qty">, qty: number, refere
   }
   return left;
 };
+
+// ── Branch Portfolio lines (review 31.12.2026) ─────────────────────────
+
+/** Every Box of every branch (the portfolio looks SKUs up across lines). */
+export const useAllBoxes = () => store.useStore().boxes;
+export const getAllBoxes = () => store.getState().boxes;
+
+/** Adds several Boxes at once (a new column of a line: a, b, c, d). */
+export const createBoxes = (boxes: Omit<IBranchBox, "id" | "items" | "createdAt">[]) =>
+  store.setState((s) => ({
+    ...s,
+    boxes: [...s.boxes, ...boxes.map((b) => ({ ...b, id: newLocalId("box"), items: [], createdAt: nowIso() }))],
+  }));
+
+/** "Refresh": empties the Boxes; what was in them is logged as taken out. */
+export const emptyBoxes = (ids: string[], by: string) =>
+  store.setState((s) => {
+    const at = nowIso();
+    const moves: IStockMove[] = s.boxes
+      .filter((b) => ids.includes(b.id))
+      .flatMap((b) =>
+        b.items.map((i) => ({
+          id: newLocalId("mv"),
+          boxId: b.id,
+          branchId: b.branchId,
+          articleId: i.articleId,
+          colorway: i.colorway,
+          size: i.size,
+          qty: -i.qty,
+          reason: "TAKE_OUT" as const,
+          reference: "Refresh",
+          at,
+          by,
+        }))
+      );
+    return {
+      boxes: s.boxes.map((b) => (ids.includes(b.id) ? { ...b, items: [] } : b)),
+      moves: [...s.moves, ...moves],
+    };
+  });
+
+/** Deletes Boxes only when every one of them is empty. Returns an error text otherwise. */
+export const deleteBoxes = (ids: string[]): string | undefined => {
+  const full = store.getState().boxes.filter((b) => ids.includes(b.id) && boxPieces(b) > 0);
+  if (full.length) return `${full.map((b) => b.code).join(", ")} still hold pieces — Refresh first.`;
+  store.setState((s) => ({ boxes: s.boxes.filter((b) => !ids.includes(b.id)), moves: s.moves.filter((m) => !ids.includes(m.boxId)) }));
+};

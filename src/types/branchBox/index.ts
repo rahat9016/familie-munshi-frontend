@@ -6,6 +6,20 @@ export interface IBoxItem {
   qty: number;
 }
 
+/** Right or left side of a line; each has the rows a, b, c, d. */
+export const LINE_SIDES = ["R", "L"] as const;
+export type LineSide = (typeof LINE_SIDES)[number];
+export const LINE_ROWS = ["a", "b", "c", "d"] as const;
+export type LineRow = (typeof LINE_ROWS)[number];
+
+/** Where a line Box sits: line, side, row and column (001, 002 …). */
+export interface IBoxSlot {
+  lineId: string;
+  side: LineSide;
+  row: LineRow;
+  column: number;
+}
+
 /** A storage Box of a branch. */
 export interface IBranchBox {
   id: string;
@@ -16,6 +30,8 @@ export interface IBranchBox {
   items: IBoxItem[];
   createdAt: string;
   createdBy: string;
+  /** Set for Boxes of a Branch Portfolio line (named BD01ARa001 …). */
+  slot?: IBoxSlot;
   /** Table-only column key (row actions), never stored. */
   actions?: string;
 }

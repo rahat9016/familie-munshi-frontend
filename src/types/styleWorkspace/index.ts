@@ -457,6 +457,10 @@ export interface ISalesContract {
   shippingPort?: string;
   /** Saved quantity edits per `${colorway}|${size}`; missing = Total Order Qty − Total Store Qty. */
   quantities?: Record<string, number>;
+  /** Article variants row order (row keys), dragged by the ⋮ handle. */
+  variantOrder?: string[];
+  /** Article variants cell comments: row key → column key → comment. */
+  variantComments?: Record<string, Record<string, ICellComment>>;
   /** ISO 4217 code of the prices; undefined = USD. */
   currency?: string;
   /** Generated, not yet Issued / Approved. */

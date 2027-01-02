@@ -114,6 +114,15 @@ export function variantBlocks(
     .filter((b) => b.rows.length > 0);
 }
 
+/** Rows in the order they were dragged to; rows new since then keep their place at the end. */
+export const orderRows = (blocks: VariantBlock[], order: string[] = []): VariantBlock[] => {
+  const at = (key: string) => {
+    const i = order.indexOf(key);
+    return i < 0 ? Number.MAX_SAFE_INTEGER : i;
+  };
+  return blocks.map((b) => ({ ...b, rows: [...b.rows].sort((x, y) => at(x.key) - at(y.key)) }));
+};
+
 export const totalsOf = (blocks: VariantBlock[]) => ({
   qty: blocks.reduce((s, b) => s + b.qty, 0),
   value: blocks.reduce((s, b) => s + b.value, 0),

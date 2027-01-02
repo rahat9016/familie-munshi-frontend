@@ -1,7 +1,11 @@
 "use client";
 
 import { DataTable, type ColumnDef } from "@/src/components/ui/data-table";
+import { useBranchNames } from "@/src/components/admin/BranchPortfolio/hooks/usePortfolioStore";
+import { useShopOrders } from "@/src/components/home/MyOrders/hooks/useShopOrders";
 import { orderPipelineRows } from "@/src/data/dashboard/townHallData";
+import { useMemo } from "react";
+import { shopOrderRow } from "./utils/shopOrderPipeline";
 import type {
   OrderPipelineRow,
   OrderPriority,
@@ -113,6 +117,13 @@ const columns: ColumnDef<OrderPipelineRow>[] = [
 ];
 
 export default function OrderPipelineBoard() {
+  const orders = useShopOrders();
+  const branches = useBranchNames();
+  // The shop's orders (newest first) above the sample rows.
+  const rows = useMemo(
+    () => [...[...orders].reverse().filter((o) => o.stage !== "COMPLETE" || o.ret).map((o) => shopOrderRow(o, (o.branchId && branches[o.branchId]) || "—")), ...orderPipelineRows],
+    [orders, branches]
+  );
   return (
     <BoardCard
       title="Daily Order Pipeline"
@@ -124,7 +135,7 @@ export default function OrderPipelineBoard() {
       <DataTable<OrderPipelineRow>
         variant="plain"
         columns={columns}
-        data={orderPipelineRows}
+        data={rows}
       />
     </BoardCard>
   );

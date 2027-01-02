@@ -7,6 +7,7 @@ import { BRANCHES_QUERY_KEY } from "@/src/components/admin/Branches/utils/branch
 import { IBranch } from "@/src/types/branch";
 import { IBranchBox, StockMoveReason } from "@/src/types/branchBox";
 import { yupResolver } from "@hookform/resolvers/yup";
+import { useSearchParams } from "next/navigation";
 import { ChangeEvent, useMemo, useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import { toast } from "react-toastify";
@@ -33,7 +34,9 @@ export default function BranchBoxesPage({ branchId }: { branchId: string }) {
   const [moving, setMoving] = useState<StockMoveState>({});
   const [viewing, setViewing] = useState<IBranchBox>();
   const [deleting, setDeleting] = useState<IBranchBox>();
-  const [search, setSearch] = useState("");
+  // Branch Portfolio → Box Management opens the line's Boxes (?search=BD01A).
+  const params = useSearchParams();
+  const [search, setSearch] = useState(params.get("search") ?? "");
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(10);
 

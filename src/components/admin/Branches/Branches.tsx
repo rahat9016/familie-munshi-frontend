@@ -175,6 +175,7 @@ export default function BranchesPage() {
       GetBranchColumns({
         onView: (b) => setViewId(b.id),
         onBoxes: (b) => router.push(`/admin/branches/${b.id}/boxes`),
+        onOpen: (b) => router.push(`/admin/branches/${b.id}`),
         onEdit: canUpdate
           ? (item) => setFormState({ open: true, item })
           : undefined,

@@ -1,7 +1,8 @@
 "use client";
 
 import { newTeamwearOrderNumber, placeTeamwearOrder } from "@/src/components/home/TeamwearOrders/hooks/useTeamwearOrders";
-import { LAST_TEAMWEAR_ORDER_KEY, teamwearLines } from "@/src/components/home/TeamwearOrders/utils/teamwearFromCart";
+import { LAST_TEAMWEAR_ORDER_KEY, styleSkuOf, teamwearLines } from "@/src/components/home/TeamwearOrders/utils/teamwearFromCart";
+import { placeShopOrder } from "@/src/components/home/MyOrders/hooks/useShopOrders";
 import { usePublishedStyles } from "@/src/hooks/usePublishedStyles";
 import { clearCart, couponAmount, removeCoupon } from "@/src/lib/redux/features/cart/cartSlice";
 import { goldenDrawActions } from "@/src/components/home/GoldenDraw/hooks/useGoldenDrawStore";
@@ -128,6 +129,45 @@ export default function CheckoutPage() {
           lines,
         });
         sessionStorage.setItem(LAST_TEAMWEAR_ORDER_KEY, number);
+      } else {
+        // Shop order: My Orders, and the Store chart of the branch holding the pieces.
+        placeShopOrder({
+          items: items.map((i) => ({
+            productId: i.productId,
+            variantId: i.variantId,
+            name: i.name,
+            image: i.image,
+            price: i.price,
+            originalPrice: i.compareAtPrice,
+            quantity: i.quantity,
+            variantName: i.variantName,
+            attributes: i.selectedAttributes,
+          })),
+          lines: items.map((i) => {
+            const sku = styleSkuOf(i, styles, colorways);
+            return { articleId: sku?.articleId ?? "", colorway: sku?.colorway ?? "", size: sku?.size ?? "", qty: i.quantity, picked: 0 };
+          }),
+          shippingAddress: {
+            firstName: values.firstName,
+            lastName: values.lastName,
+            phone: values.phone,
+            email: values.email,
+            addressLine1: values.addressLine1,
+            addressLine2: values.addressLine2,
+            city: values.city,
+            district: values.city,
+            division: values.country,
+            postalCode: values.postalCode,
+          },
+          shippingMethod: "Standard",
+          shippingCost,
+          paymentMethod: PaymentMethod.COD,
+          subtotal,
+          discount: couponDiscount,
+          tax: 0,
+          total,
+          couponCode: couponCode ?? undefined,
+        });
       }
       placed.current = true;
       // One payment per Golden Draw code.

@@ -13,7 +13,8 @@ import { commentText } from "@/src/components/shared/CellComment/commentColors";
 import CommentModal from "@/src/components/shared/CellComment/CommentModal";
 import { cn } from "@/src/lib/utils";
 import { ICellComment } from "@/src/types/common/cellComment";
-import { IMeasurementRow } from "@/src/types/sizeChart";
+import ImagePreviewModal from "@/src/components/shared/ImagePreviewModal/ImagePreviewModal";
+import { IMeasurementRow, IPom } from "@/src/types/sizeChart";
 import {
   ArrowDown,
   ArrowUp,
@@ -75,6 +76,7 @@ export default function PomRowsTable({
   onAddFromPom,
   onAddFromChart,
   styleChart,
+  poms = styleChart?.poms ?? [],
 }: PomRowsTableProps) {
   const sizes = rangeColumns(range);
   // Range with Length picks → per-row nominated length, right of AI-Connect.
@@ -85,6 +87,16 @@ export default function PomRowsTable({
   const grading = !!range?.grading;
   const pomCount = rows.filter((r) => r.kind === "pom").length;
   const locked = !!styleChart?.locked;
+  // POM whose picture is open over the chart.
+  const [viewing, setViewing] = useState<IPom>();
+  const openImage = (e: MouseEvent, row: IMeasurementRow) => {
+    // Ctrl/Cmd/Shift-click keeps the link: the POM on the POMs page.
+    if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const pom = poms.find((p) => p.id === row.pomId);
+    if (!pom) return;
+    e.preventDefault();
+    setViewing(pom);
+  };
   const [filters, setFilters] = useState<Partial<Record<FilterKey, string[]>>>({});
   const filtering = Object.values(filters).some((v) => v.length);
   // Dividers have no values of their own, so a filter hides them.
@@ -479,15 +491,16 @@ export default function PomRowsTable({
                       {row.pomId ? (
                         <Link
                           href={`${POMS_ROUTE}?pom=${row.pomId}`}
-                          title="Open this POM (Ctrl/Cmd-click opens a new tab)"
+                          title="Show this POM's image (Ctrl/Cmd-click opens the POM in a new tab)"
+                          onClick={(e) => openImage(e, row)}
                           className="block px-2 font-mono text-sm font-semibold text-primary underline-offset-2 hover:underline"
                         >
                           {row.pomCode}
                         </Link>
-                      ) : styleChart && !locked ? (
+                      ) : poms.length && !locked ? (
                         <PomSearchCell
                           value={row.pomCode}
-                          poms={styleChart.poms}
+                          poms={poms}
                           onPick={(p) =>
                             patch(row.id, () => ({
                               pomId: p.id,
@@ -658,6 +671,15 @@ export default function PomRowsTable({
           onClose={() => setCommenting(undefined)}
         />
       )}
+
+      <ImagePreviewModal
+        open={!!viewing}
+        size="large"
+        title={viewing ? `POM ${viewing.code}${viewing.description ? ` · ${viewing.description}` : ""}` : ""}
+        alt={`POM ${viewing?.code ?? ""}`}
+        images={viewing?.image ? [{ id: viewing.id, url: viewing.image }] : []}
+        onClose={() => setViewing(undefined)}
+      />
 
       <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-light-dark px-5 py-3">
         {locked ? <span /> : addButton("Add row")}

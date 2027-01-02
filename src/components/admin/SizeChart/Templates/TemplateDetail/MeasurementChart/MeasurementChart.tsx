@@ -95,6 +95,7 @@ export default function MeasurementChart({
       <PomRowsTable
         template={template}
         range={range}
+        poms={poms}
         onRowsChange={setRows}
         onAddFromPom={() => setPomPicker(true)}
         onAddFromChart={setChartSource}

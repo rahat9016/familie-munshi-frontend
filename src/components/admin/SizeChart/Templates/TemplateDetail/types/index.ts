@@ -42,6 +42,20 @@ export interface PomRowsTableProps {
    * grading from the first value. `locked` = approved / freezed, read-only.
    */
   styleChart?: { poms: IPom[]; locked: boolean };
+  /**
+   * POMs library: a new row's POM cell searches it and a POM code opens its
+   * image. Defaults to `styleChart.poms`.
+   */
+  poms?: IPom[];
+}
+
+export interface PomSearchCellProps {
+  value: string;
+  poms: IPom[];
+  /** Fills the row with the library POM (code + description). */
+  onPick: (pom: IPom) => void;
+  /** Keeps a typed code that isn't in the library. */
+  onCustom: (code: string) => void;
 }
 
 export type ChartSource = "chart" | "template";
